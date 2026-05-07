@@ -1,0 +1,225 @@
+package engine
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/go-resty/resty/v2"
+	"github.com/unimap-icp-hunter/project/internal/model"
+)
+
+// QuakeAdapter is the Quake engine adapter for v2.0
+type QuakeAdapter struct {
+	meta    EngineMeta
+	apiKey  string
+	baseURL string
+	client  *resty.Client
+	authed  bool
+}
+
+// NewQuakeAdapter creates a new Quake adapter
+func NewQuakeAdapter(apiKey string) *QuakeAdapter {
+	return &QuakeAdapter{
+		meta: EngineMeta{
+			Name:       "quake",
+			Type:       EngineTypeBoth,
+			AuthMethod: AuthMethodAPIKey,
+			QuerySyntax: `Supports: ip, port, transport, service, os, hostname, domain, cert, body, header, title, etc.
+Examples: ip:"1.2.3.4", port:80, service:http, title="login", country:"CN"`,
+			RateLimit: RateLimitConfig{
+				QPS:             5,
+				RequestsPerMinute: 60,
+				RequestsPerDay:  10000,
+			},
+			CostModel: CostModel{
+				CostPerQuery: 1.5,
+				CostPerAsset: 0.15,
+				FreeQuota:    200,
+			},
+			Enabled: true,
+		},
+		apiKey:  apiKey,
+		baseURL: "https://quake.360.net/api",
+		client: resty.New().
+			SetTimeout(30 * time.Second).
+			SetHeader("X-QuakeToken", apiKey),
+		authed: apiKey != "",
+	}
+}
+
+func (q *QuakeAdapter) Meta() EngineMeta {
+	return q.meta
+}
+
+func (q *QuakeAdapter) Authenticate(ctx context.Context) error {
+	if q.apiKey == "" {
+		return ErrAuthenticationFailed
+	}
+	q.authed = true
+	return nil
+}
+
+func (q *QuakeAdapter) Search(ctx context.Context, req *model.SearchRequest) (*model.SearchResult, error) {
+	if !q.authed {
+		return nil, ErrAuthenticationFailed
+	}
+
+	var resp struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+		Data    []struct {
+			IP       string `json:"ip"`
+			Port     int    `json:"port"`
+			Transport string `json:"transport"`
+			Service  struct {
+				Name    string `json:"name"`
+				HTTP    struct {
+					Server  string `json:"server"`
+					Title   string `json:"title"`
+					Host    string `json:"host"`
+				} `json:"http"`
+			} `json:"service"`
+			Hostname string   `json:"hostname"`
+			CN       string   `json:"location"`
+			Time     string   `json:"time"`
+		} `json:"data"`
+		Meta struct {
+			Pagination struct {
+				Total int `json:"total"`
+			} `json:"pagination"`
+			Quota struct {
+				Remain int `json:"remain"`
+			} `json:"quota"`
+		} `json:"meta"`
+	}
+
+	searchReq := map[string]interface{}{
+		"query":        req.Query,
+		"start":        0,
+		"size":         req.MaxAssets,
+		"ignore_cache": false,
+		"include":      []string{"service.http.title", "service.http.server", "service.http.host", "hostname", "location"},
+	}
+
+	httpResp, err := q.client.R().
+		SetContext(ctx).
+		SetBody(searchReq).
+		SetResult(&resp).
+		Post(q.baseURL + "/v3/search/service")
+
+	if err != nil {
+		return nil, fmt.Errorf("quake api request failed: %w", err)
+	}
+
+	if httpResp.StatusCode() != http.StatusOK {
+		return nil, fmt.Errorf("quake api returned status %d", httpResp.StatusCode())
+	}
+
+	if resp.Code != 0 {
+		return nil, fmt.Errorf("quake api error: %s", resp.Message)
+	}
+
+	assets := make([]*model.Asset, 0, len(resp.Data))
+	for _, r := range resp.Data {
+		title := ""
+		server := ""
+		host := ""
+		if r.Service.HTTP.Title != "" {
+			title = r.Service.HTTP.Title
+		}
+		if r.Service.HTTP.Server != "" {
+			server = r.Service.HTTP.Server
+		}
+		if r.Service.HTTP.Host != "" {
+			host = r.Service.HTTP.Host
+		}
+
+		asset := &model.Asset{
+			ID:       fmt.Sprintf("quake_%s_%d", r.IP, r.Port),
+			IP:       r.IP,
+			Port:     r.Port,
+			Protocol: r.Transport,
+			Server:   server,
+			Title:    title,
+			Host:     host,
+			Source:   "quake",
+			Sources:  []string{"quake"},
+			Extra: map[string]interface{}{
+				"hostname": r.Hostname,
+				"location": r.CN,
+				"time":     r.Time,
+			},
+		}
+		assets = append(assets, asset)
+	}
+
+	return &model.SearchResult{
+		Assets: assets,
+		Total:  resp.Meta.Pagination.Total,
+		Stats: &model.SearchStats{
+			EnginesUsed:   []string{"quake"},
+			Channel:       "api",
+			VerifiedCount: 0,
+			AliveCount:    len(assets),
+		},
+		QuotaConsumed: map[string]float64{
+			"quake": float64(len(assets)) * q.meta.CostModel.CostPerAsset,
+		},
+	}, nil
+}
+
+func (q *QuakeAdapter) GetSearchURL(req *model.SearchRequest) string {
+	return fmt.Sprintf("https://quake.360.net/quake/#/index?search=%s", req.Query)
+}
+
+func (q *QuakeAdapter) ParseResult(raw interface{}) ([]*model.Asset, error) {
+	return nil, nil
+}
+
+func (q *QuakeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
+	if !q.authed {
+		return &QuotaStatus{
+			Engine:        "quake",
+			HasAPIKey:     false,
+			IsBrowserLogged: false,
+		}, nil
+	}
+
+	var resp struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+		Data    struct {
+			Quota struct {
+				Remain int `json:"remain"`
+				Total  int `json:"total"`
+			} `json:"quota"`
+		} `json:"data"`
+	}
+
+	_, err := q.client.R().
+		SetContext(ctx).
+		SetResult(&resp).
+		Get(q.baseURL + "/v3/query/quakeToken")
+
+	if err != nil {
+		return nil, err
+	}
+
+	if resp.Code != 0 {
+		return nil, fmt.Errorf("quake quota query failed: %s", resp.Message)
+	}
+
+	return &QuotaStatus{
+		Engine:        "quake",
+		HasAPIKey:     true,
+		APIKeyBalance: float64(resp.Data.Quota.Remain),
+		IsBrowserLogged: false,
+		LastCheckTime: time.Now(),
+	}, nil
+}
+
+func (q *QuakeAdapter) IsAuthenticated() bool {
+	return q.authed
+}
