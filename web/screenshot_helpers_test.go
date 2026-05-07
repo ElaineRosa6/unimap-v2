@@ -95,25 +95,6 @@ func TestHandleScreenshotFile_WrongMethod(t *testing.T) {
 	}
 }
 
-func TestHandleScreenshotFile_ForbiddenOrigin(t *testing.T) {
-	cfg := &config.Config{}
-	cfg.Web.CORS.AllowedOrigins = []string{"https://allowed.com"}
-	s := &Server{config: cfg}
-
-	req := httptest.NewRequest(http.MethodGet, "/screenshots/bad-origin.png", nil)
-	req.Header.Set("Origin", "https://evil.com")
-	req.Header.Set("Referer", "https://evil.com/page")
-	w := httptest.NewRecorder()
-	s.handleScreenshotFile(w, req)
-
-	if w.Code != http.StatusForbidden {
-		t.Fatalf("expected 403, got %d", w.Code)
-	}
-	if !strings.Contains(w.Body.String(), "forbidden_origin") {
-		t.Fatalf("expected 'forbidden_origin' in body, got %q", w.Body.String())
-	}
-}
-
 func TestHandleScreenshotFile_PathTraversal(t *testing.T) {
 	s := &Server{}
 	req := httptest.NewRequest(http.MethodGet, "/screenshots/../../etc/passwd", nil)

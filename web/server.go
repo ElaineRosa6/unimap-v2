@@ -530,9 +530,10 @@ func securityMiddleware(next http.Handler) http.Handler {
 
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("X-XSS-Protection", "1; mode=block")
+		w.Header().Set("X-XSS-Protection", "0")
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		w.Header().Set("Content-Security-Policy",
-			fmt.Sprintf("default-src 'self'; script-src 'self' 'nonce-%s' 'unsafe-hashes'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:;", nonce))
+			fmt.Sprintf("default-src 'self'; script-src 'self' 'nonce-%s'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';", nonce))
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		w.Header().Set("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
 
@@ -635,8 +636,12 @@ func (s *Server) Start() error {
 
 	addr := fmt.Sprintf("%s:%d", s.bindAddr(), s.port)
 	s.httpServer = &http.Server{
-		Addr:    addr,
-		Handler: rootHandler,
+		Addr:              addr,
+		Handler:           rootHandler,
+		ReadHeaderTimeout: 10 * time.Second,
+		WriteTimeout:     30 * time.Second,
+		IdleTimeout:      120 * time.Second,
+		ReadTimeout:      15 * time.Second,
 	}
 
 	go s.cleanupStaleQueries()

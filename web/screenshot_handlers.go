@@ -69,14 +69,6 @@ func (s *Server) handleScreenshotFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	origin := r.Header.Get("Origin")
-	referer := r.Header.Get("Referer")
-	allowedOrigins := allowedOriginsFromConfig(s.config)
-	if !isOriginAllowed(origin, r.Host, allowedOrigins) && !isOriginAllowed(referer, r.Host, allowedOrigins) {
-		writeAPIError(w, http.StatusForbidden, "forbidden_origin", "origin not allowed", nil)
-		return
-	}
-
 	relPath := strings.TrimPrefix(r.URL.Path, "/screenshots/")
 	relPath = strings.TrimSpace(relPath)
 	if relPath == "" || strings.HasSuffix(r.URL.Path, "/") {

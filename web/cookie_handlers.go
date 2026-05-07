@@ -340,6 +340,17 @@ func hasCookies(cookies []config.Cookie) bool {
 	return false
 }
 
+// maskKeyForConfig masks an API key for display in config UI.
+func maskKeyForConfig(key string) string {
+	if key == "" {
+		return ""
+	}
+	if len(key) <= 8 {
+		return "****"
+	}
+	return key[:4] + "****" + key[len(key)-4:]
+}
+
 // handleCookieLoginStatus returns per-engine login status for the UI.
 // GET /api/cookies/login-status?query=...
 // Detects: CDP connected, Extension paired, per-engine login wall detection.

@@ -1,226 +1,134 @@
 {{template "head" .}}
-{{template "header" (dict "ActiveNav" "index" "staticVersion" .staticVersion)}}
+{{template "header" (dict "ActiveNav" "config" "staticVersion" .staticVersion "healthStatus" .healthStatus)}}
 
-	<main>
-		<section class="query-form">
-			<h2>查询表单</h2>
-			<form action="/query" method="POST">
-				<div class="form-group">
-					<label for="query">UQL 查询语句</label>
-					<div class="code-editor">
-						<textarea id="query" name="query" rows="4" placeholder="例如：country=&quot;CN&quot; && port=&quot;80&quot; && protocol=&quot;http&quot;" required></textarea>
-						<div class="editor-toolbar">
-							<button type="button" class="toolbar-btn" data-action="clear">清空</button>
-							<button type="button" class="toolbar-btn" data-action="format">格式化</button>
-							<button type="button" class="toolbar-btn" data-action="history">历史</button>
+	<main class="config-page">
+		<section class="config-section">
+			<h2>引擎配置</h2>
+			<form id="engine-config-form">
+				<div class="engine-grid">
+					{{range .engines}}
+					<div class="engine-card" data-engine="{{.}}">
+						<h3>{{.}}</h3>
+						<div class="form-group">
+							<label>启用</label>
+							<input type="checkbox" id="enabled-{{.}}" name="enabled"{{if index $.engineEnabled .}} checked{{end}}>
+						</div>
+						<div class="form-group">
+							<label>API Key</label>
+							<input type="text" id="apikey-{{.}}" name="api_key" placeholder="输入 API Key" value="{{index $.engineAPIKeys .}}">
+						</div>
+						<div class="form-group">
+							<label>邮箱 {{if eq . "fofa"}}(必需){{end}}</label>
+							<input type="text" id="email-{{.}}" name="email" placeholder="用户邮箱" value="{{index $.engineEmails .}}">
+						</div>
+						<div class="form-group">
+							<label>QPS</label>
+							<input type="number" id="qps-{{.}}" name="qps" min="1" max="20" value="{{index $.engineQPS .}}">
+						</div>
+						<div class="engine-status-row">
+							<span class="cookie-status {{if index $.engineAuth .}}cookie-status--on{{else}}cookie-status--off{{end}}" id="auth-status-{{.}}">{{if index $.engineAuth .}}已配置{{else}}未配置{{end}}</span>
+							<button type="button" class="btn btn-sm btn-verify-auth" data-engine="{{.}}">验证</button>
 						</div>
 					</div>
-					<small class="form-text">UQL 语法：支持 =, !=, ~= (包含), IN 等操作符</small>
+					{{end}}
 				</div>
-
-				<div class="form-group">
-					<label>选择引擎 (支持多选)</label>
-					<div class="engine-selector">
-						{{range .engines}}
-							<div class="engine-option">
-								<input type="checkbox" id="engine-{{.}}" name="engines" value="{{.}}" checked>
-								<label for="engine-{{.}}">{{.}}</label>
-								<span class="engine-status" id="status-{{.}}">&#10003;</span>
-							</div>
-						{{end}}
-					</div>
-				</div>
-
-				<div class="form-group">
-					<label>Cookie (用于搜索引擎网页截图，可选)</label>
-					<div class="login-status-bar" id="login-status-bar">
-						<span class="status-indicator" id="status-cdp">CDP: 检测中</span>
-						<span class="status-indicator" id="status-ext">扩展: 检测中</span>
-					</div>
-					<div class="engine-login-status" id="engine-login-status">
-						<div class="engine-status-row" data-engine="fofa">
-							<span class="engine-label">FOFA</span>
-							<span class="engine-status-text" id="engine-status-fofa">检测中</span>
-							<a class="btn btn-sm btn-login" id="btn-login-fofa" href="https://fofa.info/" target="_blank" style="display:none;">点击登录</a>
-						</div>
-						<div class="engine-status-row" data-engine="hunter">
-							<span class="engine-label">Hunter</span>
-							<span class="engine-status-text" id="engine-status-hunter">检测中</span>
-							<a class="btn btn-sm btn-login" id="btn-login-hunter" href="https://hunter.qianxin.com/" target="_blank" style="display:none;">点击登录</a>
-						</div>
-						<div class="engine-status-row" data-engine="zoomeye">
-							<span class="engine-label">ZoomEye</span>
-							<span class="engine-status-text" id="engine-status-zoomeye">检测中</span>
-							<a class="btn btn-sm btn-login" id="btn-login-zoomeye" href="https://www.zoomeye.org/" target="_blank" style="display:none;">点击登录</a>
-						</div>
-						<div class="engine-status-row" data-engine="quake">
-							<span class="engine-label">Quake</span>
-							<span class="engine-status-text" id="engine-status-quake">检测中</span>
-							<a class="btn btn-sm btn-login" id="btn-login-quake" href="https://quake.360.cn/" target="_blank" style="display:none;">点击登录</a>
-						</div>
-					</div>
-					<div class="cookie-input-section" id="cookie-input-section">
-						<button type="button" class="btn-toggle-cookie" id="btn-toggle-cookie" title="展开/折叠 Cookie 填写">
-							<span class="toggle-arrow">&#9654;</span>
-							<span>Headless 模式备用 Cookie</span>
-							<span class="toggle-hint">用于截图时绕过登录验证</span>
-						</button>
-						<div class="cookie-input-content" id="cookie-input-content" style="display:none;">
-							<div class="cookie-engine-row">
-								<span class="engine-label">FOFA</span>
-								<span class="cookie-status {{if .cookieHasFofa}}cookie-status--on{{else}}cookie-status--off{{end}}" id="cookie-status-fofa">{{if .cookieHasFofa}}已配置{{else}}未配置{{end}}</span>
-								<input type="text" id="cookie-fofa" name="cookie_fofa" placeholder="session=xxx; token=yyy" value="{{.cookieFofa}}">
-							</div>
-							<div class="cookie-engine-row">
-								<span class="engine-label">Hunter</span>
-								<span class="cookie-status {{if .cookieHasHunter}}cookie-status--on{{else}}cookie-status--off{{end}}" id="cookie-status-hunter">{{if .cookieHasHunter}}已配置{{else}}未配置{{end}}</span>
-								<input type="text" id="cookie-hunter" name="cookie_hunter" placeholder="session=xxx; token=yyy" value="{{.cookieHunter}}">
-							</div>
-							<div class="cookie-engine-row">
-								<span class="engine-label">ZoomEye</span>
-								<span class="cookie-status {{if .cookieHasZoomeye}}cookie-status--on{{else}}cookie-status--off{{end}}" id="cookie-status-zoomeye">{{if .cookieHasZoomeye}}已配置{{else}}未配置{{end}}</span>
-								<input type="text" id="cookie-zoomeye" name="cookie_zoomeye" placeholder="session=xxx; token=yyy" value="{{.cookieZoomeye}}">
-							</div>
-							<div class="cookie-engine-row">
-								<span class="engine-label">Quake</span>
-								<span class="cookie-status {{if .cookieHasQuake}}cookie-status--on{{else}}cookie-status--off{{end}}" id="cookie-status-quake">{{if .cookieHasQuake}}已配置{{else}}未配置{{end}}</span>
-								<input type="text" id="cookie-quake" name="cookie_quake" placeholder="session=xxx; token=yyy" value="{{.cookieQuake}}">
-							</div>
-							<small class="form-text">格式示例：name=value; name2=value2（仅在无头 Chrome 模式需要）</small>
-						</div>
-					</div>
-				</div>
-
-				<div class="cookie-input-content" id="cookie-input-content-advanced" style="display:none;">
-					<div class="form-group">
-						<label for="cookie-json">导入 Cookie JSON（浏览器导出）</label>
-						<div class="cookie-import">
-							<select id="cookie-json-engine">
-								<option value="fofa">FOFA</option>
-								<option value="hunter">Hunter</option>
-								<option value="zoomeye">ZoomEye</option>
-								<option value="quake">Quake</option>
-							</select>
-							<textarea id="cookie-json" rows="3" placeholder='[{"name":"session","value":"xxx","domain":".fofa.info","path":"/","httpOnly":true,"secure":true}]'></textarea>
-							<button type="button" class="btn btn-secondary" id="btn-import-cookie-json">导入 JSON</button>
-						</div>
-						<small class="form-text">支持浏览器导出的 JSON 数组</small>
-					</div>
-				</div>
-
-				<div class="form-group">
-					<label>CDP 连接（复用浏览器登录态）</label>
-					<div class="query-options">
-						<label class="option-label" for="proxy-server">浏览器代理</label>
-						<input type="text" id="proxy-server" name="proxy_server" placeholder="http://127.0.0.1:7890 或 socks5://127.0.0.1:7891" value="{{.proxyServer}}">
-						<button type="button" class="btn btn-secondary" id="btn-save-proxy">保存代理</button>
-						<span class="cookie-status cookie-status--off" id="cdp-status">检测中</span>
-						<button type="button" class="btn btn-secondary" id="btn-connect-cdp">连接 CDP</button>
-						<span class="cookie-status cookie-status--off" id="bridge-status">扩展检测中</span>
-						<button type="button" class="btn btn-secondary" id="btn-refresh-bridge-status">刷新扩展</button>
-					</div>
-					<div class="query-options mode-row">
-						<label class="option-label">查询模式</label>
-						<div class="query-mode-selector">
-							<label class="mode-option">
-								<input type="radio" name="query-mode" value="api" id="query-mode-api" checked>
-								<span>API 查询</span>
-								<small>使用 API Key / Cookie 直接查询</small>
-							</label>
-							<label class="mode-option">
-								<input type="radio" name="query-mode" value="browser" id="query-mode-browser">
-								<span>浏览器扩展查询</span>
-								<small>通过已登录网页查询并截图采集</small>
-							</label>
-						</div>
-						<span class="form-text" id="cdp-status-info"></span>
-						<span class="form-text" id="bridge-status-info"></span>
-					</div>
-
-					<div class="browser-action-group" id="browser-action-section" style="display:none;">
-						<span class="option-label">浏览器执行动作</span>
-						<div class="browser-action-selector">
-							<label class="action-option">
-								<input type="radio" name="browser-action" value="open" id="browser-action-open">
-								<span>仅打开结果页</span>
-							</label>
-							<label class="action-option">
-								<input type="radio" name="browser-action" value="capture" id="browser-action-capture" checked>
-								<span>打开并截图</span>
-							</label>
-							<label class="action-option">
-								<input type="radio" name="browser-action" value="collect" id="browser-action-collect">
-								<span>打开 + 截图 + 采集数据</span>
-							</label>
-						</div>
-					</div>
-					<small class="form-text">API 查询：使用配置的 API Key 直接查询；浏览器扩展查询：通过 CDP/扩展在已登录的网页中查询，支持自动截图和数据采集</small>
-				</div>
-
-				<div class="form-group">
-					<div class="query-options">
-						<label class="option-label">
-							<input type="checkbox" name="use-cache" value="true" checked>
-							使用缓存
-						</label>
-						<label class="option-label">
-							<input type="checkbox" name="process-data" value="true" checked>
-							处理数据（去重、清洗）
-						</label>
-					</div>
-				</div>
-
 				<div class="form-group action-buttons">
-					<button type="submit" class="btn">&#128269; 执行查询</button>
-					<button type="button" class="btn" id="btn-save-query">&#128190; 保存查询</button>
-					<a href="/monitor" class="btn">&#127760; 网页监控</a>
-					<a href="/scheduler" class="btn">&#9200; 定时任务</a>
-					<a href="/batch-screenshot" class="btn">&#128247; 批量截图</a>
-					<a href="/quota" class="btn">&#128202; 查看配额</a>
+					<button type="submit" class="btn">保存引擎配置</button>
 				</div>
-				<div class="form-group cookie-actions">
-					<button type="button" class="btn btn-sm" id="btn-refresh-login-status">&#128260; 刷新登录状态</button>
-					<button type="button" class="btn btn-sm" id="btn-save-cookies">&#127850; 保存Cookie</button>
-					<button type="button" class="btn btn-sm" id="btn-verify-cookies">&#9989; 验证Cookie</button>
-					<button type="button" class="btn btn-sm" id="btn-clear-cookies">&#128465; 清空Cookie</button>
-				</div>
-				<div class="cookie-verify-result" id="cookie-verify-result"></div>
 			</form>
 		</section>
 
-		<div id="query-history" class="modal">
-			<div class="modal-content">
-				<div class="modal-header">
-					<h3>查询历史</h3>
-					<button type="button" class="close-btn">&times;</button>
+		<section class="config-section">
+			<h2>Cookie 管理</h2>
+			<div class="cookie-manage">
+				<div class="engine-login-status" id="engine-login-status">
+					{{range .engines}}
+					<div class="engine-status-row" data-engine="{{.}}">
+						<span class="engine-label">{{.}}</span>
+						<span class="engine-status-text" id="engine-status-{{.}}">检测中</span>
+						<a class="btn btn-sm btn-login" id="btn-login-{{.}}" href="javascript:void(0)" target="_blank" style="display:none;">点击登录</a>
+						<button type="button" class="btn btn-sm btn-verify-cookie" data-engine="{{.}}">验证</button>
+					</div>
+					{{end}}
 				</div>
-				<div class="modal-body">
-					<ul id="history-list"></ul>
+				<div class="cookie-input-section">
+					<button type="button" class="btn-toggle-cookie" id="btn-toggle-cookie">
+						<span class="toggle-arrow">&#9654;</span>
+						<span>填写 Cookie</span>
+					</button>
+					<div class="cookie-input-content" id="cookie-input-content" style="display:none;">
+						{{range .engines}}
+						<div class="cookie-engine-row">
+							<span class="engine-label">{{.}}</span>
+							<input type="text" id="cookie-{{.}}" name="cookie_{{.}}" placeholder="session=xxx; token=yyy">
+						</div>
+						{{end}}
+						<div class="form-group">
+							<button type="button" class="btn btn-secondary" id="btn-save-cookies">保存 Cookie</button>
+						</div>
+					</div>
 				</div>
-				<div class="modal-footer">
-					<button type="button" class="btn btn-secondary close-btn">关闭</button>
-					<button type="button" class="btn btn-danger" id="btn-clear-history">清空历史</button>
+				<div class="cookie-import-row">
+					<label for="cookie-json-engine">导入 Cookie JSON</label>
+					<select id="cookie-json-engine">
+						{{range .engines}}
+						<option value="{{.}}">{{.}}</option>
+						{{end}}
+					</select>
+					<textarea id="cookie-json" rows="3" placeholder='[{"name":"session","value":"xxx","domain":".example.com","path":"/"}]'></textarea>
+					<button type="button" class="btn btn-secondary" id="btn-import-cookie-json">导入</button>
 				</div>
 			</div>
-		</div>
+		</section>
 
-		<section class="examples">
-			<h2>查询示例</h2>
-			<div class="example-list">
-				<div class="example-item">
-					<code>country="CN" && port="80" && protocol="http"</code>
-					<p>查询中国境内开放80端口的HTTP服务</p>
+		<section class="config-section">
+			<h2>CDP 与扩展</h2>
+			<div class="cdp-config">
+				<div class="form-group">
+					<label for="proxy-server">浏览器代理</label>
+					<input type="text" id="proxy-server" name="proxy_server" placeholder="http://127.0.0.1:7890">
 				</div>
-				<div class="example-item">
-					<code>title~="登录" && country="CN"</code>
-					<p>查询中国境内标题包含"登录"的网站</p>
+				<button type="button" class="btn btn-secondary" id="btn-save-proxy">保存代理</button>
+				<span class="cookie-status cookie-status--off" id="cdp-status">检测中</span>
+				<button type="button" class="btn btn-secondary" id="btn-connect-cdp">连接 CDP</button>
+				<span class="cookie-status cookie-status--off" id="bridge-status">扩展检测中</span>
+				<button type="button" class="btn btn-secondary" id="btn-refresh-bridge-status">刷新</button>
+			</div>
+		</section>
+
+		<section class="config-section">
+			<h2>系统信息</h2>
+			<div class="system-info">
+				<div class="info-row">
+					<span class="info-label">版本</span>
+					<span class="info-value" id="app-version">加载中...</span>
 				</div>
-				<div class="example-item">
-					<code>server="nginx" && port IN ["80", "443"]</code>
-					<p>查询使用nginx服务器且开放80或443端口的服务</p>
+				<div class="info-row">
+					<span class="info-label">启动时间</span>
+					<span class="info-value" id="app-start-time"></span>
+				</div>
+				<div class="info-row">
+					<span class="info-label">引擎认证状态</span>
+					<span class="info-value" id="auth-status-summary"></span>
 				</div>
 			</div>
 		</section>
 	</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+	// Load auth status on page load
+	fetchAuthStatus();
+});
+
+function fetchAuthStatus() {
+	fetch('/api/cookies/login-status')
+		.then(r => r.json())
+		.then(status => {
+			document.getElementById('auth-status-summary').textContent = JSON.stringify(status);
+		})
+		.catch(() => {});
+}
+</script>
 
 {{template "footer" .}}

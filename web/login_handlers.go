@@ -1,6 +1,7 @@
 package web
 
 import (
+	"crypto/subtle"
 	"net/http"
 	"strings"
 	"time"
@@ -24,7 +25,7 @@ func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 	// Check X-Admin-Token header too (API clients)
 	token := r.Header.Get("X-Admin-Token")
 	if token != "" && s.adminToken() != "" {
-		if strings.Compare(token, s.adminToken()) == 0 {
+		if constantTimeCompare([]byte(token), []byte(s.adminToken())) {
 			http.Redirect(w, r, "/", http.StatusFound)
 			return
 		}
@@ -142,4 +143,9 @@ func secureCompare(a, b string) bool {
 		result |= a[i] ^ b[i]
 	}
 	return result == 0
+}
+
+// constantTimeCompare performs constant-time byte slice comparison.
+func constantTimeCompare(a, b []byte) bool {
+	return subtle.ConstantTimeCompare(a, b) == 1
 }
