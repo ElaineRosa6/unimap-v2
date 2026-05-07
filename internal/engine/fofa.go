@@ -1,0 +1,218 @@
+package engine
+
+import (
+	"context"
+	"encoding/base64"
+	"fmt"
+	"net/http"
+	"time"
+
+	"github.com/go-resty/resty/v2"
+	"github.com/unimap-icp-hunter/project/internal/model"
+)
+
+// FofaAdapter is the FOFA engine adapter for v2.0
+type FofaAdapter struct {
+	meta     EngineMeta
+	apiKey   string
+	email    string
+	baseURL  string
+	client   *resty.Client
+	authed   bool
+}
+
+// NewFofaAdapter creates a new FOFA adapter
+func NewFofaAdapter(apiKey, email string) *FofaAdapter {
+	return &FofaAdapter{
+		meta: EngineMeta{
+			Name:       "fofa",
+			Type:       EngineTypeBoth,
+			AuthMethod: AuthMethodAPIKey,
+			QuerySyntax: `Supports: ip, port, protocol, country, region, city, header, server, cert, domain, title, body, etc.
+Examples: ip="1.2.3.4", port="80", title="login", country="CN"`,
+			RateLimit: RateLimitConfig{
+				QPS:             5,
+				RequestsPerMinute: 60,
+				RequestsPerDay:  10000,
+			},
+			CostModel: CostModel{
+				CostPerQuery: 1.0,
+				CostPerAsset: 0.1,
+				FreeQuota:    100,
+			},
+			Enabled: true,
+		},
+		apiKey:  apiKey,
+		email:   email,
+		baseURL: "https://fofa.info/api",
+		client:  resty.New().SetTimeout(30 * time.Second),
+		authed:  apiKey != "" && email != "",
+	}
+}
+
+// Meta returns engine metadata
+func (f *FofaAdapter) Meta() EngineMeta {
+	return f.meta
+}
+
+// Authenticate initializes authentication
+func (f *FofaAdapter) Authenticate(ctx context.Context) error {
+	if f.apiKey == "" || f.email == "" {
+		return ErrAuthenticationFailed
+	}
+	f.authed = true
+	return nil
+}
+
+// Search executes a search query
+func (f *FofaAdapter) Search(ctx context.Context, req *model.SearchRequest) (*model.SearchResult, error) {
+	if !f.authed {
+		return nil, ErrAuthenticationFailed
+	}
+
+	queryBase64 := base64.StdEncoding.EncodeToString([]byte(req.Query))
+
+	var resp struct {
+		Error   bool       `json:"error"`
+		ErrMsg  string     `json:"errmsg"`
+		Size    int        `json:"size"`
+		Results [][]string `json:"results"`
+	}
+
+	httpReq := f.client.R().
+		SetContext(ctx).
+		SetQueryParam("qbase64", queryBase64).
+		SetQueryParam("email", f.email).
+		SetQueryParam("key", f.apiKey).
+		SetQueryParam("page", "1").
+		SetQueryParam("size", fmt.Sprintf("%d", req.MaxAssets)).
+		SetQueryParam("fields", "ip,port,protocol,host,title,server,header,country_name,region,city").
+		SetResult(&resp)
+
+	httpResp, err := httpReq.Get(f.baseURL + "/v1/search/all")
+	if err != nil {
+		return nil, fmt.Errorf("fofa api request failed: %w", err)
+	}
+
+	if httpResp.StatusCode() != http.StatusOK {
+		return nil, fmt.Errorf("fofa api returned status %d", httpResp.StatusCode())
+	}
+
+	if resp.Error {
+		return nil, fmt.Errorf("fofa api error: %s", resp.ErrMsg)
+	}
+
+	assets := make([]*model.Asset, 0, len(resp.Results))
+	for _, r := range resp.Results {
+		if len(r) < 10 {
+			continue
+		}
+
+		asset := &model.Asset{
+			IP:         r[0],
+			Port:       parseInt(r[1]),
+			Protocol:   r[2],
+			URL:        r[3],
+			Title:      r[4],
+			Server:     r[5],
+			Header:     r[6],
+			Source:     "fofa",
+			Sources:    []string{"fofa"},
+			Banner:     r[6],
+			Extra: map[string]interface{}{
+				"country": r[7],
+				"region":  r[8],
+				"city":    r[9],
+			},
+		}
+
+		if asset.Port == 0 {
+			asset.Port = extractPortFromURL(asset.URL)
+		}
+
+		assets = append(assets, asset)
+	}
+
+	return &model.SearchResult{
+		Assets: assets,
+		Total:  resp.Size,
+		Stats: &model.SearchStats{
+			EnginesUsed:   []string{"fofa"},
+			Channel:       "api",
+			VerifiedCount: 0,
+			AliveCount:    len(assets),
+		},
+		QuotaConsumed: map[string]float64{
+			"fofa": float64(len(assets)) * f.meta.CostModel.CostPerAsset,
+		},
+	}, nil
+}
+
+// GetSearchURL returns the web search URL
+func (f *FofaAdapter) GetSearchURL(req *model.SearchRequest) string {
+	queryBase64 := base64.StdEncoding.EncodeToString([]byte(req.Query))
+	return fmt.Sprintf("https://fofa.info/result?qbase64=%s", queryBase64)
+}
+
+// ParseResult parses raw response
+func (f *FofaAdapter) ParseResult(raw interface{}) ([]*model.Asset, error) {
+	return nil, nil
+}
+
+// GetQuota returns quota status
+func (f *FofaAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
+	if !f.authed {
+		return &QuotaStatus{
+			Engine:      "fofa",
+			HasAPIKey:   false,
+			IsBrowserLogged: false,
+		}, nil
+	}
+
+	var resp struct {
+		Error   bool   `json:"error"`
+		ErrMsg  string `json:"errmsg"`
+		Fcoin   int    `json:"fcoin"`
+	}
+
+	_, err := f.client.R().
+		SetContext(ctx).
+		SetQueryParam("email", f.email).
+		SetQueryParam("key", f.apiKey).
+		SetResult(&resp).
+		Get(f.baseURL + "/v1/info/my")
+
+	if err != nil {
+		return nil, err
+	}
+
+	if resp.Error {
+		return nil, fmt.Errorf("fofa quota query failed: %s", resp.ErrMsg)
+	}
+
+	return &QuotaStatus{
+		Engine:        "fofa",
+		HasAPIKey:     true,
+		APIKeyBalance: float64(resp.Fcoin),
+		IsBrowserLogged: false,
+		LastCheckTime: time.Now(),
+	}, nil
+}
+
+// IsAuthenticated checks auth status
+func (f *FofaAdapter) IsAuthenticated() bool {
+	return f.authed
+}
+
+// Helper functions
+func parseInt(s string) int {
+	var n int
+	fmt.Sscanf(s, "%d", &n)
+	return n
+}
+
+func extractPortFromURL(url string) int {
+	var port int
+	fmt.Sscanf(url, "%*[^:]:%d", &port)
+	return port
+}

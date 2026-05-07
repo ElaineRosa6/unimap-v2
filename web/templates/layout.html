@@ -4,7 +4,7 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>{{if .Title}}{{.Title}}{{else}}UniMap{{end}} - 多引擎网络资产查询</title>
+	<title>{{if .Title}}{{.Title}}{{else}}UniMap 配置管理{{end}}</title>
 	<link rel="stylesheet" href="/static/css/style.css?v={{.staticVersion}}">
 </head>
 {{end}}
@@ -15,7 +15,7 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>{{if .Title}}{{.Title}}{{else}}UniMap{{end}}</title>
+	<title>{{if .Title}}{{.Title}}{{else}}UniMap 配置管理{{end}}</title>
 	<link rel="stylesheet" href="/static/css/style.css?v={{.staticVersion}}">
 </head>
 {{end}}
@@ -23,14 +23,15 @@
 {{define "header"}}
 <body>
 	<header>
-		<h1>UniMap - 多引擎网络资产查询</h1>
-		<p>支持 FOFA、Hunter、ZoomEye、Quake 等多个搜索引擎的统一查询接口</p>
+		<h1>UniMap - 配置管理</h1>
 		<nav class="nav-bar">
-			<a href="/"{{if eq .ActiveNav "index"}} class="active"{{end}}>首页</a>
-			<a href="/quota"{{if eq .ActiveNav "quota"}} class="active"{{end}}>配额</a>
-			<a href="/batch-screenshot"{{if eq .ActiveNav "batch"}} class="active"{{end}}>批量截图</a>
-			<a href="/monitor"{{if eq .ActiveNav "monitor"}} class="active"{{end}}>监控</a>
+			<a href="/"{{if eq .ActiveNav "config"}} class="active"{{end}}>系统配置</a>
 			<a href="/scheduler"{{if eq .ActiveNav "scheduler"}} class="active"{{end}}>定时任务</a>
+			{{if .healthStatus}}
+			<span class="nav-divider"></span>
+			<span class="nav-health" id="nav-health">{{.healthStatus}}</span>
+			<span class="nav-version" id="nav-version"></span>
+			{{end}}
 			<form method="POST" action="/api/logout" class="logout-form">
 				<button type="submit" class="btn-logout">退出</button>
 			</form>
@@ -40,9 +41,8 @@
 
 {{define "footer"}}
 	<footer>
-		<p>&copy; 2026 UniMap - 多引擎网络资产查询系统</p>
+		<p>&copy; 2026 UniMap - 配置管理系统</p>
 	</footer>
-
 	<script src="/static/js/main.js?v={{.staticVersion}}"></script>
 </body>
 </html>

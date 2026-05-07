@@ -243,9 +243,10 @@ func TestSecurityMiddleware_SetsHeaders(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 
 	expectedHeaders := map[string]string{
-		"X-Frame-Options":        "DENY",
-		"X-Content-Type-Options": "nosniff",
-		"X-XSS-Protection":       "1; mode=block",
+		"X-Frame-Options":              "DENY",
+		"X-Content-Type-Options":       "nosniff",
+		"X-XSS-Protection":             "0",
+		"Strict-Transport-Security":    "max-age=31536000; includeSubDomains",
 	}
 	for header, expected := range expectedHeaders {
 		if rec.Header().Get(header) != expected {

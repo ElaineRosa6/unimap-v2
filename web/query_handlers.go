@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/unimap-icp-hunter/project/internal/config"
 	"github.com/unimap-icp-hunter/project/internal/model"
 	"github.com/unimap-icp-hunter/project/internal/service"
 )
@@ -127,30 +126,55 @@ func (s *Server) handleAPIQuery(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(buildQueryAPIPayload(query, engines, resp, browserOutcome, browserAction))
 }
 
-// handleIndex 处理首页请求
+// handleIndex 处理首页请求（配置管理界面）
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
-	engines := s.orchestrator.ListAdapters()
-	var fofaCookies, hunterCookies, quakeCookies, zoomeyeCookies []config.Cookie
+	engines := []string{"fofa", "hunter", "zoomeye", "quake"}
+	engineEnabled := map[string]bool{}
+	engineAPIKeys := map[string]string{}
+	engineEmails := map[string]string{}
+	engineQPS := map[string]int{}
+	engineAuth := map[string]bool{}
 	proxyServer := ""
+
 	if s.config != nil {
-		fofaCookies = s.config.Engines.Fofa.Cookies
-		hunterCookies = s.config.Engines.Hunter.Cookies
-		quakeCookies = s.config.Engines.Quake.Cookies
-		zoomeyeCookies = s.config.Engines.Zoomeye.Cookies
+		engineEnabled["fofa"] = s.config.Engines.Fofa.Enabled
+		engineEnabled["hunter"] = s.config.Engines.Hunter.Enabled
+		engineEnabled["zoomeye"] = s.config.Engines.Zoomeye.Enabled
+		engineEnabled["quake"] = s.config.Engines.Quake.Enabled
+
+		engineAPIKeys["fofa"] = maskKeyForConfig(s.config.Engines.Fofa.APIKey)
+		engineAPIKeys["hunter"] = maskKeyForConfig(s.config.Engines.Hunter.APIKey)
+		engineAPIKeys["zoomeye"] = maskKeyForConfig(s.config.Engines.Zoomeye.APIKey)
+		engineAPIKeys["quake"] = maskKeyForConfig(s.config.Engines.Quake.APIKey)
+
+		engineEmails["fofa"] = s.config.Engines.Fofa.Email
+		engineEmails["hunter"] = ""
+		engineEmails["zoomeye"] = ""
+		engineEmails["quake"] = ""
+
+		engineQPS["fofa"] = s.config.Engines.Fofa.QPS
+		engineQPS["hunter"] = s.config.Engines.Hunter.QPS
+		engineQPS["zoomeye"] = s.config.Engines.Zoomeye.QPS
+		engineQPS["quake"] = s.config.Engines.Quake.QPS
+
 		proxyServer = strings.TrimSpace(s.config.Screenshot.ProxyServer)
+
+		engineAuth["fofa"] = s.config.Engines.Fofa.APIKey != "" || len(s.config.Engines.Fofa.Cookies) > 0
+		engineAuth["hunter"] = s.config.Engines.Hunter.APIKey != "" || len(s.config.Engines.Hunter.Cookies) > 0
+		engineAuth["zoomeye"] = s.config.Engines.Zoomeye.APIKey != "" || len(s.config.Engines.Zoomeye.Cookies) > 0
+		engineAuth["quake"] = s.config.Engines.Quake.APIKey != "" || len(s.config.Engines.Quake.Cookies) > 0
 	}
+
 	if !s.renderTemplateWithNonce(r, w, http.StatusInternalServerError, "index.html", map[string]interface{}{
-		"engines":          engines,
-		"staticVersion":    s.staticVersion,
-		"proxyServer":      proxyServer,
-		"cookieFofa":       cookiesToHeader(fofaCookies),
-		"cookieHunter":     cookiesToHeader(hunterCookies),
-		"cookieQuake":      cookiesToHeader(quakeCookies),
-		"cookieZoomeye":    cookiesToHeader(zoomeyeCookies),
-		"cookieHasFofa":    hasCookies(fofaCookies),
-		"cookieHasHunter":  hasCookies(hunterCookies),
-		"cookieHasQuake":   hasCookies(quakeCookies),
-		"cookieHasZoomeye": hasCookies(zoomeyeCookies),
+		"engines":        engines,
+		"staticVersion":  s.staticVersion,
+		"healthStatus":   "运行中",
+		"engineEnabled":  engineEnabled,
+		"engineAPIKeys":  engineAPIKeys,
+		"engineEmails":   engineEmails,
+		"engineQPS":      engineQPS,
+		"engineAuth":     engineAuth,
+		"proxyServer":    proxyServer,
 	}) {
 		return
 	}

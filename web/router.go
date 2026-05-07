@@ -32,10 +32,6 @@ func NewRouter(s *Server) *Router {
 func (r *Router) RegisterRoutes() http.Handler {
 	// 页面路由
 	r.addRoute("index", "GET", "/", r.server.handleIndex, false)
-	r.addRoute("results", "GET", "/results", r.server.handleResults, false)
-	r.addRoute("quota", "GET", "/quota", r.server.handleQuota, false)
-	r.addRoute("batch-screenshot", "GET", "/batch-screenshot", r.server.handleBatchScreenshotPage, false)
-	r.addRoute("monitor", "GET", "/monitor", r.server.handleMonitorPage, false)
 	r.addRoute("scheduler", "GET", "/scheduler", r.server.handleSchedulerPage, false)
 
 	// 登录/登出路由
