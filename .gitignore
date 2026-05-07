@@ -1,0 +1,54 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+unimap-web
+unimap-cli
+unimap-gui
+
+# Test binary
+unimap.test
+
+# Dependency directories
+vendor/
+
+# Config files (contain secrets)
+configs/config.yaml
+
+# Screenshots
+screenshots/*.png
+screenshots/*.jpg
+
+# Results
+results/*.json
+
+# Env files
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Temp
+tmp/
+temp/
+
+# Coverage
+coverage.out
+coverage/
+
+# Node modules (for future skill)
+skills/*/node_modules/
