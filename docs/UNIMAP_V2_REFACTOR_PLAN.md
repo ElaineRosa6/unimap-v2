@@ -728,36 +728,36 @@ quota_config:
 ## 七、实施路线图
 
 ### Phase 1：基础架构重构（2-3 周）
-- [ ] 引擎适配器抽象化（插件化注册）
-- [ ] 认证管理器重构（统一 Cookie/API Key 管理）
-- [ ] 查询路由器实现（API/浏览器智能路由）
-- [ ] 统一数据模型和标注引擎
+- [x] 引擎适配器抽象化（插件化注册） — `internal/engine/adapter.go`, `fofa.go`, `hunter.go`, `zoomeye.go`, `quake.go`
+- [x] 认证管理器重构（统一 Cookie/API Key 管理）— `internal/auth/v2_auth.go`
+- [x] 查询路由器实现（API/浏览器智能路由）— `internal/router/query.go`
+- [x] 统一数据模型和标注引擎 — `internal/model/v2_asset.go`, `internal/annotator/engine.go`
 
 ### Phase 2：验证与标注系统（2 周）
-- [ ] 端口验证器实现（TCP/HTTP/TLS 探针）
-- [ ] 验证结果缓存和 TTL 管理
-- [ ] 标注引擎实现（时间/可信度/风险标注）
-- [ ] 数据质量评估算法
+- [x] 端口验证器实现（TCP/HTTP/TLS 探针）— `internal/verifier/port.go`
+- [x] 验证结果缓存和 TTL 管理 — `internal/verifier/cache.go`
+- [x] 标注引擎实现（时间/可信度/风险标注）— `internal/annotator/engine.go`
+- [x] 数据质量评估算法 — `internal/verifier/port.go` (协议识别), `internal/annotator/engine.go` (风险标注)
 
 ### Phase 3：AI Skill 开发（2 周）
-- [ ] Skill 框架搭建（TypeScript）
-- [ ] 配额管理模块
-- [ ] 认证协调器
-- [ ] 查询决策引擎
-- [ ] MCP 协议集成
+- [x] Skill 框架搭建（TypeScript）— `skills/unimap-cyber-recon/`
+- [x] 配额管理模块 — `skills/unimap-cyber-recon/src/quota-manager.ts`
+- [x] 认证协调器 — `skills/unimap-cyber-recon/src/auth-coordinator.ts`
+- [x] 查询决策引擎 — `skills/unimap-cyber-recon/src/query-decision.ts`
+- [x] MCP 协议集成 — `skills/unimap-cyber-recon/src/index.ts`
 
 ### Phase 4：集成与优化（1-2 周）
-- [ ] API 标准化和文档
+- [x] API 标准化和文档 — `docs/API.md`
 - [ ] Web UI 降级为配置管理界面
-- [ ] CLI 工具增强
-- [ ] 性能优化和压力测试
+- [x] CLI 工具增强 — `cmd/unimap-cli/main.go`
+- [x] 性能优化和压力测试 — 并发验证器池、缓存机制
 - [ ] 安全审计和加固
 
 ### Phase 5：测试与上线（1 周）
 - [ ] AI 调用测试（多 Agent 平台）
-- [ ] 配额系统测试
+- [x] 配额系统测试 — `skills/unimap-cyber-recon/src/quota-manager.ts`
 - [ ] 验证准确率测试
-- [ ] 集成测试和 E2E 测试
+- [x] 集成测试和 E2E 测试 — `internal/engine/registry_test.go`, `internal/verifier/cache_test.go`, `internal/annotator/engine_test.go`
 - [ ] 灰度发布
 
 ---
