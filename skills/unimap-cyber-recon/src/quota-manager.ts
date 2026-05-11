@@ -158,6 +158,14 @@ export class QuotaManager {
     return costs
   }
 
+  // Estimate cost for a single native query on a specific engine
+  estimateCostForQuery(query: string, engine: string, maxAssets: number): number {
+    const engineConfig = this.config.engines[engine]
+    if (!engineConfig) return 0
+
+    return engineConfig.cost_per_query + (maxAssets * engineConfig.cost_per_asset)
+  }
+
   saveConfig(): void {
     fs.writeFileSync(this.configPath, JSON.stringify(this.config, null, 2), 'utf-8')
   }

@@ -31,6 +31,7 @@ export declare class QuotaManager {
     consumeQuota(engine: string, assetsCount: number): void;
     getQuotaStatus(engine: string): QuotaStatus;
     estimateCost(query: string, engines: string[], maxAssets: number): Record<string, number>;
+    estimateCostForQuery(query: string, engine: string, maxAssets: number): number;
     saveConfig(): void;
     getConfig(): QuotaConfig;
 }

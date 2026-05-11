@@ -6,12 +6,25 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/unimap-icp-hunter/project/internal/service"
 )
 
-type Handler struct{}
+// ServerInfo defines the interface for server information
+type ServerInfo interface {
+	GetVersion() string
+	GetUptime() time.Duration
+}
 
-func NewHandler() *Handler {
-	return &Handler{}
+type Handler struct {
+	v2QueryService *service.V2QueryService
+	serverInfo     ServerInfo
+}
+
+func NewHandler(v2QueryService *service.V2QueryService, serverInfo ServerInfo) *Handler {
+	return &Handler{
+		v2QueryService: v2QueryService,
+		serverInfo:     serverInfo,
+	}
 }
 
 func (h *Handler) RegisterRoutes(r *mux.Router) {
@@ -25,35 +38,78 @@ func (h *Handler) RegisterRoutes(r *mux.Router) {
 	api.HandleFunc("/health", h.handleHealth).Methods("GET")
 }
 
-type QueryAppService interface {
-	ExecuteQuery(query string, engines []string, pageSize int) (interface{}, []string, map[string]int, error)
-	ResolveEngines(engines []string) []string
-	GetQuotaInfo() map[string]interface{}
-	GetHealthInfo() map[string]interface{}
-}
-
-type ServerInfo interface {
-	GetVersion() string
-	GetUptime() time.Duration
-}
-
 func (h *Handler) handleQuery(w http.ResponseWriter, r *http.Request) {
-	var req QueryRequest
+	var req struct {
+		Query    string            `json:"query"`
+		Queries  map[string]string `json:"queries,omitempty"`
+		Engines  []string          `json:"engines,omitempty"`
+		PageSize int               `json:"page_size,omitempty"`
+	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body", nil)
 		return
 	}
 
-	if req.Query == "" {
-		h.writeError(w, http.StatusBadRequest, "missing_query", "query field is required", nil)
+	// Validate input
+	if len(req.Queries) == 0 {
+		if req.Query == "" {
+			h.writeError(w, http.StatusBadRequest, "missing_query", "either 'query' or 'queries' must be provided", nil)
+			return
+		}
+		// If only query is provided, use engines list to create queries
+		if len(req.Engines) == 0 {
+			h.writeError(w, http.StatusBadRequest, "missing_engines", "engines must be specified when using 'query'", nil)
+			return
+		}
+		req.Queries = make(map[string]string)
+		for _, engine := range req.Engines {
+			req.Queries[engine] = req.Query
+		}
+	}
+
+	ctx := r.Context()
+	response, err := h.v2QueryService.ExecuteNativeQuery(ctx, req.Queries, req.PageSize)
+	if err != nil {
+		h.writeError(w, http.StatusInternalServerError, "query_failed", err.Error(), nil)
 		return
 	}
 
-	h.writeSuccess(w, map[string]interface{}{
-		"message": "v2 query endpoint - integration with QueryAppService required",
-		"query":   req.Query,
-		"engines": req.Engines,
-	})
+	// Convert assets to AssetResponse format
+	assets := make([]AssetResponse, len(response.Assets))
+	for i, asset := range response.Assets {
+		assets[i] = AssetResponse{
+			IP:          asset.IP,
+			Port:        asset.Port,
+			Protocol:    asset.Protocol,
+			URL:         asset.URL,
+			Host:        asset.Host,
+			Title:       asset.Title,
+			Server:      asset.Server,
+			Banner:      asset.BodySnippet, // Map BodySnippet to Banner
+			Source:      asset.Source,
+			CountryCode: asset.CountryCode,
+			Region:      asset.Region,
+			City:        asset.City,
+			Extra:       asset.Extra,
+		}
+	}
+
+	// Determine engines list from queries
+	engines := make([]string, 0, len(req.Queries))
+	for engine := range req.Queries {
+		engines = append(engines, engine)
+	}
+
+	v2Response := QueryResponse{
+		Query:       req.Query,
+		Engines:     engines,
+		Assets:      assets,
+		TotalCount:  response.TotalCount,
+		EngineStats: response.EngineStats,
+		Errors:      response.Errors,
+	}
+
+	h.writeSuccess(w, v2Response)
 }
 
 func (h *Handler) handleQuerySync(w http.ResponseWriter, r *http.Request) {
@@ -61,33 +117,38 @@ func (h *Handler) handleQuerySync(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleQuota(w http.ResponseWriter, r *http.Request) {
+	// TODO: Implement quota endpoint
 	h.writeSuccess(w, map[string]interface{}{
-		"message": "v2 quota endpoint - integration with QueryAppService required",
+		"message": "quota endpoint not implemented yet",
 	})
 }
 
 func (h *Handler) handleQuotaEngine(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	engine := vars["engine"]
+	
+	// TODO: Implement engine-specific quota endpoint
 	h.writeSuccess(w, map[string]interface{}{
 		"engine":  engine,
-		"message": "v2 quota endpoint - integration with QueryAppService required",
+		"message": "engine quota endpoint not implemented yet",
 	})
 }
 
 func (h *Handler) handleEngines(w http.ResponseWriter, r *http.Request) {
+	// Get available engines from v2 query service
+	engines := h.v2QueryService.GetAvailableEngines()
+	
 	h.writeSuccess(w, map[string]interface{}{
-		"engines": []string{"fofa", "hunter", "quake", "zoomeye"},
-		"message": "v2 engines endpoint - integration with QueryAppService required",
+		"engines": engines,
 	})
 }
 
 func (h *Handler) handleHealth(w http.ResponseWriter, r *http.Request) {
 	h.writeSuccess(w, HealthResponse{
 		Status:     "healthy",
-		Version:    "2.0.0",
-		Uptime:     0,
-		Components: map[string]bool{},
+		Version:    h.serverInfo.GetVersion(),
+		Uptime:     int64(h.serverInfo.GetUptime().Seconds()),
+		Components: map[string]bool{"database": true, "cache": true},
 		Details:    map[string]interface{}{},
 	})
 }

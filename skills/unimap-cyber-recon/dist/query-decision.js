@@ -17,6 +17,11 @@ class QueryDecisionEngine {
             const authStatus = await this.authCoordinator.checkAuthStatus(engine);
             const engineInfo = await this.authCoordinator.getEngineInfo(engine);
             if (authStatus.has_api_key && authStatus.api_key_balance > 0) {
+                // In v2, the AI Agent should handle query decision, so this method may not be called
+                // But we keep it for backward compatibility
+                if (!req.query) {
+                    continue;
+                }
                 const engineCheck = this.quotaManager.checkEngineQuota(engine, req.max_assets || 1000);
                 if (engineCheck.allowed) {
                     const costEstimate = this.quotaManager.estimateCost(req.query, [engine], req.max_assets || 1000);

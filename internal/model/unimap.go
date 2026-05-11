@@ -1,6 +1,8 @@
 package model
 
 // UQLNode UQL语法树节点
+//
+// DEPRECATED: Part of v1 UQL architecture. Use native engine queries in v2.
 type UQLNode struct {
 	Type     string     `json:"type"`     // operator, field, value
 	Value    string     `json:"value"`    // 字段名或操作符
@@ -8,6 +10,8 @@ type UQLNode struct {
 }
 
 // UQLAST UQL抽象语法树
+//
+// DEPRECATED: Part of v1 UQL architecture. Use native engine queries in v2.
 type UQLAST struct {
 	Root *UQLNode `json:"root"`
 }

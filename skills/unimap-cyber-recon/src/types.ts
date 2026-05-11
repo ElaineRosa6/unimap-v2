@@ -61,8 +61,13 @@ export interface ScreenshotInfo {
 }
 
 export interface SearchRequest {
-  query: string
+  // Native engine queries map (preferred in v2)
+  queries?: Record<string, string>
+  
+  // Single query with engines list (alternative format)
+  query?: string
   engines?: string[]
+  
   max_assets?: number
   verify_alive?: boolean
   capture_screenshot?: boolean

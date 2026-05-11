@@ -10,6 +10,9 @@ type EngineAdapter interface {
 	Name() string
 
 	// Translate 将UQL AST转换为引擎专用查询串
+	//
+	// DEPRECATED: This method is part of v1 UQL architecture.
+	// In v2, use engine.EngineAdapter.Search() with native queries directly.
 	Translate(ast *model.UQLAST) (string, error)
 
 	// Search 执行搜索并返回原生结果

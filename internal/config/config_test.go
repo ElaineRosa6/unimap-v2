@@ -141,7 +141,7 @@ func TestGetEngineConfig(t *testing.T) {
 	mgr := NewManager("test.yaml")
 	var cfg Config
 	mgr.applyDefaults(&cfg)
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 	
 	// Test getting quake config
 	quakeCfg, err := mgr.GetEngineConfig("quake")
@@ -178,7 +178,7 @@ func TestIsValid(t *testing.T) {
 	
 	// Test valid config
 	var cfg Config
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 	assert.True(t, mgr.IsValid())
 }
 
@@ -203,7 +203,7 @@ func TestSave(t *testing.T) {
 	mgr := NewManager(tmpPath)
 	var cfg Config
 	mgr.applyDefaults(&cfg)
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 	
 	// Test save
 	err = mgr.Save()
@@ -215,7 +215,7 @@ func TestSave(t *testing.T) {
 	assert.NotEmpty(t, data)
 	
 	// Test save with nil config
-	mgr.config = nil
+	mgr.config.Store(nil)
 	err = mgr.Save()
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "config is nil")

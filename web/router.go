@@ -3,6 +3,9 @@ package web
 import (
 	"net/http"
 	"path/filepath"
+
+	"github.com/gorilla/mux"
+	v2 "github.com/unimap-icp-hunter/project/web/api/v2"
 )
 
 // Route 定义路由
@@ -122,10 +125,10 @@ func (r *Router) RegisterRoutes() http.Handler {
 	r.addRoute("backup-create", "POST", "/api/backup/create", r.server.handleCreateBackup, false)
 	r.addRoute("backup-list", "GET", "/api/backup/list", r.server.handleListBackups, false)
 
-	// 创建 mux
-	mux := http.NewServeMux()
+	// 创建主 mux
+	mainMux := http.NewServeMux()
 
-	// 注册路由
+	// 注册普通路由
 	for _, route := range r.routes {
 		handler := http.Handler(route.Handler)
 
@@ -137,14 +140,22 @@ func (r *Router) RegisterRoutes() http.Handler {
 		// API key auth — optional, enriches context with key info if valid key provided
 		handler = r.server.apiAuth.OptionalAPIKey()(handler)
 
-		mux.Handle(route.Pattern, handler)
+		mainMux.Handle(route.Pattern, handler)
 	}
 
 	// 静态文件服务
 	staticDir := filepath.Join(r.server.webRoot, "static")
-	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(staticDir))))
+	mainMux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(staticDir))))
 
-	return mux
+	// 注册 v2 API 路由
+	v2Handler := v2.NewHandler(r.server.v2QueryService, r.server)
+	v2Mux := mux.NewRouter()
+	v2Handler.RegisterRoutes(v2Mux)
+	
+	// 将 v2 API 路由挂载到主 mux
+	mainMux.Handle("/api/v2/", v2Mux)
+
+	return mainMux
 }
 
 // addRoute 添加路由

@@ -1,3 +1,7 @@
+// Package unimap implements the UQL (Unified Query Language) parser and related functionality.
+//
+// DEPRECATED: This package is part of the v1 architecture and will be removed in future versions.
+// UniMap v2 uses native engine queries directly without UQL translation.
 package unimap
 
 import (

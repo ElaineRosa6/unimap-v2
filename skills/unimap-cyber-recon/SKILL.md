@@ -1,24 +1,36 @@
 ---
 name: unimap-cyber-recon
-description: AI-driven cyber-space asset reconnaissance skill. Queries network assets (IP, ports, services) using multiple search engines with quota awareness, authentication coordination, and asset verification.
+description: AI-driven cyber-space asset reconnaissance skill. Executes native engine queries across multiple search engines with quota awareness, authentication coordination, and asset verification.
 ---
 
 # UniMap Cyber Recon Skill
 
-AI-driven cyber-space asset reconnaissance skill for querying network assets across multiple search engines.
+AI-driven cyber-space asset reconnaissance skill for executing native engine queries across multiple search engines.
+
+## Architecture
+
+UniMap v2 follows a clear separation of concerns:
+- **AI Agent**: Responsible for intelligent decisions, understanding user intent, selecting appropriate search engines, and generating native engine queries
+- **UniMap Go Service**: Responsible for execution, authentication, rate limiting, result normalization, deduplication, and verification
+
+The skill provides tools to execute queries that the AI Agent has already formulated as native engine syntax.
 
 ## Tools
 
 ### search_assets
 
-Query network space assets (IP, ports, services, etc.)
+Execute native engine queries to retrieve network space assets (IP, ports, services, etc.)
 
 **Parameters:**
-- `query` (string, required): UQL query string
-- `engines` (array): Target engine list (e.g., ["fofa", "hunter"])
+- `queries` (object, required): Native engine queries map where keys are engine names and values are engine-specific query strings
+  - Example: `{"fofa": "ip=\"1.1.1.1\"", "hunter": "ip=1.1.1.1"}`
 - `max_assets` (number): Maximum assets to return (default: 1000)
 - `verify_alive` (boolean): Whether to verify port liveness (default: true)
 - `capture_screenshot` (boolean): Whether to capture screenshot (default: false)
+
+**Alternative Parameters:**
+- `query` (string, required): Single query string to be executed across specified engines
+- `engines` (array, required): Target engine list (e.g., ["fofa", "hunter"])
 
 ### get_quota_status
 
@@ -46,8 +58,8 @@ Check authentication status for an engine.
 Estimate query cost before execution.
 
 **Parameters:**
-- `query` (string, required): UQL query string
-- `engines` (array, required): Target engines
+- `queries` (object, required): Native engine queries map
+- `engines` (array, required): Target engines (when using single query format)
 - `max_assets` (number): Maximum assets (default: 1000)
 
 ## Configuration
