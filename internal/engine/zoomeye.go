@@ -53,6 +53,23 @@ func (z *ZoomEyeAdapter) Meta() EngineMeta {
 	return z.meta
 }
 
+func (z *ZoomEyeAdapter) Capabilities() EngineCapabilities {
+	return EngineCapabilities{
+		Name: "ZoomEye",
+		QuerySyntax: QuerySyntaxInfo{
+			Operators:      `ip, port, service, os, app, device, type, city, country, timestamp, hostname, vul, after, before`,
+			FieldFormat:    `field:value or field:"value"`,
+			ExampleSimple:  `app:"nginx"`,
+			ExampleCombined: `app:"nginx" && country:CN && port:80`,
+			Notes:          "ZoomEye uses custom syntax, supports logical operators (AND, OR), wildcards, and date ranges",
+		},
+		SupportedFields: []string{"ip", "port", "service", "os", "app", "device", "type", "city", "country", "timestamp", "hostname", "banner", "vuln"},
+		Strengths:      []string{"漏洞数据关联", "Web应用指纹", "IoT设备搜索", "历史数据查询"},
+		RateLimit:       z.meta.RateLimit,
+		CostModel:       z.meta.CostModel,
+	}
+}
+
 func (z *ZoomEyeAdapter) Authenticate(ctx context.Context) error {
 	if z.apiKey == "" {
 		return ErrAuthenticationFailed
@@ -61,9 +78,17 @@ func (z *ZoomEyeAdapter) Authenticate(ctx context.Context) error {
 	return nil
 }
 
-func (z *ZoomEyeAdapter) Search(ctx context.Context, req *model.SearchRequest) (*model.SearchResult, error) {
+func (z *ZoomEyeAdapter) Search(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
 	if !z.authed {
 		return nil, ErrAuthenticationFailed
+	}
+
+	maxAssets := opts.MaxAssets
+	if maxAssets <= 0 {
+		maxAssets = 100
+	}
+	if maxAssets > 10000 {
+		maxAssets = 10000
 	}
 
 	var resp struct {
@@ -97,8 +122,9 @@ func (z *ZoomEyeAdapter) Search(ctx context.Context, req *model.SearchRequest) (
 
 	httpReq := z.client.R().
 		SetContext(ctx).
-		SetQueryParam("query", req.Query).
-		SetQueryParam("page", "1").
+		SetQueryParam("query", query).
+		SetQueryParam("page", fmt.Sprintf("%d", opts.Page)).
+		SetQueryParam("page_size", fmt.Sprintf("%d", opts.PageSize)).
 		SetQueryParam("type", "host").
 		SetResult(&resp)
 
@@ -136,27 +162,22 @@ func (z *ZoomEyeAdapter) Search(ctx context.Context, req *model.SearchRequest) (
 		assets = append(assets, asset)
 	}
 
-	return &model.SearchResult{
+	return &SearchResult{
 		Assets: assets,
 		Total:  resp.Total,
-		Stats: &model.SearchStats{
+		Stats: &SearchStats{
 			EnginesUsed:   []string{"zoomeye"},
-			Channel:       "api",
-			VerifiedCount: 0,
-			AliveCount:    len(assets),
+			Channel:      "api",
+			ExecutionTime: httpResp.Time(),
 		},
-		QuotaConsumed: map[string]float64{
+		QuotaUsed: map[string]float64{
 			"zoomeye": float64(len(assets)) * z.meta.CostModel.CostPerAsset,
 		},
 	}, nil
 }
 
-func (z *ZoomEyeAdapter) GetSearchURL(req *model.SearchRequest) string {
-	return fmt.Sprintf("https://www.zoomeye.org/searchResult?q=%s", req.Query)
-}
-
-func (z *ZoomEyeAdapter) ParseResult(raw interface{}) ([]*model.Asset, error) {
-	return nil, nil
+func (z *ZoomEyeAdapter) GetSearchURL(query string) string {
+	return fmt.Sprintf("https://www.zoomeye.org/searchResult?q=%s", query)
 }
 
 func (z *ZoomEyeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {

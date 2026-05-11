@@ -123,7 +123,9 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 func (s *Server) validateWebSocketRequest(r *http.Request) bool {
 	adminToken := s.adminToken()
 	if adminToken == "" {
-		return true // auth not configured
+		// adminToken 为空时拒绝连接（安全考虑）
+		logger.Warn("WebSocket connection rejected: admin token not configured")
+		return false
 	}
 
 	// 1. Session cookie (browser sends automatically)

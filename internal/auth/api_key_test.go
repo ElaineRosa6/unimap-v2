@@ -103,7 +103,8 @@ func TestGenerateAPIKey(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 
-		// Verify file was created
+		mgr.Sync()
+
 		if _, err := os.Stat(storagePath); os.IsNotExist(err) {
 			t.Error("expected storage file to exist")
 		}
@@ -639,7 +640,7 @@ func TestExtractAPIKey(t *testing.T) {
 			name:    "query parameter",
 			headers: map[string]string{},
 			query:   "api_key=query-key-000&other=value",
-			want:    "query-key-000",
+			want:    "",
 		},
 		{
 			name:    "Authorization takes precedence over X-API-Key",

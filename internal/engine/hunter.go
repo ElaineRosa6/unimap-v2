@@ -52,6 +52,23 @@ func (h *HunterAdapter) Meta() EngineMeta {
 	return h.meta
 }
 
+func (h *HunterAdapter) Capabilities() EngineCapabilities {
+	return EngineCapabilities{
+		Name: "Hunter",
+		QuerySyntax: QuerySyntaxInfo{
+			Operators:      `ip, port, protocol, domain, title, company, app, os, header, banner, country, province, city, icp`,
+			FieldFormat:    `field=value`,
+			ExampleSimple:  `title="登录"`,
+			ExampleCombined: `title="登录" && country.code="CN" && port=443`,
+			Notes:          "Hunter uses key-value syntax, supports logical operators (AND, OR, NOT)",
+		},
+		SupportedFields: []string{"ip", "port", "protocol", "domain", "title", "url", "company", "component", "icp", "banner", "country", "province", "city"},
+		Strengths:      []string{"ICP备案查询", "企业信息关联", "组件指纹识别"},
+		RateLimit:       h.meta.RateLimit,
+		CostModel:       h.meta.CostModel,
+	}
+}
+
 func (h *HunterAdapter) Authenticate(ctx context.Context) error {
 	if h.apiKey == "" {
 		return ErrAuthenticationFailed
@@ -60,12 +77,20 @@ func (h *HunterAdapter) Authenticate(ctx context.Context) error {
 	return nil
 }
 
-func (h *HunterAdapter) Search(ctx context.Context, req *model.SearchRequest) (*model.SearchResult, error) {
+func (h *HunterAdapter) Search(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
 	if !h.authed {
 		return nil, ErrAuthenticationFailed
 	}
 
-	queryBase64 := base64.StdEncoding.EncodeToString([]byte(req.Query))
+	queryBase64 := base64.StdEncoding.EncodeToString([]byte(query))
+
+	maxAssets := opts.MaxAssets
+	if maxAssets <= 0 {
+		maxAssets = 100
+	}
+	if maxAssets > 10000 {
+		maxAssets = 10000
+	}
 
 	var resp struct {
 		Code    int    `json:"code"`
@@ -102,8 +127,8 @@ func (h *HunterAdapter) Search(ctx context.Context, req *model.SearchRequest) (*
 		SetContext(ctx).
 		SetQueryParam("search", queryBase64).
 		SetQueryParam("api_key", h.apiKey).
-		SetQueryParam("page", "1").
-		SetQueryParam("page_size", fmt.Sprintf("%d", req.MaxAssets)).
+		SetQueryParam("page", fmt.Sprintf("%d", opts.Page)).
+		SetQueryParam("page_size", fmt.Sprintf("%d", opts.PageSize)).
 		SetQueryParam("is_web", "3").
 		SetResult(&resp)
 
@@ -145,27 +170,18 @@ func (h *HunterAdapter) Search(ctx context.Context, req *model.SearchRequest) (*
 		assets = append(assets, asset)
 	}
 
-	return &model.SearchResult{
+	return &SearchResult{
 		Assets: assets,
 		Total:  resp.Data.Total,
-		Stats: &model.SearchStats{
+		Stats: &SearchStats{
 			EnginesUsed:   []string{"hunter"},
-			Channel:       "api",
-			VerifiedCount: 0,
-			AliveCount:    len(assets),
+			Channel:      "api",
+			ExecutionTime: httpResp.Time(),
 		},
-		QuotaConsumed: map[string]float64{
+		QuotaUsed: map[string]float64{
 			"hunter": float64(len(assets)) * h.meta.CostModel.CostPerAsset,
 		},
 	}, nil
-}
-
-func (h *HunterAdapter) GetSearchURL(req *model.SearchRequest) string {
-	return fmt.Sprintf("https://hunter.qianxin.com/home/search?q=%s", req.Query)
-}
-
-func (h *HunterAdapter) ParseResult(raw interface{}) ([]*model.Asset, error) {
-	return nil, nil
 }
 
 func (h *HunterAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {

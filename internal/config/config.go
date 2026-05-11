@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 
 	"golang.org/x/crypto/bcrypt"
 	"gopkg.in/yaml.v3"
@@ -342,7 +343,7 @@ func cloneEngineCacheMap(src map[string]EngineCacheConfig) map[string]EngineCach
 
 // Manager 配置管理器
 type Manager struct {
-	config *Config
+	config atomic.Pointer[Config]
 	path   string
 }
 
@@ -355,45 +356,24 @@ func NewManager(path string) *Manager {
 
 // Load 加载配置文件
 func (m *Manager) Load() error {
-	// 读取配置文件
 	data, err := os.ReadFile(m.path)
 	if err != nil {
-		// 文件不存在/不可读时仍提供默认配置，避免上层直接崩溃
-		var cfg Config
-		m.applyDefaults(&cfg)
-		m.resolveEnv(&cfg)
-		m.config = &cfg
 		return fmt.Errorf("failed to read config file: %w", err)
 	}
 
-	// 解析配置
 	var config Config
 	if err := yaml.Unmarshal(data, &config); err != nil {
-		// 配置解析失败也提供默认配置（同时返回错误给上层提示）
-		var cfg Config
-		m.applyDefaults(&cfg)
-		m.resolveEnv(&cfg)
-		m.config = &cfg
 		return fmt.Errorf("failed to unmarshal config: %w", err)
 	}
 
-	// 应用默认值
 	m.applyDefaults(&config)
-
-	// 解析环境变量
 	m.resolveEnv(&config)
 
-	// 验证配置
 	if err := m.validate(&config); err != nil {
-		// 配置无效时保留默认值，避免上层直接崩溃
-		var cfg Config
-		m.applyDefaults(&cfg)
-		m.resolveEnv(&cfg)
-		m.config = &cfg
-		return fmt.Errorf("invalid config: %w", err)
+		return fmt.Errorf("config validation failed: %w", err)
 	}
 
-	m.config = &config
+	m.config.Store(&config)
 	return nil
 }
 
@@ -465,7 +445,12 @@ func (m *Manager) ResolveEnv(value string) string {
 
 // GetConfig 获取配置
 func (m *Manager) GetConfig() *Config {
-	return m.config
+	return m.config.Load()
+}
+
+// UpdateConfig 原子更新配置
+func (m *Manager) UpdateConfig(newConfig *Config) {
+	m.config.Store(newConfig)
 }
 
 // applyDefaults 应用默认值
@@ -694,37 +679,21 @@ func (m *Manager) applyDefaults(config *Config) {
 		config.Web.RequestLimits.MaxMultipartMemory = 10 * 1024 * 1024
 	}
 
-	// 默认启用 Web 认证：如果未配置 admin_token，生成安全随机 token
+	// 默认启用 Web 认证：如果未配置 admin_token，生成安全随机 token 并写入文件
 	if strings.TrimSpace(config.Web.Auth.AdminToken) == "" {
-		if config.Web.BindAddress != "127.0.0.1" && config.Web.BindAddress != "localhost" {
-			config.Web.Auth.AdminToken = generateSecureToken(32)
-			config.Web.Auth.Enabled = true
-			fmt.Printf("[config] Generated production admin token (bind=%s): %s\n", config.Web.BindAddress, config.Web.Auth.AdminToken)
-			fmt.Printf("[config] SAVE THIS TOKEN: it will not be shown again. Set 'admin_token' in your config file.\n")
-		} else {
-			token := generateSecureToken(32)
-			config.Web.Auth.AdminToken = token
-			config.Web.Auth.Enabled = true
-			fmt.Printf("[config] Generated development admin token (bind=%s): %s\n", config.Web.BindAddress, token)
+		config.Web.Auth.AdminToken = generateSecureToken(32)
+		config.Web.Auth.Enabled = true
+		// 将 token 写入配置文件以便持久化，不输出到 stdout
+		if err := m.saveTokenToConfig(config); err != nil {
+			fmt.Printf("[config] WARNING: failed to save admin token to config file: %v\n", err)
 		}
+		fmt.Printf("[config] Generated admin token saved to config file.\n")
 	} else if !config.Web.Auth.Enabled {
 		config.Web.Auth.Enabled = true
 	}
 
-	// 默认登录凭据：如果未配置 username/password_hash，生成默认 admin/admin
-	if strings.TrimSpace(config.Web.Auth.Username) == "" {
-		config.Web.Auth.Username = "admin"
-	}
-	if strings.TrimSpace(config.Web.Auth.PasswordHash) == "" {
-		hash, err := HashPassword("admin")
-		if err != nil {
-			fmt.Printf("[config] WARNING: failed to hash default password: %v\n", err)
-		} else {
-			config.Web.Auth.PasswordHash = hash
-			fmt.Printf("[config] Generated default login credentials: admin/admin\n")
-			fmt.Printf("[config] CHANGE THESE CREDENTIALS: set 'username' and 'password_hash' in your config file.\n")
-		}
-	}
+	// Web 认证验证：在 validate 函数中进行，这里只设置默认值
+	// 注意：用户名和密码是可选的，如果没有配置将不启用表单登录
 
 	// 默认定时任务配置
 	if !config.Scheduler.Enabled {
@@ -901,6 +870,13 @@ func (m *Manager) validate(config *Config) error {
 		return fmt.Errorf("web request_limits max_multipart_memory_bytes must be greater than 0")
 	}
 
+	// 验证 Web 认证配置
+	if config.Web.Auth.Enabled {
+		if strings.TrimSpace(config.Web.Auth.AdminToken) == "" {
+			return fmt.Errorf("web auth enabled but admin_token not set")
+		}
+	}
+
 	engine := strings.ToLower(strings.TrimSpace(config.Screenshot.Engine))
 	if engine != "" && engine != "cdp" && engine != "extension" {
 		return fmt.Errorf("screenshot engine must be one of: cdp, extension")
@@ -988,24 +964,25 @@ func (m *Manager) validate(config *Config) error {
 
 // IsValid 检查配置是否有效
 func (m *Manager) IsValid() bool {
-	return m.config != nil
+	return m.config.Load() != nil
 }
 
 // GetEngineConfig 获取引擎配置
 func (m *Manager) GetEngineConfig(name string) (interface{}, error) {
-	if !m.IsValid() {
+	cfg := m.config.Load()
+	if cfg == nil {
 		return nil, fmt.Errorf("config not loaded")
 	}
 
 	switch strings.ToLower(name) {
 	case "quake":
-		return &m.config.Engines.Quake, nil
+		return &cfg.Engines.Quake, nil
 	case "zoomeye":
-		return &m.config.Engines.Zoomeye, nil
+		return &cfg.Engines.Zoomeye, nil
 	case "hunter":
-		return &m.config.Engines.Hunter, nil
+		return &cfg.Engines.Hunter, nil
 	case "fofa":
-		return &m.config.Engines.Fofa, nil
+		return &cfg.Engines.Fofa, nil
 	default:
 		return nil, fmt.Errorf("unknown engine: %s", name)
 	}
@@ -1013,16 +990,16 @@ func (m *Manager) GetEngineConfig(name string) (interface{}, error) {
 
 // Save 保存配置文件
 func (m *Manager) Save() error {
-	if m.config == nil {
+	cfg := m.config.Load()
+	if cfg == nil {
 		return fmt.Errorf("config is nil")
 	}
 
-	data, err := yaml.Marshal(m.config)
+	data, err := yaml.Marshal(cfg)
 	if err != nil {
 		return fmt.Errorf("failed to marshal config: %w", err)
 	}
 
-	// 确保目录存在
 	dir := filepath.Dir(m.path)
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		if err := os.MkdirAll(dir, 0755); err != nil {
@@ -1030,7 +1007,7 @@ func (m *Manager) Save() error {
 		}
 	}
 
-	if err := os.WriteFile(m.path, data, 0644); err != nil {
+	if err := os.WriteFile(m.path, data, 0600); err != nil {
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
 	return nil
@@ -1038,25 +1015,26 @@ func (m *Manager) Save() error {
 
 // GetEngineCacheConfig 获取引擎级别的缓存配置
 func (m *Manager) GetEngineCacheConfig(engineName string) EngineCacheConfig {
-	if !m.IsValid() {
+	cfg := m.config.Load()
+	if cfg == nil {
 		return EngineCacheConfig{Enabled: true, TTL: 3600, MaxSize: 500}
 	}
 
 	engineName = strings.ToLower(strings.TrimSpace(engineName))
-	if cfg, exists := m.config.Cache.Engines[engineName]; exists {
-		return cfg
+	if engineCfg, exists := cfg.Cache.Engines[engineName]; exists {
+		return engineCfg
 	}
 
-	// 返回默认配置
-	return EngineCacheConfig{Enabled: true, TTL: m.config.System.CacheTTL, MaxSize: m.config.System.CacheMaxSize}
+	return EngineCacheConfig{Enabled: true, TTL: cfg.System.CacheTTL, MaxSize: cfg.System.CacheMaxSize}
 }
 
 // GetAllEngineCacheConfigs 获取所有引擎的缓存配置
 func (m *Manager) GetAllEngineCacheConfigs() map[string]EngineCacheConfig {
-	if !m.IsValid() {
+	cfg := m.config.Load()
+	if cfg == nil {
 		return make(map[string]EngineCacheConfig)
 	}
-	return m.config.Cache.Engines
+	return cfg.Cache.Engines
 }
 
 // IsCacheEnabledForEngine 检查指定引擎是否启用缓存
@@ -1096,10 +1074,10 @@ func (m *Manager) GetCacheTTLForEngine(engineName string) int {
 	if cfg.TTL > 0 {
 		return cfg.TTL
 	}
-	if m.IsValid() {
-		return m.config.System.CacheTTL
+	if cfg := m.config.Load(); cfg != nil {
+		return cfg.System.CacheTTL
 	}
-	return 3600 // 默认1小时
+	return 3600
 }
 
 // GetCacheMaxSizeForEngine 获取指定引擎的最大缓存条目数
@@ -1108,18 +1086,19 @@ func (m *Manager) GetCacheMaxSizeForEngine(engineName string) int {
 	if cfg.MaxSize > 0 {
 		return cfg.MaxSize
 	}
-	if m.IsValid() {
-		return m.config.System.CacheMaxSize
+	if cfg := m.config.Load(); cfg != nil {
+		return cfg.System.CacheMaxSize
 	}
-	return 1000 // 默认1000条
+	return 1000
 }
 
 // GetCacheBackend 获取缓存后端类型
 func (m *Manager) GetCacheBackend() string {
-	if !m.IsValid() {
+	cfg := m.config.Load()
+	if cfg == nil {
 		return "memory"
 	}
-	backend := strings.ToLower(strings.TrimSpace(m.config.Cache.Backend))
+	backend := strings.ToLower(strings.TrimSpace(cfg.Cache.Backend))
 	if backend == "" {
 		return "memory"
 	}
@@ -1128,34 +1107,38 @@ func (m *Manager) GetCacheBackend() string {
 
 // GetRedisAddr 获取Redis地址
 func (m *Manager) GetRedisAddr() string {
-	if !m.IsValid() {
+	cfg := m.config.Load()
+	if cfg == nil {
 		return "127.0.0.1:6379"
 	}
-	return strings.TrimSpace(m.config.Cache.Redis.Addr)
+	return strings.TrimSpace(cfg.Cache.Redis.Addr)
 }
 
 // GetRedisPassword 获取Redis密码
 func (m *Manager) GetRedisPassword() string {
-	if !m.IsValid() {
+	cfg := m.config.Load()
+	if cfg == nil {
 		return ""
 	}
-	return m.config.Cache.Redis.Password
+	return cfg.Cache.Redis.Password
 }
 
 // GetRedisDB 获取Redis数据库
 func (m *Manager) GetRedisDB() int {
-	if !m.IsValid() {
+	cfg := m.config.Load()
+	if cfg == nil {
 		return 0
 	}
-	return m.config.Cache.Redis.DB
+	return cfg.Cache.Redis.DB
 }
 
 // GetRedisPrefix 获取Redis键前缀
 func (m *Manager) GetRedisPrefix() string {
-	if !m.IsValid() {
+	cfg := m.config.Load()
+	if cfg == nil {
 		return "unimap:"
 	}
-	prefix := strings.TrimSpace(m.config.Cache.Redis.Prefix)
+	prefix := strings.TrimSpace(cfg.Cache.Redis.Prefix)
 	if prefix == "" {
 		return "unimap:"
 	}
@@ -1194,4 +1177,40 @@ func HashPassword(password string) (string, error) {
 // CheckPassword compares a password against a bcrypt hash.
 func CheckPassword(password, hash string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
+}
+
+// saveTokenToConfig 将生成的 token 写入配置文件
+func (m *Manager) saveTokenToConfig(config *Config) error {
+	if m.path == "" {
+		return fmt.Errorf("config path is empty")
+	}
+
+	configMap := make(map[string]interface{})
+	configMap["web"] = map[string]interface{}{
+		"auth": map[string]interface{}{
+			"admin_token": config.Web.Auth.AdminToken,
+			"enabled":     config.Web.Auth.Enabled,
+		},
+	}
+
+	data, err := yaml.Marshal(configMap)
+	if err != nil {
+		return fmt.Errorf("failed to marshal config: %w", err)
+	}
+
+	// 追加到配置文件
+	f, err := os.OpenFile(m.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+	if err != nil {
+		return fmt.Errorf("failed to open config file: %w", err)
+	}
+	defer f.Close()
+
+	if _, err := f.WriteString("\n# Auto-generated admin token\n"); err != nil {
+		return fmt.Errorf("failed to write token comment: %w", err)
+	}
+	if _, err := f.Write(data); err != nil {
+		return fmt.Errorf("failed to write token: %w", err)
+	}
+
+	return nil
 }

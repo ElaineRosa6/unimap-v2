@@ -55,6 +55,24 @@ func (f *FofaAdapter) Meta() EngineMeta {
 	return f.meta
 }
 
+// Capabilities returns detailed engine capabilities
+func (f *FofaAdapter) Capabilities() EngineCapabilities {
+	return EngineCapabilities{
+		Name: "FOFA",
+		QuerySyntax: QuerySyntaxInfo{
+			Operators:      `ip, host, port, protocol, country, region, city, banner, header, server, cert, domain, title, body, app, os, after, before`,
+			FieldFormat:    `field="value"`,
+			ExampleSimple:  `title="login"`,
+			ExampleCombined: `title="login" && country="CN" && port="443"`,
+			Notes:          "FOFA uses BOF syntax, supports logical operators (&&, ||, !=), parentheses, wildcards",
+		},
+		SupportedFields: []string{"ip", "port", "protocol", "host", "domain", "title", "server", "header", "cert", "banner", "country", "city", "os", "app"},
+		Strengths:      []string{"Large asset coverage", "Web fingerprinting", "SSL certificate search", "Header/body search"},
+		RateLimit:       f.meta.RateLimit,
+		CostModel:       f.meta.CostModel,
+	}
+}
+
 // Authenticate initializes authentication
 func (f *FofaAdapter) Authenticate(ctx context.Context) error {
 	if f.apiKey == "" || f.email == "" {
@@ -64,13 +82,21 @@ func (f *FofaAdapter) Authenticate(ctx context.Context) error {
 	return nil
 }
 
-// Search executes a search query
-func (f *FofaAdapter) Search(ctx context.Context, req *model.SearchRequest) (*model.SearchResult, error) {
+// Search executes a search query (receives engine-native syntax)
+func (f *FofaAdapter) Search(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
 	if !f.authed {
 		return nil, ErrAuthenticationFailed
 	}
 
-	queryBase64 := base64.StdEncoding.EncodeToString([]byte(req.Query))
+	queryBase64 := base64.StdEncoding.EncodeToString([]byte(query))
+
+	maxAssets := opts.MaxAssets
+	if maxAssets <= 0 {
+		maxAssets = 100
+	}
+	if maxAssets > 10000 {
+		maxAssets = 10000
+	}
 
 	var resp struct {
 		Error   bool       `json:"error"`
@@ -84,8 +110,8 @@ func (f *FofaAdapter) Search(ctx context.Context, req *model.SearchRequest) (*mo
 		SetQueryParam("qbase64", queryBase64).
 		SetQueryParam("email", f.email).
 		SetQueryParam("key", f.apiKey).
-		SetQueryParam("page", "1").
-		SetQueryParam("size", fmt.Sprintf("%d", req.MaxAssets)).
+		SetQueryParam("page", fmt.Sprintf("%d", opts.Page)).
+		SetQueryParam("size", fmt.Sprintf("%d", opts.PageSize)).
 		SetQueryParam("fields", "ip,port,protocol,host,title,server,header,country_name,region,city").
 		SetResult(&resp)
 
@@ -133,30 +159,24 @@ func (f *FofaAdapter) Search(ctx context.Context, req *model.SearchRequest) (*mo
 		assets = append(assets, asset)
 	}
 
-	return &model.SearchResult{
+	return &SearchResult{
 		Assets: assets,
 		Total:  resp.Size,
-		Stats: &model.SearchStats{
+		Stats: &SearchStats{
 			EnginesUsed:   []string{"fofa"},
-			Channel:       "api",
-			VerifiedCount: 0,
-			AliveCount:    len(assets),
+			Channel:      "api",
+			ExecutionTime: httpResp.Time(),
 		},
-		QuotaConsumed: map[string]float64{
+		QuotaUsed: map[string]float64{
 			"fofa": float64(len(assets)) * f.meta.CostModel.CostPerAsset,
 		},
 	}, nil
 }
 
 // GetSearchURL returns the web search URL
-func (f *FofaAdapter) GetSearchURL(req *model.SearchRequest) string {
-	queryBase64 := base64.StdEncoding.EncodeToString([]byte(req.Query))
+func (f *FofaAdapter) GetSearchURL(query string) string {
+	queryBase64 := base64.StdEncoding.EncodeToString([]byte(query))
 	return fmt.Sprintf("https://fofa.info/result?qbase64=%s", queryBase64)
-}
-
-// ParseResult parses raw response
-func (f *FofaAdapter) ParseResult(raw interface{}) ([]*model.Asset, error) {
-	return nil, nil
 }
 
 // GetQuota returns quota status

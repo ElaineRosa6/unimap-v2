@@ -159,7 +159,16 @@ func (e *QueryExecutor) Execute(ctx context.Context, req *model.SearchRequest, d
 				return
 			}
 
-			result, err := adapter.Search(ctx, req)
+			opts := engine.SearchOptions{
+				MaxAssets: req.MaxAssets,
+				Page:      1,
+				PageSize:  req.MaxAssets,
+			}
+			if opts.PageSize <= 0 {
+				opts.PageSize = 100
+			}
+
+			result, err := adapter.Search(ctx, req.Query, opts)
 			if err != nil {
 				mu.Lock()
 				errors = append(errors, fmt.Sprintf("engine %s search: %v", choice.Engine, err))
