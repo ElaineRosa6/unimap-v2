@@ -104,6 +104,7 @@ type Server struct {
 	apiAuth          *auth.AuthMiddleware
 	shutdownCtx      context.Context
 	shutdownCancel   context.CancelFunc
+	queryWG          sync.WaitGroup
 }
 
 // NewServer 创建Web服务器
@@ -768,6 +769,8 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	}
 	s.connManager.connections = make(map[string]*managedConn)
 	s.connManager.mutex.Unlock()
+
+	s.queryWG.Wait()
 
 	logger.Info("Web server shutdown completed")
 	return nil

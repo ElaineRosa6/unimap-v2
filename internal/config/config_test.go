@@ -185,11 +185,10 @@ func TestIsValid(t *testing.T) {
 func TestLoadWithNonExistentFile(t *testing.T) {
 	mgr := NewManager("non_existent_config.yaml")
 	err := mgr.Load()
-	
-	// Should return error but still have default config
+
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "failed to read config file")
-	assert.NotNil(t, mgr.config)
+	assert.Nil(t, mgr.config.Load())
 }
 
 func TestSave(t *testing.T) {

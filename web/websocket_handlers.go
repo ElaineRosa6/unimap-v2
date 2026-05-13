@@ -225,7 +225,11 @@ func (s *Server) handleWebSocketQuery(ctx context.Context, message map[string]in
 
 	// 异步执行查询，带有独立的超时上下文
 	go func() {
-		// 为查询创建带超时的上下文（默认 60 秒查询超时）
+		defer func() {
+			if r := recover(); r != nil {
+				logger.Errorf("Panic in query goroutine: %v", r)
+			}
+		}()
 		if ctx == nil {
 			ctx = context.Background()
 		}
@@ -282,14 +286,15 @@ func (s *Server) handleWebSocketQuery(ctx context.Context, message map[string]in
 		s.queryMutex.Unlock()
 
 		// 延迟清理查询状态，允许客户端在一段时间内查询已完成任务的状态
+		s.queryWG.Add(1)
 		go func() {
+			defer s.queryWG.Done()
 			select {
 			case <-time.After(5 * time.Minute):
 				s.queryMutex.Lock()
 				delete(s.queryStatus, queryID)
 				s.queryMutex.Unlock()
 			case <-s.shutdownCtx.Done():
-				// Server is shutting down, cleanup immediately
 				s.queryMutex.Lock()
 				delete(s.queryStatus, queryID)
 				s.queryMutex.Unlock()

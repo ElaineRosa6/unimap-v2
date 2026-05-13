@@ -18,6 +18,8 @@ type WorkerPool struct {
 	active    int32
 	completed int32
 	failed    int32
+	closed    bool
+	closedMu  sync.Mutex
 }
 
 func NewWorkerPool(workers int, bufferSize int) *WorkerPool {
@@ -98,7 +100,7 @@ func (p *WorkerPool) SubmitWait(task func() error) error {
 	}
 
 	if !p.Submit(wrapper) {
-		return &ErrPoolFull{}
+		return ErrFull
 	}
 
 	select {
@@ -110,6 +112,14 @@ func (p *WorkerPool) SubmitWait(task func() error) error {
 }
 
 func (p *WorkerPool) Wait() []error {
+	p.closedMu.Lock()
+	if p.closed {
+		p.closedMu.Unlock()
+		return nil
+	}
+	p.closed = true
+	p.closedMu.Unlock()
+
 	close(p.tasks)
 	p.wg.Wait()
 	close(p.errChan)
@@ -209,7 +219,7 @@ func (l *RateLimiter) Wait(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		default:
+		case <-time.After(time.Duration(l.refillMs) * time.Millisecond):
 		}
 	}
 }
@@ -287,7 +297,7 @@ func (s *Semaphore) ReleaseN(n int) {
 	if s.used < 0 {
 		s.used = 0
 	}
-	s.cond.Signal()
+	s.cond.Broadcast()
 }
 
 func (s *Semaphore) Used() int {

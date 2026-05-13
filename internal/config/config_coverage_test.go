@@ -364,7 +364,7 @@ system:
 	mgr := NewManager(tmpPath)
 	err = mgr.Load()
 	assert.NoError(t, err)
-	assert.NotNil(t, mgr.config)
+	assert.NotNil(t, mgr.config.Load())
 	assert.Equal(t, 5, mgr.GetConfig().System.MaxConcurrent)
 }
 
