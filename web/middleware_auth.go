@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
@@ -10,37 +11,58 @@ import (
 	"github.com/unimap-icp-hunter/project/internal/logger"
 )
 
-// adminAuthMiddleware returns a middleware that requires authentication
-// for all requests except public paths. Supports session cookie and X-Admin-Token header.
+type contextKey string
+
+const (
+	authContextKey contextKey = "auth"
+)
+
+type AuthInfo struct {
+	Authenticated bool
+	Token        string
+	IsAdmin      bool
+}
+
+func WithAuthInfo(ctx context.Context, authInfo AuthInfo) context.Context {
+	return context.WithValue(ctx, authContextKey, authInfo)
+}
+
+func GetAuthInfo(ctx context.Context) (AuthInfo, bool) {
+	authInfo, ok := ctx.Value(authContextKey).(AuthInfo)
+	return authInfo, ok
+}
+
 func (s *Server) adminAuthMiddleware() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// Skip auth for public paths
+			ctx := r.Context()
+			authInfo := AuthInfo{Authenticated: false, IsAdmin: false}
+
 			if s.isPublicPath(r.URL.Path) {
-				next.ServeHTTP(w, r)
+				next.ServeHTTP(w, r.WithContext(WithAuthInfo(ctx, authInfo)))
 				return
 			}
 
-			// Try session cookie first (set by login page)
 			if s.getSessionToken(r) != "" {
-				next.ServeHTTP(w, r)
+				authInfo.Authenticated = true
+				authInfo.IsAdmin = true
+				next.ServeHTTP(w, r.WithContext(WithAuthInfo(ctx, authInfo)))
 				return
 			}
 
-			// Try X-Admin-Token header (API/CLI clients)
 			token := r.Header.Get("X-Admin-Token")
 			if token == "" {
 				token = extractBearerToken(r.Header.Get("Authorization"))
 			}
 			adminToken := s.adminToken()
 			if adminToken != "" && token != "" && subtle.ConstantTimeCompare([]byte(token), []byte(adminToken)) == 1 {
-				next.ServeHTTP(w, r)
+				authInfo.Authenticated = true
+				authInfo.Token = token
+				authInfo.IsAdmin = true
+				next.ServeHTTP(w, r.WithContext(WithAuthInfo(ctx, authInfo)))
 				return
 			}
 
-			// Authentication failed
-			// Browser page requests → redirect to /login
-			// API requests → JSON 401
 			if isBrowserRequest(r) {
 				http.Redirect(w, r, "/login", http.StatusFound)
 				return
@@ -52,25 +74,20 @@ func (s *Server) adminAuthMiddleware() func(http.Handler) http.Handler {
 	}
 }
 
-// isBrowserRequest checks if the request is from a browser (GET accepting HTML).
 func isBrowserRequest(r *http.Request) bool {
 	return r.Method == http.MethodGet &&
 		strings.Contains(r.Header.Get("Accept"), "text/html")
 }
 
-// isScreenshotBridgePath returns true for paths under the screenshot bridge API.
-// Bridge routes have their own auth (loopback + bearer token) and need to bypass
-// CORS restrictions for browser extension access.
 func isScreenshotBridgePath(path string) bool {
 	return strings.HasPrefix(path, "/api/screenshot/bridge/")
 }
 
-// isPublicPath returns true for paths that do not require authentication.
 func (s *Server) isPublicPath(path string) bool {
 	publicPrefixes := []string{
 		"/static/",
 		"/screenshots/",
-		"/api/screenshot/bridge/", // bridge has its own auth (loopback + bearer token)
+		"/api/screenshot/bridge/",
 	}
 	for _, prefix := range publicPrefixes {
 		if strings.HasPrefix(path, prefix) {
@@ -96,7 +113,6 @@ func (s *Server) isPublicPath(path string) bool {
 func generateRandomToken() string {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
-		// Fallback: use timestamp-based token (not secure, but prevents startup failure)
 		return "fallback-token-" + string(rune(48)) + string(rune(48)) + string(rune(48)) + string(rune(48))
 	}
 	return hex.EncodeToString(b)
@@ -109,9 +125,6 @@ func maskTokenForLog(token string) string {
 	return token[:4] + "****" + token[len(token)-4:]
 }
 
-// adminToken returns the configured admin token.
-// If auth is enabled but no token is configured, a random token is auto-generated
-// on first call and cached for the server lifetime.
 func (s *Server) adminToken() string {
 	if s.config == nil || !s.config.Web.Auth.Enabled {
 		return ""
@@ -120,10 +133,8 @@ func (s *Server) adminToken() string {
 	if token != "" {
 		return token
 	}
-	// Auto-generate a random token if none configured
 	s.configMutex.Lock()
 	defer s.configMutex.Unlock()
-	// Double-check after acquiring lock
 	if s.config.Web.Auth.AdminToken != "" {
 		return s.config.Web.Auth.AdminToken
 	}

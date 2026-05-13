@@ -22,6 +22,7 @@ import (
 	"github.com/unimap-icp-hunter/project/internal/auth"
 	"github.com/unimap-icp-hunter/project/internal/config"
 	"github.com/unimap-icp-hunter/project/internal/distributed"
+	"github.com/unimap-icp-hunter/project/internal/engine"
 	"github.com/unimap-icp-hunter/project/internal/logger"
 	"github.com/unimap-icp-hunter/project/internal/metrics"
 	"github.com/unimap-icp-hunter/project/internal/model"
@@ -99,6 +100,7 @@ type Server struct {
 	proxyPool        *proxypool.Pool
 	distributed      *DistributedState
 	scheduler        *scheduler.Scheduler
+	v2QueryService   *service.V2QueryService
 	apiAuth          *auth.AuthMiddleware
 	shutdownCtx      context.Context
 	shutdownCancel   context.CancelFunc
@@ -157,6 +159,28 @@ func NewServer(port int, unifiedSvc *service.UnifiedService, orchestrator *adapt
 			return isOriginAllowed(r.Header.Get("Origin"), r.Host, allowedOriginsFromConfig(cfg))
 		},
 	}
+
+	// 初始化引擎注册表（v2）
+	engineRegistry := engine.NewEngineRegistry()
+
+	// 注册各引擎适配器
+	if cfg.Engines.Fofa.Enabled {
+		fofaAdapter := engine.NewFofaAdapter(cfg.Engines.Fofa.APIKey, cfg.Engines.Fofa.Email)
+		engineRegistry.Register("fofa", fofaAdapter)
+	}
+	if cfg.Engines.Hunter.Enabled {
+		hunterAdapter := engine.NewHunterAdapter(cfg.Engines.Hunter.APIKey)
+		engineRegistry.Register("hunter", hunterAdapter)
+	}
+	if cfg.Engines.Quake.Enabled {
+		quakeAdapter := engine.NewQuakeAdapter(cfg.Engines.Quake.APIKey)
+		engineRegistry.Register("quake", quakeAdapter)
+	}
+	if cfg.Engines.Zoomeye.Enabled {
+		zoomeyeAdapter := engine.NewZoomEyeAdapter(cfg.Engines.Zoomeye.APIKey)
+		engineRegistry.Register("zoomeye", zoomeyeAdapter)
+	}
+	// Shodan adapter not implemented yet
 
 	// 初始化截图管理器
 	var screenshotMgr *screenshot.Manager
@@ -281,6 +305,9 @@ func NewServer(port int, unifiedSvc *service.UnifiedService, orchestrator *adapt
 		alertManager.RegisterChannel(webhookChannel)
 	}
 
+	// 创建 V2 查询服务
+	v2QueryService := service.NewV2QueryService(engineRegistry)
+
 	srv := &Server{
 		port:          port,
 		templates:     templates,
@@ -308,6 +335,7 @@ func NewServer(port int, unifiedSvc *service.UnifiedService, orchestrator *adapt
 			NodeRegistry:  nodeRegistry,
 			NodeTaskQueue: nodeTaskQueue,
 		},
+		v2QueryService: v2QueryService,
 		apiAuth:        auth.NewAuthMiddleware(auth.NewAPIKeyManager("./data/api_keys.json")),
 		shutdownCtx:    shutdownCtx,
 		shutdownCancel: shutdownCancel,
@@ -978,4 +1006,15 @@ func maskAPIKey(apiKey string) string {
 		return "****"
 	}
 	return apiKey[:4] + "****" + apiKey[len(apiKey)-4:]
+}
+
+// GetVersion 获取服务器版本
+func (s *Server) GetVersion() string {
+	return "2.0.0"
+}
+
+// GetUptime 获取服务器运行时间
+func (s *Server) GetUptime() time.Duration {
+	// TODO: Implement actual uptime tracking
+	return time.Since(time.Now().Add(-1 * time.Hour)) // Placeholder
 }

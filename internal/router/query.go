@@ -53,6 +53,9 @@ func NewQueryRouter(authManager *auth.AuthManager, registry *engine.EngineRegist
 }
 
 // Decide determines the optimal query strategy
+//
+// DEPRECATED: This method implements Go-side intelligent routing which conflicts with v2 architecture.
+// In v2, AI Agent makes all intelligent decisions and generates native engine queries directly.
 func (r *QueryRouter) Decide(ctx context.Context, req *model.SearchRequest) (*QueryDecision, error) {
 	if len(req.Engines) == 0 {
 		req.Engines = r.registry.ListAdapters()
@@ -159,7 +162,16 @@ func (e *QueryExecutor) Execute(ctx context.Context, req *model.SearchRequest, d
 				return
 			}
 
-			result, err := adapter.Search(ctx, req)
+			opts := engine.SearchOptions{
+				MaxAssets: req.MaxAssets,
+				Page:      1,
+				PageSize:  req.MaxAssets,
+			}
+			if opts.PageSize <= 0 {
+				opts.PageSize = 100
+			}
+
+			result, err := adapter.Search(ctx, req.Query, opts)
 			if err != nil {
 				mu.Lock()
 				errors = append(errors, fmt.Sprintf("engine %s search: %v", choice.Engine, err))

@@ -56,7 +56,8 @@ export interface ScreenshotInfo {
     captured_at: string;
 }
 export interface SearchRequest {
-    query: string;
+    queries?: Record<string, string>;
+    query?: string;
     engines?: string[];
     max_assets?: number;
     verify_alive?: boolean;

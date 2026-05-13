@@ -97,12 +97,6 @@ func (m *AuthMiddleware) extractAPIKey(r *http.Request) string {
 		return strings.TrimSpace(apiKeyHeader)
 	}
 
-	// 从查询参数提取
-	apiKeyParam := r.URL.Query().Get("api_key")
-	if apiKeyParam != "" {
-		return strings.TrimSpace(apiKeyParam)
-	}
-
 	return ""
 }
 

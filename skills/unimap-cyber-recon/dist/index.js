@@ -23,13 +23,14 @@ class UniMapSkill {
         if (!globalCheck.allowed) {
             throw new Error(globalCheck.reason);
         }
-        const decision = await this.decisionEngine.decide(params);
-        const resp = await axios_1.default.post(`${this.serverUrl}/api/v1/search`, {
-            query: params.query,
-            engines: decision.engines.map(e => e.engine),
-            max_assets: params.max_assets || 1000,
-            verify_alive: params.verify_alive ?? true,
-            capture_screenshot: params.capture_screenshot ?? false,
+        // In UniMap v2, the AI Agent is responsible for generating native engine queries
+        // The skill should execute these native queries directly without translation
+        const resp = await axios_1.default.post(`${this.serverUrl}/api/v2/query`, {
+            // Support both query formats:
+            // 1. Native queries map: { "fofa": "ip=\"1.1.1.1\"", "hunter": "ip=1.1.1.1" }
+            // 2. Single query with engines: { "query": "ip=\"1.1.1.1\"", "engines": ["fofa", "hunter"] }
+            ...(params.queries ? { queries: params.queries } : { query: params.query, engines: params.engines }),
+            page_size: params.max_assets || 1000,
         }, {
             headers: {
                 'Content-Type': 'application/json',
@@ -39,8 +40,18 @@ class UniMapSkill {
             },
         });
         const result = resp.data;
-        for (const engine of decision.engines) {
-            this.quotaManager.consumeQuota(engine.engine, result.assets.length);
+        // Consume quota based on actual results
+        if (params.queries) {
+            // For native queries map format
+            for (const engine of Object.keys(params.queries)) {
+                this.quotaManager.consumeQuota(engine, result.assets.length);
+            }
+        }
+        else if (params.engines) {
+            // For single query with engines format
+            for (const engine of params.engines) {
+                this.quotaManager.consumeQuota(engine, result.assets.length);
+            }
         }
         return result;
     }
@@ -62,7 +73,21 @@ class UniMapSkill {
         return this.authCoordinator.checkAuthStatus(engine);
     }
     async estimateQueryCost(params) {
-        return this.quotaManager.estimateCost(params.query, params.engines, params.max_assets || 1000);
+        if (params.queries) {
+            // Estimate cost for native queries map
+            const costs = {};
+            for (const [engine, query] of Object.entries(params.queries)) {
+                costs[engine] = this.quotaManager.estimateCostForQuery(query, engine, params.max_assets || 1000);
+            }
+            return costs;
+        }
+        else if (params.query && params.engines) {
+            // Estimate cost for single query with engines
+            return this.quotaManager.estimateCost(params.query, params.engines, params.max_assets || 1000);
+        }
+        else {
+            throw new Error('Either queries or (query and engines) must be provided');
+        }
     }
 }
 exports.UniMapSkill = UniMapSkill;

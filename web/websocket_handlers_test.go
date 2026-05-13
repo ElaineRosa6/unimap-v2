@@ -215,8 +215,8 @@ func TestValidateWebSocketRequest_NoToken_DevelopmentMode(t *testing.T) {
 
 	s := &Server{}
 	req := httptest.NewRequest(http.MethodGet, "/ws", nil)
-	if !s.validateWebSocketRequest(req) {
-		t.Fatal("expected request to be allowed in development mode")
+	if s.validateWebSocketRequest(req) {
+		t.Fatal("expected request to be rejected when admin token not configured")
 	}
 }
 
@@ -261,8 +261,8 @@ func TestValidateWebSocketRequest_NoEnvToken_Allows(t *testing.T) {
 	os.Unsetenv("UNIMAP_WS_TOKEN")
 	s := &Server{}
 	req := httptest.NewRequest(http.MethodGet, "/ws", nil)
-	if !s.validateWebSocketRequest(req) {
-		t.Fatal("expected request to be allowed in development mode")
+	if s.validateWebSocketRequest(req) {
+		t.Fatal("expected request to be rejected when admin token not configured")
 	}
 }
 

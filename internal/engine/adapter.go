@@ -62,23 +62,62 @@ type EngineAdapter interface {
 	// Meta returns engine metadata
 	Meta() EngineMeta
 
+	// Capabilities returns detailed engine capabilities for LLM
+	Capabilities() EngineCapabilities
+
 	// Authenticate initializes authentication for the engine
 	Authenticate(ctx context.Context) error
 
-	// Search executes a search query
-	Search(ctx context.Context, req *model.SearchRequest) (*model.SearchResult, error)
-
-	// GetSearchURL returns the web search URL for a query
-	GetSearchURL(req *model.SearchRequest) string
-
-	// ParseResult parses raw engine response into unified assets
-	ParseResult(raw interface{}) ([]*model.Asset, error)
+	// Search executes a search query (receives engine-native syntax)
+	Search(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error)
 
 	// GetQuota returns current quota/balance information
 	GetQuota(ctx context.Context) (*QuotaStatus, error)
 
 	// IsAuthenticated checks if the engine is currently authenticated
 	IsAuthenticated() bool
+}
+
+// SearchOptions contains search execution options
+type SearchOptions struct {
+	MaxAssets int
+	Page      int
+	PageSize  int
+}
+
+// SearchResult is the unified search result structure
+type SearchResult struct {
+	Assets       []*model.Asset
+	Total        int
+	Stats        *SearchStats
+	QuotaUsed    map[string]float64
+	Error        string
+}
+
+// SearchStats contains search execution statistics
+type SearchStats struct {
+	EnginesUsed   []string
+	Channel      string
+	ExecutionTime time.Duration
+}
+
+// EngineCapabilities describes engine capabilities for LLM
+type EngineCapabilities struct {
+	Name            string            `json:"name"`
+	QuerySyntax     QuerySyntaxInfo   `json:"query_syntax"`
+	SupportedFields []string          `json:"supported_fields"`
+	Strengths      []string          `json:"strengths"`
+	RateLimit      RateLimitConfig   `json:"rate_limit"`
+	CostModel      CostModel         `json:"cost_model"`
+}
+
+// QuerySyntaxInfo describes the engine's query syntax
+type QuerySyntaxInfo struct {
+	Operators     string   `json:"operators"`
+	FieldFormat  string   `json:"field_format"`
+	ExampleSimple string   `json:"example_simple"`
+	ExampleCombined string `json:"example_combined"`
+	Notes        string   `json:"notes"`
 }
 
 // QuotaStatus contains quota/balance information
@@ -145,4 +184,38 @@ func (r *EngineRegistry) ListAdapters() []string {
 func (r *EngineRegistry) HasAdapter(name string) bool {
 	_, exists := r.adapters[name]
 	return exists
+}
+
+// ListAuthenticated returns all authenticated adapter names
+func (r *EngineRegistry) ListAuthenticated() []string {
+	names := make([]string, 0, len(r.adapters))
+	for name, adapter := range r.adapters {
+		if adapter.IsAuthenticated() {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// GetCapabilities returns capabilities for all registered adapters
+func (r *EngineRegistry) GetCapabilities() map[string]EngineCapabilities {
+	capabilities := make(map[string]EngineCapabilities)
+	for name, adapter := range r.adapters {
+		capabilities[name] = adapter.Capabilities()
+	}
+	return capabilities
+}
+
+// GetQuotaStatus returns quota status for all authenticated adapters
+func (r *EngineRegistry) GetQuotaStatus(ctx context.Context) map[string]*QuotaStatus {
+	status := make(map[string]*QuotaStatus)
+	for name, adapter := range r.adapters {
+		if adapter.IsAuthenticated() {
+			quota, err := adapter.GetQuota(ctx)
+			if err == nil {
+				status[name] = quota
+			}
+		}
+	}
+	return status
 }

@@ -15,8 +15,9 @@ export declare class UniMapSkill {
     getEngineInfo(engine: string): Promise<any>;
     getAuthStatus(engine: string): Promise<any>;
     estimateQueryCost(params: {
-        query: string;
-        engines: string[];
+        queries?: Record<string, string>;
+        query?: string;
+        engines?: string[];
         max_assets?: number;
     }): Promise<Record<string, number>>;
 }

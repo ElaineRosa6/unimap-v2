@@ -217,11 +217,11 @@ func TestHotUpdateManager_Stop_Idempotent(t *testing.T) {
 
 func TestAddConfigVersion(t *testing.T) {
 	cm := NewManager("/tmp/config.yaml")
-	cm.config = &Config{}
-	cm.config.Cache.Backend = "memory"
-
+	testCfg := &Config{}
+	testCfg.Cache.Backend = "memory"
+	cm.config.Store(testCfg)
 	mgr := NewHotUpdateManager("/tmp/config.yaml", cm)
-	mgr.addConfigVersion(cm.config, "abc123", "create")
+	mgr.addConfigVersion(testCfg, "abc123", "create")
 
 	if len(mgr.configHistory) != 1 {
 		t.Fatalf("expected 1 version, got %d", len(mgr.configHistory))
@@ -240,14 +240,15 @@ func TestAddConfigVersion(t *testing.T) {
 
 func TestAddConfigVersion_HistoryLimit(t *testing.T) {
 	cm := NewManager("/tmp/config.yaml")
-	cm.config = &Config{}
-	cm.config.Cache.Backend = "memory"
+	testCfg := &Config{}
+	testCfg.Cache.Backend = "memory"
+	cm.config.Store(testCfg)
 
 	mgr := NewHotUpdateManager("/tmp/config.yaml", cm)
 	mgr.maxHistory = 3
 
 	for i := 0; i < 5; i++ {
-		mgr.addConfigVersion(cm.config, "checksum", "update")
+		mgr.addConfigVersion(testCfg, "checksum", "update")
 	}
 
 	if len(mgr.configHistory) != 3 {
@@ -280,9 +281,11 @@ func TestGetCurrentVersion(t *testing.T) {
 		t.Errorf("expected version 0, got %d", mgr.GetCurrentVersion())
 	}
 
-	cm.config = &Config{}
-	cm.config.Cache.Backend = "memory"
-	mgr.addConfigVersion(cm.config, "abc", "create")
+	cm = NewManager("/tmp/config.yaml")
+	testCfg := &Config{}
+	testCfg.Cache.Backend = "memory"
+	cm.config.Store(testCfg)
+	mgr.addConfigVersion(testCfg, "abc", "create")
 
 	if mgr.GetCurrentVersion() != 1 {
 		t.Errorf("expected version 1, got %d", mgr.GetCurrentVersion())
@@ -293,12 +296,13 @@ func TestGetCurrentVersion(t *testing.T) {
 
 func TestGetConfigHistory(t *testing.T) {
 	cm := NewManager("/tmp/config.yaml")
-	cm.config = &Config{}
-	cm.config.Cache.Backend = "memory"
+	testCfg := &Config{}
+	testCfg.Cache.Backend = "memory"
+	cm.config.Store(testCfg)
 
 	mgr := NewHotUpdateManager("/tmp/config.yaml", cm)
-	mgr.addConfigVersion(cm.config, "abc", "create")
-	mgr.addConfigVersion(cm.config, "def", "update")
+	mgr.addConfigVersion(testCfg, "abc", "create")
+	mgr.addConfigVersion(testCfg, "def", "update")
 
 	history := mgr.GetConfigHistory()
 	if len(history) != 2 {
@@ -333,10 +337,12 @@ func TestRollback_ValidVersion(t *testing.T) {
 	cm.Load()
 
 	mgr := NewHotUpdateManager(cfgPath, cm)
-	mgr.addConfigVersion(cm.config, "abc", "create")
+	mgr.addConfigVersion(cm.GetConfig(), "abc", "create")
 
 	// Modify config
-	cm.config.System.MaxConcurrent = 999
+	configCopy := *cm.GetConfig()
+	configCopy.System.MaxConcurrent = 999
+	cm.config.Store(&configCopy)
 
 	// Rollback to version 1
 	err := mgr.Rollback(1)
@@ -345,8 +351,8 @@ func TestRollback_ValidVersion(t *testing.T) {
 	}
 
 	// Verify config was restored
-	if cm.config.System.MaxConcurrent != 10 {
-		t.Errorf("MaxConcurrent = %d, want 10 after rollback", cm.config.System.MaxConcurrent)
+	if cm.GetConfig().System.MaxConcurrent != 10 {
+		t.Errorf("MaxConcurrent = %d, want 10 after rollback", cm.GetConfig().System.MaxConcurrent)
 	}
 
 	// Verify new version was added

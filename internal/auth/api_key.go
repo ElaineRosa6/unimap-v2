@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -11,68 +12,144 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
+
+	"github.com/unimap-icp-hunter/project/internal/logger"
 
 	unierror "github.com/unimap-icp-hunter/project/internal/error"
 )
 
-// APIKey API密钥结构
+var hmacSecret = loadHMACSecret()
+
+func loadHMACSecret() []byte {
+	secretFile := os.Getenv("UNIMAP_HMAC_SECRET_FILE")
+	if secretFile != "" {
+		if data, err := os.ReadFile(secretFile); err == nil {
+			return data
+		}
+	}
+	keyBytes := make([]byte, 32)
+	if _, err := rand.Read(keyBytes); err == nil {
+		return keyBytes
+	}
+	return []byte("default-hmac-secret-change-in-production")
+}
+
+func computeHMAC(data []byte) []byte {
+	h := hmac.New(sha256.New, hmacSecret)
+	h.Write(data)
+	return h.Sum(nil)
+}
+
+func verifyHMAC(data, expected []byte) bool {
+	computed := computeHMAC(data)
+	return hmac.Equal(computed, expected)
+}
+
 type APIKey struct {
 	ID          string    `json:"id"`
-	Key         string    `json:"key,omitempty"`      // plaintext key (in-memory only)
-	KeyHash     string    `json:"key_hash,omitempty"` // SHA-256 hash of key (persisted)
+	Key         string    `json:"key,omitempty"`
+	KeyHash     string    `json:"key_hash,omitempty"`
 	Description string    `json:"description"`
 	CreatedAt   time.Time `json:"created_at"`
 	ExpiresAt   time.Time `json:"expires_at"`
 	LastUsed    time.Time `json:"last_used,omitempty"`
 	Permissions []string  `json:"permissions"`
-	Status      string    `json:"status"` // active, revoked, expired
+	Status      string    `json:"status"`
 }
 
-// APIKeyManager API密钥管理器
 type APIKeyManager struct {
-	keys        map[string]*APIKey
-	mutex       sync.RWMutex
-	storagePath string
+	keys           map[string]*APIKey
+	keyHashIndex   map[string]string
+	mutex          sync.RWMutex
+	storagePath    string
+	dirty          atomic.Bool
+	flushTicker    *time.Ticker
+	stopFlush      chan struct{}
+	stopped        atomic.Bool
 }
 
-// NewAPIKeyManager 创建API密钥管理器
 func NewAPIKeyManager(storagePath string) *APIKeyManager {
 	manager := &APIKeyManager{
-		keys:        make(map[string]*APIKey),
-		storagePath: storagePath,
+		keys:         make(map[string]*APIKey),
+		keyHashIndex: make(map[string]string),
+		storagePath:  storagePath,
+		stopFlush:    make(chan struct{}),
 	}
 
-	// 加载已保存的API密钥
 	manager.loadFromStorage()
+
+	go manager.periodicFlush()
 
 	return manager
 }
 
-// GenerateAPIKey 生成新的API密钥
+func (m *APIKeyManager) periodicFlush() {
+	m.flushTicker = time.NewTicker(30 * time.Second)
+	defer m.flushTicker.Stop()
+
+	for {
+		select {
+		case <-m.flushTicker.C:
+			if m.dirty.Load() {
+				m.flushToStorage()
+			}
+		case <-m.stopFlush:
+			m.flushToStorage()
+			return
+		}
+	}
+}
+
+func (m *APIKeyManager) flushToStorage() {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+
+	if !m.dirty.Load() {
+		return
+	}
+
+	err := m.saveToStorageLocked()
+	if err != nil {
+		logger.Errorf("Failed to flush API keys to storage: %v", err)
+	} else {
+		m.dirty.Store(false)
+	}
+}
+
+func (m *APIKeyManager) Stop() {
+	if m.stopped.CompareAndSwap(false, true) {
+		close(m.stopFlush)
+	}
+}
+
+func (m *APIKeyManager) Sync() {
+	m.flushToStorage()
+}
+
 func (m *APIKeyManager) GenerateAPIKey(description string, permissions []string, expiresIn time.Duration) (*APIKey, error) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 
-	// 生成密钥ID（使用随机字节避免并发冲突）
 	idBytes := make([]byte, 8)
 	if _, err := rand.Read(idBytes); err != nil {
 		return nil, unierror.New(unierror.ErrorTypeRuntime, unierror.ErrAPIInternalServer, "Failed to generate API key ID")
 	}
 	id := fmt.Sprintf("key_%s", base64.RawURLEncoding.EncodeToString(idBytes))
 
-	// 生成随机密钥
 	keyBytes := make([]byte, 32)
 	if _, err := rand.Read(keyBytes); err != nil {
 		return nil, unierror.New(unierror.ErrorTypeRuntime, unierror.ErrAPIInternalServer, "Failed to generate API key")
 	}
 
 	key := base64.URLEncoding.EncodeToString(keyBytes)
+	keyHash := hashKeyWithHMAC(key)
 
 	apiKey := &APIKey{
 		ID:          id,
 		Key:         key,
-		KeyHash:     hashKey(key),
+		KeyHash:     keyHash,
 		Description: description,
 		CreatedAt:   time.Now(),
 		ExpiresAt:   zeroOrExpiry(expiresIn),
@@ -81,33 +158,43 @@ func (m *APIKeyManager) GenerateAPIKey(description string, permissions []string,
 	}
 
 	m.keys[id] = apiKey
-	m.saveToStorage()
+	m.keyHashIndex[keyHash] = id
+	m.dirty.Store(true)
 
 	return apiKey, nil
 }
 
-// ValidateAPIKey 验证API密钥
 func (m *APIKeyManager) ValidateAPIKey(key string) (*APIKey, error) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 
-	providedHash := hashKey(key)
-	for _, apiKey := range m.keys {
-		if apiKey.KeyHash != "" && apiKey.KeyHash == providedHash {
-			// 检查密钥状态
-			if apiKey.Status != "active" {
-				return nil, unierror.APIUnauthorized("API key is not active")
-			}
-			// 检查是否过期
-			if !apiKey.ExpiresAt.IsZero() && time.Now().After(apiKey.ExpiresAt) {
-				apiKey.Status = "expired"
-				m.saveToStorage()
-				return nil, unierror.APIUnauthorized("API key has expired")
-			}
-			return apiKey, nil
-		}
+	keyHash := hashKeyWithHMAC(key)
+
+	id, exists := m.keyHashIndex[keyHash]
+	if !exists {
+		return nil, unierror.APIUnauthorized("Invalid API key")
 	}
-	return nil, unierror.APIUnauthorized("Invalid API key")
+
+	apiKey, exists := m.keys[id]
+	if !exists {
+		return nil, unierror.APIUnauthorized("Invalid API key")
+	}
+
+	if apiKey.KeyHash != "" && apiKey.KeyHash != keyHash {
+		return nil, unierror.APIUnauthorized("Invalid API key")
+	}
+
+	if apiKey.Status != "active" {
+		return nil, unierror.APIUnauthorized("API key is not active")
+	}
+
+	if !apiKey.ExpiresAt.IsZero() && time.Now().After(apiKey.ExpiresAt) {
+		apiKey.Status = "expired"
+		m.dirty.Store(true)
+		return nil, unierror.APIUnauthorized("API key has expired")
+	}
+
+	return apiKey, nil
 }
 
 // CheckPermission 检查密钥是否有权限
@@ -156,69 +243,81 @@ func (m *APIKeyManager) ListAPIKeys() []*APIKey {
 	return keys
 }
 
-// RevokeAPIKey 撤销API密钥
 func (m *APIKeyManager) RevokeAPIKey(id string) error {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 
-	for _, apiKey := range m.keys {
-		if apiKey.ID == id {
-			apiKey.Status = "revoked"
-			m.saveToStorage()
-			return nil
-		}
+	apiKey, exists := m.keys[id]
+	if !exists {
+		return errors.New("API key not found")
 	}
 
-	return errors.New("API key not found")
+	if apiKey.KeyHash != "" {
+		delete(m.keyHashIndex, apiKey.KeyHash)
+	}
+
+	apiKey.Status = "revoked"
+	apiKey.Key = ""
+	m.dirty.Store(true)
+
+	return nil
 }
 
-// UpdateLastUsed 更新最后使用时间
 func (m *APIKeyManager) UpdateLastUsed(key string) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 
-	providedHash := hashKey(key)
-	for _, apiKey := range m.keys {
-		if apiKey.KeyHash != "" && apiKey.KeyHash == providedHash {
-			apiKey.LastUsed = time.Now()
-			m.saveToStorage()
-			return
-		}
+	keyHash := hashKeyWithHMAC(key)
+	id, exists := m.keyHashIndex[keyHash]
+	if !exists {
+		return
 	}
+
+	apiKey, exists := m.keys[id]
+	if !exists {
+		return
+	}
+
+	apiKey.LastUsed = time.Now()
+	m.dirty.Store(true)
 }
 
-// saveToStorage 保存API密钥到文件
-func (m *APIKeyManager) saveToStorage() {
+func (m *APIKeyManager) saveToStorageLocked() error {
 	if m.storagePath == "" {
-		return
+		return nil
 	}
 
-	// 确保存储目录存在
 	dir := filepath.Dir(m.storagePath)
 	if err := os.MkdirAll(dir, 0755); err != nil {
-		return
+		return fmt.Errorf("failed to create storage directory: %w", err)
 	}
 
-	// 准备保存数据（不包含明文密钥，只保存 keyHash）
 	var keysToSave []*APIKey
 	for _, apiKey := range m.keys {
 		keyCopy := *apiKey
-		keyCopy.Key = "" // 不保存明文密钥
+		keyCopy.Key = ""
 		keysToSave = append(keysToSave, &keyCopy)
 	}
 
 	data, err := json.MarshalIndent(keysToSave, "", "  ")
 	if err != nil {
-		return
+		return fmt.Errorf("failed to marshal API keys: %w", err)
 	}
 
-	// 保存到文件
 	if err := os.WriteFile(m.storagePath, data, 0600); err != nil {
-		return
+		return fmt.Errorf("failed to write API keys file: %w", err)
 	}
+
+	return nil
 }
 
-// loadFromStorage 从文件加载API密钥
+func (m *APIKeyManager) saveToStorage() {
+	if err := m.saveToStorageLocked(); err != nil {
+		logger.Errorf("Failed to save API keys to storage: %v", err)
+	}
+	m.dirty.Store(false)
+}
+
 func (m *APIKeyManager) loadFromStorage() {
 	if m.storagePath == "" || !fileExists(m.storagePath) {
 		return
@@ -226,21 +325,37 @@ func (m *APIKeyManager) loadFromStorage() {
 
 	data, err := os.ReadFile(m.storagePath)
 	if err != nil {
+		logger.Errorf("Failed to read API keys file: %v", err)
 		return
 	}
 
 	var keys []*APIKey
 	if err := json.Unmarshal(data, &keys); err != nil {
+		logger.Errorf("Failed to unmarshal API keys: %v", err)
 		return
 	}
 
-	// 加载时使用 ID 作为 map key，与生成时保持一致
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+
 	for _, key := range keys {
 		m.keys[key.ID] = key
+		if key.KeyHash != "" {
+			m.keyHashIndex[key.KeyHash] = key.ID
+		}
 	}
 }
 
-// hashKey computes a SHA-256 hash of the plaintext key for comparison.
+func hashKeyWithHMAC(key string) string {
+	h := sha256.New()
+	h.Write([]byte(key))
+	rawHash := h.Sum(nil)
+
+	h2 := hmac.New(sha256.New, hmacSecret)
+	h2.Write(rawHash)
+	return hex.EncodeToString(h2.Sum(nil))
+}
+
 func hashKey(key string) string {
 	h := sha256.Sum256([]byte(key))
 	return hex.EncodeToString(h[:])
@@ -260,19 +375,23 @@ func fileExists(path string) bool {
 	return !os.IsNotExist(err)
 }
 
-// CleanupExpiredKeys 清理过期的API密钥
 func (m *APIKeyManager) CleanupExpiredKeys() {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 
 	now := time.Now()
+	modified := false
+
 	for _, apiKey := range m.keys {
 		if !apiKey.ExpiresAt.IsZero() && now.After(apiKey.ExpiresAt) && apiKey.Status == "active" {
 			apiKey.Status = "expired"
+			modified = true
 		}
 	}
 
-	m.saveToStorage()
+	if modified {
+		m.dirty.Store(true)
+	}
 }
 
 // GetKeyStats 获取密钥统计信息

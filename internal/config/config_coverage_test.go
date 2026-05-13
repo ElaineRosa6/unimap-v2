@@ -147,7 +147,7 @@ func TestGetEngineCacheConfig_Enabled(t *testing.T) {
 	cfg.Cache.Engines = map[string]EngineCacheConfig{
 		"quake": {Enabled: true, TTL: 600, MaxSize: 1000},
 	}
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 
 	cc := mgr.GetEngineCacheConfig("quake")
 	assert.True(t, cc.Enabled)
@@ -158,7 +158,7 @@ func TestGetEngineCacheConfig_Defaults(t *testing.T) {
 	mgr := NewManager("test.yaml")
 	var cfg Config
 	mgr.applyDefaults(&cfg)
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 
 	cc := mgr.GetEngineCacheConfig("unknown_engine")
 	assert.True(t, cc.Enabled) // default is true for unknown
@@ -172,7 +172,7 @@ func TestGetAllEngineCacheConfigs(t *testing.T) {
 		"quake":  {Enabled: true, TTL: 600},
 		"fofa":   {Enabled: false, TTL: 300},
 	}
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 
 	configs := mgr.GetAllEngineCacheConfigs()
 	assert.Len(t, configs, 2)
@@ -185,7 +185,7 @@ func TestIsCacheEnabledForEngine(t *testing.T) {
 	cfg.Cache.Engines = map[string]EngineCacheConfig{
 		"quake": {Enabled: true},
 	}
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 
 	assert.True(t, mgr.IsCacheEnabledForEngine("quake"))
 	// Unknown engine returns default (Enabled: true)
@@ -199,7 +199,7 @@ func TestGetCacheTTLForEngine(t *testing.T) {
 	cfg.Cache.Engines = map[string]EngineCacheConfig{
 		"quake": {Enabled: true, TTL: 1200},
 	}
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 
 	ttl := mgr.GetCacheTTLForEngine("quake")
 	assert.Equal(t, 1200, ttl)
@@ -216,7 +216,7 @@ func TestGetCacheMaxSizeForEngine(t *testing.T) {
 	cfg.Cache.Engines = map[string]EngineCacheConfig{
 		"quake": {Enabled: true, MaxSize: 5000},
 	}
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 
 	size := mgr.GetCacheMaxSizeForEngine("quake")
 	assert.Equal(t, 5000, size)
@@ -227,7 +227,7 @@ func TestGetCacheBackend(t *testing.T) {
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Backend = "redis"
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 
 	assert.Equal(t, "redis", mgr.GetCacheBackend())
 }
@@ -236,7 +236,7 @@ func TestGetCacheBackend_Default(t *testing.T) {
 	mgr := NewManager("test.yaml")
 	var cfg Config
 	mgr.applyDefaults(&cfg)
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 
 	assert.Equal(t, "memory", mgr.GetCacheBackend())
 }
@@ -246,7 +246,7 @@ func TestGetRedisAddr(t *testing.T) {
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Redis.Addr = "redis:6380"
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 
 	assert.Equal(t, "redis:6380", mgr.GetRedisAddr())
 }
@@ -256,7 +256,7 @@ func TestGetRedisPassword(t *testing.T) {
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Redis.Password = "secret"
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 
 	assert.Equal(t, "secret", mgr.GetRedisPassword())
 }
@@ -266,7 +266,7 @@ func TestGetRedisDB(t *testing.T) {
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Redis.DB = 5
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 
 	assert.Equal(t, 5, mgr.GetRedisDB())
 }
@@ -276,7 +276,7 @@ func TestGetRedisPrefix(t *testing.T) {
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Redis.Prefix = "myprefix:"
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 
 	assert.Equal(t, "myprefix:", mgr.GetRedisPrefix())
 }
@@ -336,7 +336,7 @@ func TestGetConfig_NonNil(t *testing.T) {
 	mgr := NewManager("test.yaml")
 	var cfg Config
 	mgr.applyDefaults(&cfg)
-	mgr.config = &cfg
+	mgr.config.Store(&cfg)
 
 	got := mgr.GetConfig()
 	assert.NotNil(t, got)
@@ -365,7 +365,7 @@ system:
 	err = mgr.Load()
 	assert.NoError(t, err)
 	assert.NotNil(t, mgr.config)
-	assert.Equal(t, 5, mgr.config.System.MaxConcurrent)
+	assert.Equal(t, 5, mgr.GetConfig().System.MaxConcurrent)
 }
 
 func TestLoad_WithEnvVars(t *testing.T) {
@@ -386,7 +386,7 @@ system:
 	mgr := NewManager(tmpPath)
 	err = mgr.Load()
 	assert.NoError(t, err)
-	assert.Equal(t, "debug", mgr.config.System.UserAgent)
+	assert.Equal(t, "debug", mgr.GetConfig().System.UserAgent)
 }
 
 // --- validate edge cases ---

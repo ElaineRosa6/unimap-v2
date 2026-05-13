@@ -29,6 +29,8 @@ type EnginePlugin interface {
 	Plugin
 	
 	// 查询能力
+	// DEPRECATED: Translate is part of v1 UQL architecture.
+	// In v2, AI Agent generates native engine queries directly.
 	Translate(ast *model.UQLAST) (string, error)
 	Search(query string, page, pageSize int) (*model.EngineResult, error)
 	Normalize(raw *model.EngineResult) ([]model.UnifiedAsset, error)

@@ -53,6 +53,23 @@ func (q *QuakeAdapter) Meta() EngineMeta {
 	return q.meta
 }
 
+func (q *QuakeAdapter) Capabilities() EngineCapabilities {
+	return EngineCapabilities{
+		Name: "360 Quake",
+		QuerySyntax: QuerySyntaxInfo{
+			Operators:      `ip, port, transport, service, os, hostname, domain, cert, body, header, title, country, province, city`,
+			FieldFormat:    `field:"value"`,
+			ExampleSimple:  `service:"HTTP"`,
+			ExampleCombined: `service:"HTTP" && port:80 && country:"CN"`,
+			Notes:          "Quake uses DSL (Domain Specific Language), supports logical operators, wildcards, and regular expressions",
+		},
+		SupportedFields: []string{"ip", "port", "transport", "service", "os", "hostname", "domain", "cert", "body", "header", "title", "country", "province", "city"},
+		Strengths:      []string{"强大的服务识别能力", "丰富的协议支持", "位置信息精确"},
+		RateLimit:       q.meta.RateLimit,
+		CostModel:       q.meta.CostModel,
+	}
+}
+
 func (q *QuakeAdapter) Authenticate(ctx context.Context) error {
 	if q.apiKey == "" {
 		return ErrAuthenticationFailed
@@ -61,9 +78,17 @@ func (q *QuakeAdapter) Authenticate(ctx context.Context) error {
 	return nil
 }
 
-func (q *QuakeAdapter) Search(ctx context.Context, req *model.SearchRequest) (*model.SearchResult, error) {
+func (q *QuakeAdapter) Search(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
 	if !q.authed {
 		return nil, ErrAuthenticationFailed
+	}
+
+	maxAssets := opts.MaxAssets
+	if maxAssets <= 0 {
+		maxAssets = 100
+	}
+	if maxAssets > 10000 {
+		maxAssets = 10000
 	}
 
 	var resp struct {
@@ -96,9 +121,9 @@ func (q *QuakeAdapter) Search(ctx context.Context, req *model.SearchRequest) (*m
 	}
 
 	searchReq := map[string]interface{}{
-		"query":        req.Query,
-		"start":        0,
-		"size":         req.MaxAssets,
+		"query":        query,
+		"start":        (opts.Page - 1) * opts.PageSize,
+		"size":         maxAssets,
 		"ignore_cache": false,
 		"include":      []string{"service.http.title", "service.http.server", "service.http.host", "hostname", "location"},
 	}
@@ -155,27 +180,22 @@ func (q *QuakeAdapter) Search(ctx context.Context, req *model.SearchRequest) (*m
 		assets = append(assets, asset)
 	}
 
-	return &model.SearchResult{
+	return &SearchResult{
 		Assets: assets,
 		Total:  resp.Meta.Pagination.Total,
-		Stats: &model.SearchStats{
+		Stats: &SearchStats{
 			EnginesUsed:   []string{"quake"},
-			Channel:       "api",
-			VerifiedCount: 0,
-			AliveCount:    len(assets),
+			Channel:      "api",
+			ExecutionTime: httpResp.Time(),
 		},
-		QuotaConsumed: map[string]float64{
+		QuotaUsed: map[string]float64{
 			"quake": float64(len(assets)) * q.meta.CostModel.CostPerAsset,
 		},
 	}, nil
 }
 
-func (q *QuakeAdapter) GetSearchURL(req *model.SearchRequest) string {
-	return fmt.Sprintf("https://quake.360.net/quake/#/index?search=%s", req.Query)
-}
-
-func (q *QuakeAdapter) ParseResult(raw interface{}) ([]*model.Asset, error) {
-	return nil, nil
+func (q *QuakeAdapter) GetSearchURL(query string) string {
+	return fmt.Sprintf("https://quake.360.net/quake/#/index?search=%s", query)
 }
 
 func (q *QuakeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {

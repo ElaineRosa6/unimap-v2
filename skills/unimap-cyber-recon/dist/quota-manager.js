@@ -118,6 +118,13 @@ class QuotaManager {
         }
         return costs;
     }
+    // Estimate cost for a single native query on a specific engine
+    estimateCostForQuery(query, engine, maxAssets) {
+        const engineConfig = this.config.engines[engine];
+        if (!engineConfig)
+            return 0;
+        return engineConfig.cost_per_query + (maxAssets * engineConfig.cost_per_asset);
+    }
     saveConfig() {
         fs_1.default.writeFileSync(this.configPath, JSON.stringify(this.config, null, 2), 'utf-8');
     }
