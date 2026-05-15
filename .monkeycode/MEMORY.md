@@ -44,3 +44,17 @@ Agent 在任务执行过程中发现的条目应遵循以下格式：
 - Category: 代码结构
 - Instructions:
   - 当前项目同时存在 `internal/engine/*` 的 v2 引擎接口和 `internal/adapter/*`、`internal/core/unimap/*`、`internal/plugin/*` 的 v1/UQL 链路；按 v2 文档推进时应优先收敛到 LLM 生成引擎原生查询、Go 执行查询的结构。
+
+[MCP Server 与 Skill 层桥接适配器]
+- Date: 2026-05-15
+- Context: Agent 在执行 MCP Server 挂载到主路由时发现
+- Category: 代码结构
+- Instructions:
+  - `web/skill_adapters.go` 中实现了 `queryServiceAdapter`、`quotaManagerAdapter`、`engineRegistryAdapter` 三个桥接适配器，将 `V2QueryService` 和 `EngineRegistry` 接口适配到 `skill.QueryService`/`skill.QuotaManager`/`skill.EngineRegistry` 接口；后续如需在 MCP 层增加新的 Skill，需同时在此文件中补充对应适配器。
+
+[V2 引擎适配器地理信息字段提取]
+- Date: 2026-05-15
+- Context: Agent 在修复 V2QueryService 字段映射 TODO 时发现
+- Category: 代码模式
+- Instructions:
+  - 各 v2 引擎适配器（fofa/hunter/quake/zoomeye/shodan）将地理信息（country/region/city/asn/org/isp）放入 `asset.Extra` map，`V2QueryService` 通过 `extractStringFromExtra()` 辅助函数统一提取；新增适配器时应遵循此约定，在 `Extra` 中使用一致的 key 名。

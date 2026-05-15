@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/unimap-icp-hunter/project/internal/engine"
@@ -103,14 +104,14 @@ func (s *V2QueryService) ExecuteNativeQuery(ctx context.Context, queries map[str
 					BodySnippet: asset.Banner,
 					Server:      asset.Server,
 					StatusCode:  asset.StatusCode,
-					CountryCode: "", // TODO: Map from asset.Extra if available
-					Region:      "",  // TODO: Map from asset.Extra if available
-					City:        "",  // TODO: Map from asset.Extra if available
-					ASN:         "",  // TODO: Map from asset.Extra if available
-					Org:         "",  // TODO: Map from asset.Extra if available
-					ISP:         "",  // TODO: Map from asset.Extra if available
+					CountryCode: extractStringFromExtra(asset.Extra, "country", "country_code"),
+					Region:      extractStringFromExtra(asset.Extra, "region", "region_code"),
+					City:        extractStringFromExtra(asset.Extra, "city"),
+					ASN:         extractStringFromExtra(asset.Extra, "asn"),
+					Org:         extractStringFromExtra(asset.Extra, "org"),
+					ISP:         extractStringFromExtra(asset.Extra, "isp"),
 					Source:      asset.Source,
-					Headers:     make(map[string]string), // TODO: Parse from asset.Header if needed
+					Headers:     parseHeaderString(asset.Header),
 					Extra:       asset.Extra,
 				}
 				allAssets = append(allAssets, unifiedAsset)
@@ -143,4 +144,45 @@ func (s *V2QueryService) GetEngineCapabilities(engineName string) (*engine.Engin
 	}
 	capabilities := adapter.Capabilities()
 	return &capabilities, nil
+}
+
+func (s *V2QueryService) GetQuotaStatus(ctx context.Context) map[string]*engine.QuotaStatus {
+	return s.engineRegistry.GetQuotaStatus(ctx)
+}
+
+func extractStringFromExtra(extra map[string]interface{}, keys ...string) string {
+	if extra == nil {
+		return ""
+	}
+	for _, key := range keys {
+		if v, ok := extra[key]; ok {
+			if s, ok := v.(string); ok && s != "" {
+				return s
+			}
+		}
+	}
+	return ""
+}
+
+func parseHeaderString(header string) map[string]string {
+	result := make(map[string]string)
+	if header == "" {
+		return result
+	}
+	for _, line := range strings.Split(header, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		idx := strings.Index(line, ":")
+		if idx < 0 {
+			continue
+		}
+		key := strings.TrimSpace(line[:idx])
+		val := strings.TrimSpace(line[idx+1:])
+		if key != "" {
+			result[key] = val
+		}
+	}
+	return result
 }

@@ -31,6 +31,7 @@ import (
 	"github.com/unimap-icp-hunter/project/internal/scheduler"
 	"github.com/unimap-icp-hunter/project/internal/screenshot"
 	"github.com/unimap-icp-hunter/project/internal/service"
+	"github.com/unimap-icp-hunter/project/internal/skill"
 )
 
 // 查询状态
@@ -102,9 +103,11 @@ type Server struct {
 	scheduler        *scheduler.Scheduler
 	v2QueryService   *service.V2QueryService
 	apiAuth          *auth.AuthMiddleware
+	mcpServer        *skill.MCPServer
 	shutdownCtx      context.Context
 	shutdownCancel   context.CancelFunc
 	queryWG          sync.WaitGroup
+	startTime        time.Time
 }
 
 // NewServer 创建Web服务器
@@ -181,7 +184,10 @@ func NewServer(port int, unifiedSvc *service.UnifiedService, orchestrator *adapt
 		zoomeyeAdapter := engine.NewZoomEyeAdapter(cfg.Engines.Zoomeye.APIKey)
 		engineRegistry.Register("zoomeye", zoomeyeAdapter)
 	}
-	// Shodan adapter not implemented yet
+	if cfg.Engines.Shodan.Enabled {
+		shodanAdapter := engine.NewShodanAdapter(cfg.Engines.Shodan.APIKey)
+		engineRegistry.Register("shodan", shodanAdapter)
+	}
 
 	// 初始化截图管理器
 	var screenshotMgr *screenshot.Manager
@@ -309,6 +315,17 @@ func NewServer(port int, unifiedSvc *service.UnifiedService, orchestrator *adapt
 	// 创建 V2 查询服务
 	v2QueryService := service.NewV2QueryService(engineRegistry)
 
+	// 初始化 MCP Server
+	skillRegistry := skill.NewSkillRegistry()
+	querySvcAdapter := &queryServiceAdapter{svc: v2QueryService}
+	quotaMgrAdapter := &quotaManagerAdapter{registry: engineRegistry}
+	engineRegAdapter := &engineRegistryAdapter{registry: engineRegistry}
+	skillRegistry.Register(skill.NewQuerySkill(querySvcAdapter, quotaMgrAdapter))
+	skillRegistry.Register(skill.NewQuotaSkill(quotaMgrAdapter, engineRegAdapter))
+	skillRegistry.Register(skill.NewEngineSkill(engineRegAdapter))
+	mcpServer := skill.NewMCPServer(skillRegistry)
+	mcpServer.RegisterRoutes()
+
 	srv := &Server{
 		port:          port,
 		templates:     templates,
@@ -337,9 +354,11 @@ func NewServer(port int, unifiedSvc *service.UnifiedService, orchestrator *adapt
 			NodeTaskQueue: nodeTaskQueue,
 		},
 		v2QueryService: v2QueryService,
+		mcpServer:      mcpServer,
 		apiAuth:        auth.NewAuthMiddleware(auth.NewAPIKeyManager("./data/api_keys.json")),
 		shutdownCtx:    shutdownCtx,
 		shutdownCancel: shutdownCancel,
+		startTime:      time.Now(),
 	}
 
 	// 初始化定时任务调度器
@@ -1018,6 +1037,5 @@ func (s *Server) GetVersion() string {
 
 // GetUptime 获取服务器运行时间
 func (s *Server) GetUptime() time.Duration {
-	// TODO: Implement actual uptime tracking
-	return time.Since(time.Now().Add(-1 * time.Hour)) // Placeholder
+	return time.Since(s.startTime)
 }

@@ -155,6 +155,11 @@ func (r *Router) RegisterRoutes() http.Handler {
 	// 将 v2 API 路由挂载到主 mux
 	mainMux.Handle("/api/v2/", v2Mux)
 
+	// 挂载 MCP Server 路由
+	if r.server.mcpServer != nil {
+		mainMux.Handle("/mcp/v1/", r.server.mcpServer.Handler())
+	}
+
 	return mainMux
 }
 

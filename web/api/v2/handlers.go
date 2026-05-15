@@ -117,20 +117,55 @@ func (h *Handler) handleQuerySync(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleQuota(w http.ResponseWriter, r *http.Request) {
-	// TODO: Implement quota endpoint
+	quotaStatus := h.v2QueryService.GetQuotaStatus(r.Context())
+
+	quotas := make([]QuotaResponse, 0, len(quotaStatus))
+	for _, q := range quotaStatus {
+		quotas = append(quotas, QuotaResponse{
+			Engine:         q.Engine,
+			HasAPIKey:      q.HasAPIKey,
+			APIKeyBalance:  q.APIKeyBalance,
+			IsBrowserLogged: q.IsBrowserLogged,
+			LastCheckTime:  q.LastCheckTime.Unix(),
+			ExpiresAt:      q.ExpiresAt.Unix(),
+		})
+	}
+
+	if len(quotas) == 0 {
+		engines := h.v2QueryService.GetAvailableEngines()
+		for _, e := range engines {
+			quotas = append(quotas, QuotaResponse{
+				Engine:    e,
+				HasAPIKey: false,
+			})
+		}
+	}
+
 	h.writeSuccess(w, map[string]interface{}{
-		"message": "quota endpoint not implemented yet",
+		"quotas": quotas,
+		"total":  len(quotas),
 	})
 }
 
 func (h *Handler) handleQuotaEngine(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
-	engine := vars["engine"]
-	
-	// TODO: Implement engine-specific quota endpoint
-	h.writeSuccess(w, map[string]interface{}{
-		"engine":  engine,
-		"message": "engine quota endpoint not implemented yet",
+	engineName := vars["engine"]
+
+	quotaStatus := h.v2QueryService.GetQuotaStatus(r.Context())
+
+	q, ok := quotaStatus[engineName]
+	if !ok {
+		h.writeError(w, http.StatusNotFound, "engine_not_found", "engine "+engineName+" not found or not authenticated", nil)
+		return
+	}
+
+	h.writeSuccess(w, QuotaResponse{
+		Engine:         q.Engine,
+		HasAPIKey:      q.HasAPIKey,
+		APIKeyBalance:  q.APIKeyBalance,
+		IsBrowserLogged: q.IsBrowserLogged,
+		LastCheckTime:  q.LastCheckTime.Unix(),
+		ExpiresAt:      q.ExpiresAt.Unix(),
 	})
 }
 
