@@ -24,6 +24,7 @@ type SnapshotManager struct {
 	filePath     string
 	saveInterval time.Duration
 	stopChan     chan struct{}
+	doneChan     chan struct{}
 	stopped      bool
 	mu           sync.Mutex
 	registry     *Registry
@@ -39,6 +40,7 @@ func NewSnapshotManager(filePath string, saveInterval time.Duration) *SnapshotMa
 		filePath:     filePath,
 		saveInterval: saveInterval,
 		stopChan:     make(chan struct{}),
+		doneChan:     make(chan struct{}),
 	}
 }
 
@@ -61,18 +63,23 @@ func (s *SnapshotManager) Start() {
 	go s.startPeriodicSave()
 }
 
-// Stop stops the periodic snapshot saving
+// Stop stops the periodic snapshot saving and waits for the goroutine to exit.
 func (s *SnapshotManager) Stop() {
 	s.mu.Lock()
 	if !s.stopped {
 		s.stopped = true
 		close(s.stopChan)
+		s.mu.Unlock()
+		<-s.doneChan
+		return
 	}
 	s.mu.Unlock()
 }
 
 // startPeriodicSave periodically saves snapshots
 func (s *SnapshotManager) startPeriodicSave() {
+	defer close(s.doneChan)
+
 	ticker := time.NewTicker(s.saveInterval)
 	defer ticker.Stop()
 

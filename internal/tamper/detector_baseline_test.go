@@ -2,6 +2,7 @@ package tamper
 
 import (
 	"context"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -287,6 +288,10 @@ func TestDetector_DeleteCheckRecords(t *testing.T) {
 // --- Detector CheckTampering Tests ---
 
 func TestDetector_CheckTampering_NoBaseline(t *testing.T) {
+	if _, err := exec.LookPath("google-chrome"); err != nil {
+		t.Skip("google-chrome not available, skipping")
+	}
+
 	dir := t.TempDir()
 	d := NewDetector(DetectorConfig{BaseDir: dir})
 
