@@ -199,6 +199,49 @@ type Config struct {
 		MaxHistory int  `yaml:"max_history"` // 执行历史保留条数
 	} `yaml:"scheduler"`
 
+	// ICP 备案查询配置
+	ICP struct {
+		Enabled bool   `yaml:"enabled"`
+		APIURL  string `yaml:"api_url"`
+		APIKey  string `yaml:"api_key"`
+		Timeout int    `yaml:"timeout"`
+	} `yaml:"icp"`
+
+	// ProjectDiscovery 工具配置
+	PDTools struct {
+		Subfinder struct {
+			Enabled    bool     `yaml:"enabled"`
+			BinaryPath string   `yaml:"binary_path"`
+			ExtraArgs  []string `yaml:"extra_args"`
+			Timeout    int      `yaml:"timeout"`
+		} `yaml:"subfinder"`
+		Naabu struct {
+			Enabled    bool     `yaml:"enabled"`
+			BinaryPath string   `yaml:"binary_path"`
+			ExtraArgs  []string `yaml:"extra_args"`
+			Timeout    int      `yaml:"timeout"`
+		} `yaml:"naabu"`
+		Httpx struct {
+			Enabled    bool     `yaml:"enabled"`
+			BinaryPath string   `yaml:"binary_path"`
+			ExtraArgs  []string `yaml:"extra_args"`
+			Timeout    int      `yaml:"timeout"`
+		} `yaml:"httpx"`
+		Nuclei struct {
+			Enabled    bool     `yaml:"enabled"`
+			BinaryPath string   `yaml:"binary_path"`
+			ExtraArgs  []string `yaml:"extra_args"`
+			Timeout    int      `yaml:"timeout"`
+		} `yaml:"nuclei"`
+	} `yaml:"pdtools"`
+
+	// 代理配置
+	Proxy struct {
+		Enabled bool   `yaml:"enabled"`
+		HTTP    string `yaml:"http"`
+		SOCKS5  string `yaml:"socks5"`
+	} `yaml:"proxy"`
+
 	// 缓存配置
 	Cache struct {
 		Backend string `yaml:"backend"`

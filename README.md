@@ -1,109 +1,125 @@
-# UniMap v2.0
+# UniMap v2
 
-> AI-driven cyber-space asset reconnaissance proxy
+> AI Agent 网络空间资产侦察 Skill - 绕过登录墙，自动化红队信息收集
 
-## Overview
+## 定位
 
-UniMap v2.0 is a complete rewrite of the UniMap project, redesigned as an **AI-driven cognitive proxy** for cyber-space asset reconnaissance.
+UniMap v2 是 AI Agent 的网络空间资产查询插件，核心目标：
 
-## Key Upgrades from v1.x
+- **绕过登录墙** - 通过 API Key / Cookie 认证，让 AI Agent 直接调用搜索引擎 API
+- **自动化信息收集** - 集成多引擎查询 + ProjectDiscovery 工具生态
+- **红队专用** - 专注资产发现、子域名枚举、端口扫描、漏洞探测
 
-| Feature | v1.x | v2.0 |
-|---------|------|------|
-| **Positioning** | Query tool | AI cognitive proxy |
-| **Engine Extensibility** | Hardcoded adapters | Plugin-based registry |
-| **AI Integration** | None | Native Skill + MCP support |
-| **Data Validation** | Raw API results | Port verification + annotation |
-| **Authentication** | Manual cookie input | Auto-sync + renewal |
-| **Quota Management** | None | Cost-aware query routing |
-
-## Architecture
+## 架构
 
 ```
-┌──────────────────────────────────────────────────────────┐
-│                   AI Agent (Your Assistant)               │
-│         Intent understanding, multi-turn conversation     │
-└──────────────────────┬───────────────────────────────────┘
-                       │ Tool Calls (MCP)
-                       ▼
-┌──────────────────────────────────────────────────────────┐
-│              AI Skill Layer (TypeScript)                  │
-│   Quota management, auth coordination, query decision     │
-└──────────────────────┬───────────────────────────────────┘
-                       │ HTTP/WebSocket
-                       ▼
-┌──────────────────────────────────────────────────────────┐
-│           UniMap Server (Go - Execution Layer)            │
-│   Auth proxy, query execution, asset verification         │
-──────────────────────────────────────────────────────────┘
-                       │
-                       ▼
-    Engine Websites (login wall)  ←→  Engine APIs
+AI Agent (Cursor/Claude/etc)
+  ↓ Skill Tool Calls
+UniMap Skill (TypeScript)
+  ↓ HTTP API
+UniMap Service (Go)
+  ├── 搜索引擎适配层 (FOFA/Hunter/ZoomEye/Quake/Shodan)
+  ├── ICP 备案查询 (自定义 API)
+  └── ProjectDiscovery 工具集成
+      ├── subfinder - 子域名发现
+      ├── naabu - 端口扫描
+      ├── httpx - HTTP 探测
+      └── nuclei - 漏洞扫描 (可选)
 ```
 
-## Core Modules
+## 核心功能
 
-### Server (Go)
-- **Engine Registry** — Plugin-based engine adapter system (YAML configurable)
-- **Auth Proxy** — Cookie management, login wall bypass
-- **Query Router** — Smart routing (API vs browser, fallback strategy)
-- **Asset Verifier** — Port liveness verification (TCP/HTTP/TLS probes)
-- **Annotation Engine** — Time/confidence/risk annotation
+### 搜索引擎查询
+- FOFA、Hunter、ZoomEye、Quake、Shodan
+- 原生引擎查询语法，AI Agent 负责生成查询
+- 结果归一化、ip:port 去重
 
-### Skill (TypeScript - planned)
-- `search_assets` — Asset query with quota awareness
-- `get_quota_status` — Quota and balance check
-- `get_engine_info` — Engine capabilities and query syntax
-- `get_auth_status` — Authentication status check
-- `estimate_query_cost` — Cost estimation before execution
+### ICP 备案查询
+- 支持自定义 API 地址
+- 域名备案信息查询
 
-## Quick Start
+### ProjectDiscovery 工具集成
+- **subfinder** - 子域名枚举
+- **naabu** - 端口扫描
+- **httpx** - HTTP 探测
+- **nuclei** - 漏洞扫描 (可选开启)
+
+### 代理支持
+- 所有工具统一代理配置
+- 支持 HTTP/SOCKS5
+- 按工具分别配置
+
+## Skill 工具
+
+| 工具 | 说明 |
+|------|------|
+| `search_assets` | 多引擎资产查询 |
+| `query_icp` | ICP 备案查询 |
+| `discover_subdomains` | 子域名发现 (subfinder) |
+| `scan_ports` | 端口扫描 (naabu) |
+| `probe_http` | HTTP 探测 (httpx) |
+| `scan_vulns` | 漏洞扫描 (nuclei, 可选) |
+
+## 快速开始
 
 ```bash
-# Configure API keys
+# 1. 配置
 cp configs/config.yaml.example configs/config.yaml
-# Edit configs/config.yaml
+# 编辑配置文件，填入 API Key
 
-# Build and run
-go run ./cmd/unimap-web
+# 2. 构建
+go build ./cmd/unimap-web
 
-# CLI usage
-go run ./cmd/unimap-cli -q 'port="80"' -e fofa,hunter
+# 3. 启动
+./unimap-web
 ```
 
-## Supported Engines
-
-| Engine | API | Browser | Status |
-|--------|-----|---------|--------|
-| FOFA | ✓ | ✓ | Built-in |
-| Hunter | ✓ | ✓ | Built-in |
-| ZoomEye | ✓ | ✓ | Built-in |
-| Quake | ✓ | ✓ | Built-in |
-| Shodan | ✓ | - | Planned |
-| Custom | ✓ | ✓ | via YAML |
-
-## Configuration
+## 配置示例
 
 ```yaml
-# configs/config.yaml
+# 搜索引擎
 engines:
   fofa:
     enabled: true
     api_key: "${FOFA_API_KEY}"
     email: "${FOFA_EMAIL}"
-    
-screenshot:
+  hunter:
+    enabled: true
+    api_key: "${HUNTER_API_KEY}"
+
+# ICP 备案查询
+icp:
   enabled: true
-  engine: cdp  # cdp | extension
+  api_url: "https://api.example.com/icp"
+  api_key: "${ICP_API_KEY}"
+
+# ProjectDiscovery 工具
+pdtools:
+  subfinder:
+    enabled: true
+    binary_path: "/usr/local/bin/subfinder"
+  naabu:
+    enabled: true
+    binary_path: "/usr/local/bin/naabu"
+  httpx:
+    enabled: true
+    binary_path: "/usr/local/bin/httpx"
+  nuclei:
+    enabled: false  # 可选开启
+    binary_path: "/usr/local/bin/nuclei"
+
+# 代理配置
+proxy:
+  enabled: true
+  http: "http://127.0.0.1:7890"
+  socks5: "socks5://127.0.0.1:7891"
 ```
 
-## Documentation
+## 文档
 
-- [Refactor Plan](docs/UNIMAP_V2_REFACTOR_PLAN.md) — Complete v2.0 architecture design
-- [Architecture](docs/ARCHITECTURE.md) — System architecture details
-- [API Reference](docs/API.md) — REST API documentation
-- [Plugin Guide](docs/PLUGIN_DEVELOPMENT_GUIDE.md) — Engine plugin development
+- [架构设计](docs/ARCHITECTURE.md)
+- [配置说明](configs/config.yaml.example)
 
-## License
+## 许可证
 
-(To be determined)
+(待定)

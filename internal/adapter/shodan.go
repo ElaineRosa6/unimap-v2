@@ -417,14 +417,5 @@ func (s *ShodanAdapter) IsWebOnly() bool {
 }
 
 // ShodanAdapterWebOnly Shodan Web-only模式适配器
-type ShodanAdapterWebOnly struct {
-	*WebOnlyAdapterBase
-}
 
 // NewShodanAdapterWebOnly 创建Shodan Web-only适配器
-func NewShodanAdapterWebOnly() *ShodanAdapterWebOnly {
-	baseAdapter := NewShodanAdapter("", "", 3, 30*time.Second)
-	return &ShodanAdapterWebOnly{
-		WebOnlyAdapterBase: NewWebOnlyAdapterBase(baseAdapter, "shodan"),
-	}
-}

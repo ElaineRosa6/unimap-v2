@@ -442,14 +442,5 @@ func (q *QuakeAdapter) IsWebOnly() bool {
 }
 
 // QuakeAdapterWebOnly Quake Web-only模式适配器
-type QuakeAdapterWebOnly struct {
-	*WebOnlyAdapterBase
-}
 
 // NewQuakeAdapterWebOnly 创建Quake Web-only适配器
-func NewQuakeAdapterWebOnly() *QuakeAdapterWebOnly {
-	baseAdapter := NewQuakeAdapter("", "", 3, 30*time.Second)
-	return &QuakeAdapterWebOnly{
-		WebOnlyAdapterBase: NewWebOnlyAdapterBase(baseAdapter, "quake"),
-	}
-}

@@ -495,14 +495,5 @@ func (f *FofaAdapter) IsWebOnly() bool {
 }
 
 // FofaAdapterWebOnly FOFA Web-only模式适配器
-type FofaAdapterWebOnly struct {
-	*WebOnlyAdapterBase
-}
 
 // NewFofaAdapterWebOnly 创建FOFA Web-only适配器
-func NewFofaAdapterWebOnly() *FofaAdapterWebOnly {
-	baseAdapter := NewFofaAdapter("", "", "", FofaDefaultQPS, FofaDefaultTimeout)
-	return &FofaAdapterWebOnly{
-		WebOnlyAdapterBase: NewWebOnlyAdapterBase(baseAdapter, "fofa"),
-	}
-}

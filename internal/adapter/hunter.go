@@ -471,14 +471,5 @@ func (h *HunterAdapter) IsWebOnly() bool {
 }
 
 // HunterAdapterWebOnly Hunter Web-only模式适配器
-type HunterAdapterWebOnly struct {
-	*WebOnlyAdapterBase
-}
 
 // NewHunterAdapterWebOnly 创建Hunter Web-only适配器
-func NewHunterAdapterWebOnly() *HunterAdapterWebOnly {
-	baseAdapter := NewHunterAdapter("", "", 3, 30*time.Second)
-	return &HunterAdapterWebOnly{
-		WebOnlyAdapterBase: NewWebOnlyAdapterBase(baseAdapter, "hunter"),
-	}
-}

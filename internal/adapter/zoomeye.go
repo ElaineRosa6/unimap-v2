@@ -517,14 +517,5 @@ func (z *ZoomEyeAdapter) IsWebOnly() bool {
 }
 
 // ZoomEyeAdapterWebOnly ZoomEye Web-only模式适配器
-type ZoomEyeAdapterWebOnly struct {
-	*WebOnlyAdapterBase
-}
 
 // NewZoomEyeAdapterWebOnly 创建ZoomEye Web-only适配器
-func NewZoomEyeAdapterWebOnly() *ZoomEyeAdapterWebOnly {
-	baseAdapter := NewZoomEyeAdapter("", "", 3, 30*time.Second)
-	return &ZoomEyeAdapterWebOnly{
-		WebOnlyAdapterBase: NewWebOnlyAdapterBase(baseAdapter, "zoomeye"),
-	}
-}

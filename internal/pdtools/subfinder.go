@@ -1,0 +1,86 @@
+package pdtools
+
+import (
+	"context"
+	"fmt"
+	"strings"
+)
+
+// SubfinderResult subfinder 执行结果
+type SubfinderResult struct {
+	Domain      string   `json:"domain"`
+	Subdomains []string `json:"subdomains"`
+	Count      int      `json:"count"`
+}
+
+// SubfinderOptions subfinder 选项
+type SubfinderOptions struct {
+	Recursive  bool     // 递归发现
+	AllSources bool     // 使用所有数据源
+	Sources    []string // 指定数据源
+	Exclude    []string // 排除数据源
+}
+
+// RunSubfinder 运行 subfinder 进行子域名枚举
+func (m *Manager) RunSubfinder(ctx context.Context, domain string, opts SubfinderOptions) (*SubfinderResult, error) {
+	if !m.IsToolAvailable(ToolSubfinder) {
+		return nil, fmt.Errorf("subfinder is not available")
+	}
+
+	// 构建参数
+	args := []string{"-d", domain, "-silent"}
+
+	if opts.Recursive {
+		args = append(args, "-recursive")
+	}
+	if opts.AllSources {
+		args = append(args, "-all")
+	}
+	if len(opts.Sources) > 0 {
+		args = append(args, "-sources", strings.Join(opts.Sources, ","))
+	}
+	if len(opts.Exclude) > 0 {
+		args = append(args, "-exclude-sources", strings.Join(opts.Exclude, ","))
+	}
+
+	// 执行
+	result, err := m.RunTool(ctx, ToolSubfinder, args)
+	if err != nil {
+		return nil, err
+	}
+
+	// 解析输出
+	subdomains := parseOutputLines(result.RawOutput)
+
+	return &SubfinderResult{
+		Domain:      domain,
+		Subdomains: subdomains,
+		Count:      len(subdomains),
+	}, nil
+}
+
+// RunSubfinderFromFile 从文件读取目标运行 subfinder
+func (m *Manager) RunSubfinderFromFile(ctx context.Context, targetFile string, opts SubfinderOptions) (*SubfinderResult, error) {
+	if !m.IsToolAvailable(ToolSubfinder) {
+		return nil, fmt.Errorf("subfinder is not available")
+	}
+
+	args := []string{"-dL", targetFile, "-silent"}
+
+	if opts.AllSources {
+		args = append(args, "-all")
+	}
+
+	result, err := m.RunTool(ctx, ToolSubfinder, args)
+	if err != nil {
+		return nil, err
+	}
+
+	subdomains := parseOutputLines(result.RawOutput)
+
+	return &SubfinderResult{
+		Domain:      fmt.Sprintf("file:%s", targetFile),
+		Subdomains: subdomains,
+		Count:      len(subdomains),
+	}, nil
+}
