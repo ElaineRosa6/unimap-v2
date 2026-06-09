@@ -12,11 +12,13 @@ import (
 
 // ZoomEyeAdapter is the ZoomEye engine adapter for v2.0
 type ZoomEyeAdapter struct {
-	meta    EngineMeta
-	apiKey  string
-	baseURL string
-	client  *resty.Client
-	authed  bool
+	meta     EngineMeta
+	apiKey   string
+	baseURL  string
+	client   *resty.Client
+	authed   bool
+	authMode AuthMode
+	cookies  []CookieConfig
 }
 
 // NewZoomEyeAdapter creates a new ZoomEye adapter
@@ -40,13 +42,45 @@ Examples: ip:"1.2.3.4", port:80, service:http, app:"nginx", country:"CN"`,
 			},
 			Enabled: true,
 		},
-		apiKey:  apiKey,
-		baseURL: "https://api.zoomeye.org",
+		apiKey:   apiKey,
+		baseURL:  "https://api.zoomeye.org",
 		client: resty.New().
 			SetTimeout(30 * time.Second).
 			SetHeader("API-KEY", apiKey),
-		authed: apiKey != "",
+		authed:   apiKey != "",
+		authMode: AuthModeAPIKey,
 	}
+}
+
+// NewZoomEyeAdapterWithCookie creates a new ZoomEye adapter with Cookie auth
+func NewZoomEyeAdapterWithCookie(cookies []CookieConfig) *ZoomEyeAdapter {
+	adapter := &ZoomEyeAdapter{
+		meta: EngineMeta{
+			Name:       "zoomeye",
+			Type:       EngineTypeBoth,
+			AuthMethod: AuthMethodCookie,
+			Enabled:    true,
+		},
+		baseURL:  "https://www.zoomeye.org",
+		client:   resty.New().SetTimeout(30 * time.Second),
+		authed:   len(cookies) > 0,
+		authMode: AuthModeCookie,
+		cookies:  cookies,
+	}
+
+	// 设置 Cookie
+	if len(cookies) > 0 {
+		cookieJar := &cookieJar{cookies: make(map[string][]*http.Cookie)}
+		for _, c := range cookies {
+			cookieJar.cookies[c.Domain] = append(cookieJar.cookies[c.Domain], &http.Cookie{
+				Name:  c.Name,
+				Value: c.Value,
+			})
+		}
+		adapter.client.SetCookieJar(cookieJar)
+	}
+
+	return adapter
 }
 
 func (z *ZoomEyeAdapter) Meta() EngineMeta {
@@ -71,8 +105,15 @@ func (z *ZoomEyeAdapter) Capabilities() EngineCapabilities {
 }
 
 func (z *ZoomEyeAdapter) Authenticate(ctx context.Context) error {
-	if z.apiKey == "" {
-		return ErrAuthenticationFailed
+	switch z.authMode {
+	case AuthModeAPIKey:
+		if z.apiKey == "" {
+			return ErrAuthenticationFailed
+		}
+	case AuthModeCookie:
+		if len(z.cookies) == 0 {
+			return ErrAuthenticationFailed
+		}
 	}
 	z.authed = true
 	return nil
@@ -83,6 +124,18 @@ func (z *ZoomEyeAdapter) Search(ctx context.Context, query string, opts SearchOp
 		return nil, ErrAuthenticationFailed
 	}
 
+	switch z.authMode {
+	case AuthModeAPIKey:
+		return z.searchWithAPIKey(ctx, query, opts)
+	case AuthModeCookie:
+		return z.searchWithCookie(ctx, query, opts)
+	default:
+		return nil, fmt.Errorf("unsupported auth mode: %s", z.authMode)
+	}
+}
+
+// searchWithAPIKey 使用 API Key 查询
+func (z *ZoomEyeAdapter) searchWithAPIKey(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
 	maxAssets := opts.MaxAssets
 	if maxAssets <= 0 {
 		maxAssets = 100
@@ -137,8 +190,115 @@ func (z *ZoomEyeAdapter) Search(ctx context.Context, query string, opts SearchOp
 		return nil, fmt.Errorf("zoomeye api returned status %d", httpResp.StatusCode())
 	}
 
-	assets := make([]*model.Asset, 0, len(resp.Matches))
-	for _, r := range resp.Matches {
+	assets := z.parseResults(resp.Matches)
+
+	return &SearchResult{
+		Assets: assets,
+		Total:  resp.Total,
+		Stats: &SearchStats{
+			EnginesUsed:   []string{"zoomeye"},
+			Channel:      "api",
+			ExecutionTime: httpResp.Time(),
+		},
+		QuotaUsed: map[string]float64{
+			"zoomeye": float64(len(assets)) * z.meta.CostModel.CostPerAsset,
+		},
+	}, nil
+}
+
+// searchWithCookie 使用 Cookie 查询（网页版 API）
+func (z *ZoomEyeAdapter) searchWithCookie(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
+	var resp struct {
+		Total   int `json:"total"`
+		Matches []struct {
+			Geoinfo struct {
+				Country struct {
+					Names struct {
+						EN string `json:"en"`
+						ZH string `json:"zh-CN"`
+					} `json:"names"`
+				} `json:"country"`
+				City    string `json:"city"`
+				Lon     float64 `json:"lon"`
+				Lat     float64 `json:"lat"`
+			} `json:"geoinfo"`
+			IP          string   `json:"ip"`
+			Portinfo    struct {
+				Port     int      `json:"port"`
+				Protocol string   `json:"protocol"`
+				Service  string   `json:"service"`
+				Banner   string   `json:"banner"`
+				Title    string   `json:"title"`
+				HTTP     string   `json:"http"`
+				Hostname string   `json:"hostname"`
+				Vuln     []string `json:"vuln"`
+			} `json:"portinfo"`
+			Timestamp string `json:"timestamp"`
+		} `json:"matches"`
+	}
+
+	httpReq := z.client.R().
+		SetContext(ctx).
+		SetQueryParam("query", query).
+		SetQueryParam("page", fmt.Sprintf("%d", opts.Page)).
+		SetQueryParam("page_size", fmt.Sprintf("%d", opts.PageSize)).
+		SetQueryParam("type", "host").
+		SetResult(&resp)
+
+	// 网页版 API 端点
+	httpResp, err := httpReq.Get(z.baseURL + "/search")
+	if err != nil {
+		return nil, fmt.Errorf("zoomeye web api request failed: %w", err)
+	}
+
+	if httpResp.StatusCode() != http.StatusOK {
+		return nil, fmt.Errorf("zoomeye web api returned status %d", httpResp.StatusCode())
+	}
+
+	assets := z.parseResults(resp.Matches)
+
+	return &SearchResult{
+		Assets: assets,
+		Total:  resp.Total,
+		Stats: &SearchStats{
+			EnginesUsed:   []string{"zoomeye"},
+			Channel:      "cookie",
+			ExecutionTime: httpResp.Time(),
+		},
+		QuotaUsed: map[string]float64{
+			"zoomeye": 0, // Cookie 模式不消耗配额
+		},
+	}, nil
+}
+
+// parseResults 解析结果
+func (z *ZoomEyeAdapter) parseResults(matches []struct {
+	Geoinfo struct {
+		Country struct {
+			Names struct {
+				EN string `json:"en"`
+				ZH string `json:"zh-CN"`
+			} `json:"names"`
+		} `json:"country"`
+		City    string `json:"city"`
+		Lon     float64 `json:"lon"`
+		Lat     float64 `json:"lat"`
+	} `json:"geoinfo"`
+	IP          string   `json:"ip"`
+	Portinfo    struct {
+		Port     int      `json:"port"`
+		Protocol string   `json:"protocol"`
+		Service  string   `json:"service"`
+		Banner   string   `json:"banner"`
+		Title    string   `json:"title"`
+		HTTP     string   `json:"http"`
+		Hostname string   `json:"hostname"`
+		Vuln     []string `json:"vuln"`
+	} `json:"portinfo"`
+	Timestamp string `json:"timestamp"`
+}) []*model.Asset {
+	assets := make([]*model.Asset, 0, len(matches))
+	for _, r := range matches {
 		asset := &model.Asset{
 			ID:       fmt.Sprintf("zoomeye_%s_%d", r.IP, r.Portinfo.Port),
 			IP:       r.IP,
@@ -161,19 +321,7 @@ func (z *ZoomEyeAdapter) Search(ctx context.Context, query string, opts SearchOp
 		}
 		assets = append(assets, asset)
 	}
-
-	return &SearchResult{
-		Assets: assets,
-		Total:  resp.Total,
-		Stats: &SearchStats{
-			EnginesUsed:   []string{"zoomeye"},
-			Channel:      "api",
-			ExecutionTime: httpResp.Time(),
-		},
-		QuotaUsed: map[string]float64{
-			"zoomeye": float64(len(assets)) * z.meta.CostModel.CostPerAsset,
-		},
-	}, nil
+	return assets
 }
 
 func (z *ZoomEyeAdapter) GetSearchURL(query string) string {
@@ -186,6 +334,16 @@ func (z *ZoomEyeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 			Engine:        "zoomeye",
 			HasAPIKey:     false,
 			IsBrowserLogged: false,
+		}, nil
+	}
+
+	// Cookie 模式不查询配额
+	if z.authMode == AuthModeCookie {
+		return &QuotaStatus{
+			Engine:        "zoomeye",
+			HasAPIKey:     false,
+			IsBrowserLogged: true,
+			LastCheckTime: time.Now(),
 		}, nil
 	}
 
@@ -215,4 +373,8 @@ func (z *ZoomEyeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 
 func (z *ZoomEyeAdapter) IsAuthenticated() bool {
 	return z.authed
+}
+
+func (z *ZoomEyeAdapter) GetAuthMode() AuthMode {
+	return z.authMode
 }
