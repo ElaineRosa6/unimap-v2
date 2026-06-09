@@ -3,8 +3,11 @@ package pdtools
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"strings"
+
+	"github.com/projectdiscovery/cdncheck"
+	"github.com/projectdiscovery/mapcidr"
+	"github.com/projectdiscovery/tlsx/pkg/tlsx"
 )
 
 // TlsxResult tlsx 执行结果
@@ -27,24 +30,72 @@ type TlsResult struct {
 
 // RunTlsx 运行 tlsx 进行 TLS 分析
 func (m *Manager) RunTlsx(ctx context.Context, targets []string, args []string) (*TlsxResult, error) {
-	if !m.IsToolAvailable(ToolTlsx) {
-		return nil, fmt.Errorf("tlsx is not available")
+	// 创建 tlsx 配置
+	tlsxOpts := &tlsx.Options{
+		Timeout: 10,
 	}
 
-	allArgs := append([]string{"-silent"}, args...)
+	// 解析参数
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "-san":
+			tlsxOpts.SAN = true
+		case "-issuer":
+			tlsxOpts.Issuer = true
+		case "-date":
+			tlsxOpts.NotBefore = true
+			tlsxOpts.NotAfter = true
+		case "-version":
+			tlsxOpts.Version = true
+		case "-weak":
+			tlsxOpts.WeakCiphers = true
+		}
+	}
 
-	cmd := exec.CommandContext(ctx, m.config.Tlsx.BinaryPath, allArgs...)
-	cmd.Stdin = strings.NewReader(strings.Join(targets, "\n"))
-
-	output, err := cmd.CombinedOutput()
+	// 创建 tlsx 实例
+	tlsxClient, err := tlsx.New(tlsxOpts)
 	if err != nil {
-		return nil, fmt.Errorf("tlsx execution failed: %w", err)
+		return nil, fmt.Errorf("failed to create tlsx: %w", err)
+	}
+	defer tlsxClient.Close()
+
+	// 执行 TLS 分析
+	var results []TlsResult
+	for _, target := range targets {
+		target = strings.TrimSpace(target)
+		if target == "" {
+			continue
+		}
+
+		result, err := tlsxClient.Connect(target, "")
+		if err != nil {
+			continue
+		}
+
+		tlsResult := TlsResult{
+			Host: target,
+		}
+
+		if tlsxOpts.SAN && result.SAN != nil {
+			tlsResult.SAN = result.SAN
+		}
+		if tlsxOpts.Issuer {
+			tlsResult.Issuer = result.IssuerDN
+		}
+		if tlsxOpts.Version {
+			tlsResult.Version = result.TLSVersion
+		}
+		if tlsxOpts.WeakCiphers {
+			tlsResult.WeakCipher = result.WeakCipher
+		}
+
+		results = append(results, tlsResult)
 	}
 
 	return &TlsxResult{
 		Target:  strings.Join(targets, ","),
-		Results: parseTlsxOutput(string(output)),
-		Count:   len(parseTlsxOutput(string(output))),
+		Results: results,
+		Count:   len(results),
 	}, nil
 }
 
@@ -57,19 +108,11 @@ type MapcidrResult struct {
 
 // RunMapcidr 运行 mapcidr 展开 CIDR
 func (m *Manager) RunMapcidr(ctx context.Context, cidr string, args []string) (*MapcidrResult, error) {
-	if !m.IsToolAvailable(ToolMapcidr) {
-		return nil, fmt.Errorf("mapcidr is not available")
-	}
-
-	allArgs := append([]string{"-cidr", cidr, "-silent"}, args...)
-
-	cmd := exec.CommandContext(ctx, m.config.Mapcidr.BinaryPath, allArgs...)
-	output, err := cmd.CombinedOutput()
+	// 解析 CIDR
+	ips, err := mapcidr.IPAddresses(cidr)
 	if err != nil {
-		return nil, fmt.Errorf("mapcidr execution failed: %w", err)
+		return nil, fmt.Errorf("failed to parse CIDR: %w", err)
 	}
-
-	ips := parseOutputLines(string(output))
 
 	return &MapcidrResult{
 		CIDR:  cidr,
@@ -80,56 +123,51 @@ func (m *Manager) RunMapcidr(ctx context.Context, cidr string, args []string) (*
 
 // CdncheckResult cdncheck 执行结果
 type CdncheckResult struct {
-	Target   string   `json:"target"`
-	RealIPs  []string `json:"real_ips"`
-	CdnIPs   []string `json:"cdn_ips"`
-	Count    int      `json:"count"`
+	Target  string   `json:"target"`
+	RealIPs []string `json:"real_ips"`
+	CdnIPs  []string `json:"cdn_ips"`
+	Count   int      `json:"count"`
 }
 
 // RunCdncheck 运行 cdncheck 检测 CDN
 func (m *Manager) RunCdncheck(ctx context.Context, targets []string, excludeCDN bool) (*CdncheckResult, error) {
-	if !m.IsToolAvailable(ToolCdncheck) {
-		return nil, fmt.Errorf("cdncheck is not available")
-	}
+	// 创建 cdncheck 实例
+	cdnClient := cdncheck.New()
 
-	args := []string{"-silent"}
-	if excludeCDN {
-		args = append(args, "-e")
-	}
+	var realIPs []string
+	var cdnIPs []string
 
-	cmd := exec.CommandContext(ctx, m.config.Cdncheck.BinaryPath, args...)
-	cmd.Stdin = strings.NewReader(strings.Join(targets, "\n"))
-
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return nil, fmt.Errorf("cdncheck execution failed: %w", err)
-	}
-
-	ips := parseOutputLines(string(output))
-
-	return &CdncheckResult{
-		Target:  strings.Join(targets, ","),
-		RealIPs: ips,
-		Count:   len(ips),
-	}, nil
-}
-
-// parseTlsxOutput 解析 tlsx 输出
-func parseTlsxOutput(output string) []TlsResult {
-	lines := strings.Split(strings.TrimSpace(output), "\n")
-	var results []TlsResult
-
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "[") {
+	for _, target := range targets {
+		target = strings.TrimSpace(target)
+		if target == "" {
 			continue
 		}
 
-		result := TlsResult{
-			Host: line,
+		// 检测是否为 CDN
+		isCDN, _, err := cdnClient.Check(target)
+		if err != nil {
+			continue
 		}
-		results = append(results, result)
+
+		if isCDN {
+			cdnIPs = append(cdnIPs, target)
+		} else {
+			realIPs = append(realIPs, target)
+		}
 	}
 
-	return results
+	result := &CdncheckResult{
+		Target:  strings.Join(targets, ","),
+		RealIPs: realIPs,
+		CdnIPs:  cdnIPs,
+		Count:   len(realIPs),
+	}
+
+	if excludeCDN {
+		result.Count = len(realIPs)
+	} else {
+		result.Count = len(realIPs) + len(cdnIPs)
+	}
+
+	return result, nil
 }

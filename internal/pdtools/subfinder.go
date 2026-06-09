@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"github.com/projectdiscovery/subfinder/v2/pkg/runner"
 )
 
 // SubfinderResult subfinder 执行结果
@@ -19,38 +21,52 @@ type SubfinderOptions struct {
 	AllSources bool     // 使用所有数据源
 	Sources    []string // 指定数据源
 	Exclude    []string // 排除数据源
+	Timeout    int      // 超时秒数
+	Threads    int      // 并发数
 }
 
 // RunSubfinder 运行 subfinder 进行子域名枚举
 func (m *Manager) RunSubfinder(ctx context.Context, domain string, opts SubfinderOptions) (*SubfinderResult, error) {
-	if !m.IsToolAvailable(ToolSubfinder) {
-		return nil, fmt.Errorf("subfinder is not available")
+	// 创建 subfinder 配置
+	subfinderOpts := &runner.Options{
+		Threads:            opts.Threads,
+		Timeout:            opts.Timeout,
+		MaxEnumerationTime: 10,
 	}
 
-	// 构建参数
-	args := []string{"-d", domain, "-silent"}
+	if opts.Threads <= 0 {
+		subfinderOpts.Threads = 30
+	}
+	if opts.Timeout <= 0 {
+		subfinderOpts.Timeout = 30
+	}
 
-	if opts.Recursive {
-		args = append(args, "-recursive")
-	}
-	if opts.AllSources {
-		args = append(args, "-all")
-	}
+	// 配置数据源
 	if len(opts.Sources) > 0 {
-		args = append(args, "-sources", strings.Join(opts.Sources, ","))
+		subfinderOpts.Sources = opts.Sources
 	}
 	if len(opts.Exclude) > 0 {
-		args = append(args, "-exclude-sources", strings.Join(opts.Exclude, ","))
+		subfinderOpts.ExcludeSources = opts.Exclude
 	}
 
-	// 执行
-	result, err := m.RunTool(ctx, ToolSubfinder, args)
+	// 创建 subfinder 实例
+	subfinder, err := runner.NewRunner(subfinderOpts)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to create subfinder: %w", err)
 	}
+	defer subfinder.Close()
 
-	// 解析输出
-	subdomains := parseOutputLines(result.RawOutput)
+	// 执行枚举
+	var subdomains []string
+	err = subfinder.EnumerateSingleDomainWithCtx(ctx, domain, func(result string) {
+		result = strings.TrimSpace(result)
+		if result != "" {
+			subdomains = append(subdomains, result)
+		}
+	})
+	if err != nil {
+		return nil, fmt.Errorf("subfinder enumeration failed: %w", err)
+	}
 
 	return &SubfinderResult{
 		Domain:      domain,
@@ -61,22 +77,43 @@ func (m *Manager) RunSubfinder(ctx context.Context, domain string, opts Subfinde
 
 // RunSubfinderFromFile 从文件读取目标运行 subfinder
 func (m *Manager) RunSubfinderFromFile(ctx context.Context, targetFile string, opts SubfinderOptions) (*SubfinderResult, error) {
-	if !m.IsToolAvailable(ToolSubfinder) {
-		return nil, fmt.Errorf("subfinder is not available")
+	// 创建 subfinder 配置
+	subfinderOpts := &runner.Options{
+		Threads:            opts.Threads,
+		Timeout:            opts.Timeout,
+		MaxEnumerationTime: 10,
 	}
 
-	args := []string{"-dL", targetFile, "-silent"}
+	if opts.Threads <= 0 {
+		subfinderOpts.Threads = 30
+	}
+	if opts.Timeout <= 0 {
+		subfinderOpts.Timeout = 30
+	}
 
+	// 配置数据源
 	if opts.AllSources {
-		args = append(args, "-all")
+		subfinderOpts.AllSources = true
 	}
 
-	result, err := m.RunTool(ctx, ToolSubfinder, args)
+	// 创建 subfinder 实例
+	subfinder, err := runner.NewRunner(subfinderOpts)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to create subfinder: %w", err)
 	}
+	defer subfinder.Close()
 
-	subdomains := parseOutputLines(result.RawOutput)
+	// 执行枚举
+	var subdomains []string
+	err = subfinder.EnumerateMultipleDomainsWithCtx(ctx, []string{targetFile}, func(result string) {
+		result = strings.TrimSpace(result)
+		if result != "" {
+			subdomains = append(subdomains, result)
+		}
+	})
+	if err != nil {
+		return nil, fmt.Errorf("subfinder enumeration failed: %w", err)
+	}
 
 	return &SubfinderResult{
 		Domain:      fmt.Sprintf("file:%s", targetFile),
