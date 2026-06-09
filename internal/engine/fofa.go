@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/go-resty/resty/v2"
@@ -13,12 +14,24 @@ import (
 
 // FofaAdapter is the FOFA engine adapter for v2.0
 type FofaAdapter struct {
-	meta     EngineMeta
-	apiKey   string
-	email    string
-	baseURL  string
-	client   *resty.Client
-	authed   bool
+	meta       EngineMeta
+	apiKey     string
+	email      string
+	baseURL    string
+	client     *resty.Client
+	authed     bool
+	authMode   AuthMode
+	cookies    []CookieConfig
+}
+
+// CookieConfig Cookie 配置
+type CookieConfig struct {
+	Name     string `yaml:"name"`
+	Value    string `yaml:"value"`
+	Domain   string `yaml:"domain"`
+	Path     string `yaml:"path"`
+	HTTPOnly bool   `yaml:"http_only"`
+	Secure   bool   `yaml:"secure"`
 }
 
 // NewFofaAdapter creates a new FOFA adapter
@@ -42,12 +55,44 @@ Examples: ip="1.2.3.4", port="80", title="login", country="CN"`,
 			},
 			Enabled: true,
 		},
-		apiKey:  apiKey,
-		email:   email,
-		baseURL: "https://fofa.info/api",
-		client:  resty.New().SetTimeout(30 * time.Second),
-		authed:  apiKey != "" && email != "",
+		apiKey:   apiKey,
+		email:    email,
+		baseURL:  "https://fofa.info/api",
+		client:   resty.New().SetTimeout(30 * time.Second),
+		authed:   apiKey != "" && email != "",
+		authMode: AuthModeAPIKey,
 	}
+}
+
+// NewFofaAdapterWithCookie creates a new FOFA adapter with Cookie auth
+func NewFofaAdapterWithCookie(cookies []CookieConfig) *FofaAdapter {
+	adapter := &FofaAdapter{
+		meta: EngineMeta{
+			Name:       "fofa",
+			Type:       EngineTypeBoth,
+			AuthMethod: AuthMethodCookie,
+			Enabled:    true,
+		},
+		baseURL:  "https://fofa.info",
+		client:   resty.New().SetTimeout(30 * time.Second),
+		authed:   len(cookies) > 0,
+		authMode: AuthModeCookie,
+		cookies:  cookies,
+	}
+
+	// 设置 Cookie
+	if len(cookies) > 0 {
+		cookieJar := &cookieJar{cookies: make(map[string][]*http.Cookie)}
+		for _, c := range cookies {
+			cookieJar.cookies[c.Domain] = append(cookieJar.cookies[c.Domain], &http.Cookie{
+				Name:  c.Name,
+				Value: c.Value,
+			})
+		}
+		adapter.client.SetCookieJar(cookieJar)
+	}
+
+	return adapter
 }
 
 // Meta returns engine metadata
@@ -75,8 +120,18 @@ func (f *FofaAdapter) Capabilities() EngineCapabilities {
 
 // Authenticate initializes authentication
 func (f *FofaAdapter) Authenticate(ctx context.Context) error {
-	if f.apiKey == "" || f.email == "" {
-		return ErrAuthenticationFailed
+	switch f.authMode {
+	case AuthModeAPIKey:
+		if f.apiKey == "" || f.email == "" {
+			return ErrAuthenticationFailed
+		}
+	case AuthModeCookie:
+		if len(f.cookies) == 0 {
+			return ErrAuthenticationFailed
+		}
+	case AuthModeBrowser:
+		// 浏览器模式需要外部处理
+		return fmt.Errorf("browser auth not implemented for fofa adapter")
 	}
 	f.authed = true
 	return nil
@@ -88,6 +143,18 @@ func (f *FofaAdapter) Search(ctx context.Context, query string, opts SearchOptio
 		return nil, ErrAuthenticationFailed
 	}
 
+	switch f.authMode {
+	case AuthModeAPIKey:
+		return f.searchWithAPIKey(ctx, query, opts)
+	case AuthModeCookie:
+		return f.searchWithCookie(ctx, query, opts)
+	default:
+		return nil, fmt.Errorf("unsupported auth mode: %s", f.authMode)
+	}
+}
+
+// searchWithAPIKey 使用 API Key 查询
+func (f *FofaAdapter) searchWithAPIKey(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
 	queryBase64 := base64.StdEncoding.EncodeToString([]byte(query))
 
 	maxAssets := opts.MaxAssets
@@ -128,36 +195,7 @@ func (f *FofaAdapter) Search(ctx context.Context, query string, opts SearchOptio
 		return nil, fmt.Errorf("fofa api error: %s", resp.ErrMsg)
 	}
 
-	assets := make([]*model.Asset, 0, len(resp.Results))
-	for _, r := range resp.Results {
-		if len(r) < 10 {
-			continue
-		}
-
-		asset := &model.Asset{
-			IP:         r[0],
-			Port:       parseInt(r[1]),
-			Protocol:   r[2],
-			URL:        r[3],
-			Title:      r[4],
-			Server:     r[5],
-			Header:     r[6],
-			Source:     "fofa",
-			Sources:    []string{"fofa"},
-			Banner:     r[6],
-			Extra: map[string]interface{}{
-				"country": r[7],
-				"region":  r[8],
-				"city":    r[9],
-			},
-		}
-
-		if asset.Port == 0 {
-			asset.Port = extractPortFromURL(asset.URL)
-		}
-
-		assets = append(assets, asset)
-	}
+	assets := f.parseResults(resp.Results)
 
 	return &SearchResult{
 		Assets: assets,
@@ -173,6 +211,96 @@ func (f *FofaAdapter) Search(ctx context.Context, query string, opts SearchOptio
 	}, nil
 }
 
+// searchWithCookie 使用 Cookie 查询（网页版 API）
+func (f *FofaAdapter) searchWithCookie(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
+	queryBase64 := base64.StdEncoding.EncodeToString([]byte(query))
+
+	maxAssets := opts.MaxAssets
+	if maxAssets <= 0 {
+		maxAssets = 100
+	}
+
+	// 使用网页版 API（不需要 API Key）
+	var resp struct {
+		Error   bool       `json:"error"`
+		ErrMsg  string     `json:"errmsg"`
+		Size    int        `json:"size"`
+		Results [][]string `json:"results"`
+	}
+
+	httpReq := f.client.R().
+		SetContext(ctx).
+		SetQueryParam("qbase64", queryBase64).
+		SetQueryParam("page", fmt.Sprintf("%d", opts.Page)).
+		SetQueryParam("size", fmt.Sprintf("%d", opts.PageSize)).
+		SetQueryParam("fields", "ip,port,protocol,host,title,server,header,country_name,region,city").
+		SetResult(&resp)
+
+	// 网页版 API 端点
+	httpResp, err := httpReq.Get(f.baseURL + "/api/v1/search/all")
+	if err != nil {
+		return nil, fmt.Errorf("fofa web api request failed: %w", err)
+	}
+
+	if httpResp.StatusCode() != http.StatusOK {
+		return nil, fmt.Errorf("fofa web api returned status %d", httpResp.StatusCode())
+	}
+
+	if resp.Error {
+		return nil, fmt.Errorf("fofa web api error: %s", resp.ErrMsg)
+	}
+
+	assets := f.parseResults(resp.Results)
+
+	return &SearchResult{
+		Assets: assets,
+		Total:  resp.Size,
+		Stats: &SearchStats{
+			EnginesUsed:   []string{"fofa"},
+			Channel:      "cookie",
+			ExecutionTime: httpResp.Time(),
+		},
+		QuotaUsed: map[string]float64{
+			"fofa": 0, // Cookie 模式不消耗配额
+		},
+	}, nil
+}
+
+// parseResults 解析结果
+func (f *FofaAdapter) parseResults(results [][]string) []*model.Asset {
+	assets := make([]*model.Asset, 0, len(results))
+	for _, r := range results {
+		if len(r) < 10 {
+			continue
+		}
+
+		asset := &model.Asset{
+			IP:       r[0],
+			Port:     parseInt(r[1]),
+			Protocol: r[2],
+			URL:      r[3],
+			Title:    r[4],
+			Server:   r[5],
+			Header:   r[6],
+			Source:   "fofa",
+			Sources:  []string{"fofa"},
+			Banner:   r[6],
+			Extra: map[string]interface{}{
+				"country": r[7],
+				"region":  r[8],
+				"city":    r[9],
+			},
+		}
+
+		if asset.Port == 0 {
+			asset.Port = extractPortFromURL(asset.URL)
+		}
+
+		assets = append(assets, asset)
+	}
+	return assets
+}
+
 // GetSearchURL returns the web search URL
 func (f *FofaAdapter) GetSearchURL(query string) string {
 	queryBase64 := base64.StdEncoding.EncodeToString([]byte(query))
@@ -183,16 +311,26 @@ func (f *FofaAdapter) GetSearchURL(query string) string {
 func (f *FofaAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	if !f.authed {
 		return &QuotaStatus{
-			Engine:      "fofa",
-			HasAPIKey:   false,
+			Engine:        "fofa",
+			HasAPIKey:     false,
 			IsBrowserLogged: false,
 		}, nil
 	}
 
+	// Cookie 模式不查询配额
+	if f.authMode == AuthModeCookie {
+		return &QuotaStatus{
+			Engine:        "fofa",
+			HasAPIKey:     false,
+			IsBrowserLogged: true,
+			LastCheckTime: time.Now(),
+		}, nil
+	}
+
 	var resp struct {
-		Error   bool   `json:"error"`
-		ErrMsg  string `json:"errmsg"`
-		Fcoin   int    `json:"fcoin"`
+		Error  bool   `json:"error"`
+		ErrMsg string `json:"errmsg"`
+		Fcoin  int    `json:"fcoin"`
 	}
 
 	_, err := f.client.R().
@@ -222,6 +360,33 @@ func (f *FofaAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 // IsAuthenticated checks auth status
 func (f *FofaAdapter) IsAuthenticated() bool {
 	return f.authed
+}
+
+// GetAuthMode returns the current auth mode
+func (f *FofaAdapter) GetAuthMode() AuthMode {
+	return f.authMode
+}
+
+// AuthMode 认证模式
+type AuthMode string
+
+const (
+	AuthModeAPIKey  AuthMode = "api_key"
+	AuthModeCookie  AuthMode = "cookie"
+	AuthModeBrowser AuthMode = "browser"
+)
+
+// cookieJar implements http.CookieJar
+type cookieJar struct {
+	cookies map[string][]*http.Cookie
+}
+
+func (j *cookieJar) SetCookies(u *url.URL, cookies []*http.Cookie) {
+	j.cookies[u.Host] = cookies
+}
+
+func (j *cookieJar) Cookies(u *url.URL) []*http.Cookie {
+	return j.cookies[u.Host]
 }
 
 // Helper functions

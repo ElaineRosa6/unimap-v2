@@ -1,124 +1,140 @@
 # UniMap v2
 
-> AI Agent 网络空间资产侦察 Skill - 绕过登录墙，自动化红队信息收集
+> AI Agent 网络空间资产侦察 Skill - 绕过登录墙，免费使用网页版额度
 
-## 定位
+## 核心价值
 
-UniMap v2 是 AI Agent 的网络空间资产查询插件，核心目标：
+**为什么需要 UniMap？**
 
-- **绕过登录墙** - 通过 API Key / Cookie 认证，让 AI Agent 直接调用搜索引擎 API
-- **自动化信息收集** - 集成多引擎查询 + ProjectDiscovery 工具生态
-- **红队专用** - 专注资产发现、子域名枚举、端口扫描、漏洞探测
+| 场景 | 问题 | UniMap 解决方案 |
+|------|------|----------------|
+| API 太贵 | Shodan/FOFA/Hunter API 需要付费 | 浏览器模式绕过登录墙，使用网页版免费额度 |
+| 登录墙阻挡 | 网页版需要登录才能查询 | Cookie 认证 + 浏览器自动化 |
+| AI Agent 集成 | 搜索引擎没有 Skill 接口 | 统一 API + MCP Server |
+| 多引擎管理 | 每个引擎 API 不同 | 统一查询接口 |
 
-## 架构
+**与 uncover 的区别：**
+
+| 功能 | uncover | UniMap v2 |
+|------|---------|-----------|
+| API 查询 | 支持 | 支持 |
+| Cookie 查询 | 不支持 | 支持 |
+| 浏览器模式 | 不支持 | 支持 |
+| 登录墙绕过 | 不支持 | 核心功能 |
+| 配额追踪 | 不支持 | 支持 |
+| AI Agent 集成 | CLI 工具 | Skill 服务 |
+
+## 工作原理
 
 ```
-AI Agent (Cursor/Claude/etc)
-  ↓ Skill Tool Calls
-UniMap Skill (TypeScript)
-  ↓ HTTP API
-UniMap Service (Go)
-  ├── 搜索引擎适配层 (FOFA/Hunter/ZoomEye/Quake/Shodan)
-  ├── ICP 备案查询 (自定义 API)
-  └── ProjectDiscovery 工具集成
-      ├── subfinder - 子域名发现
-      ├── naabu - 端口扫描
-      ├── httpx - HTTP 探测
-      └── nuclei - 漏洞扫描 (可选)
+AI Agent 发起查询
+       ↓
+UniMap Skill 接收请求
+       ↓
+┌─────────────────────────────────────────┐
+│          认证方式选择                    │
+├─────────────────────────────────────────┤
+│ 1. API Key 模式（如果有付费 Key）        │
+│    → 直接调用 API                        │
+│                                          │
+│ 2. Cookie 模式（免费）                   │
+│    → 使用浏览器 Cookie 调用网页版 API    │
+│                                          │
+│ 3. 浏览器模式（免费）                    │
+│    → 启动浏览器，登录后采集数据          │
+└─────────────────────────────────────────┘
+       ↓
+统一结果返回给 AI Agent
 ```
 
-## 核心功能
+## 支持的搜索引擎
 
-### 搜索引擎查询
-- FOFA、Hunter、ZoomEye、Quake、Shodan
-- 原生引擎查询语法，AI Agent 负责生成查询
-- 结果归一化、ip:port 去重
-
-### ICP 备案查询
-- 支持自定义 API 地址
-- 域名备案信息查询
-
-### ProjectDiscovery 工具集成
-- **subfinder** - 子域名枚举
-- **naabu** - 端口扫描
-- **httpx** - HTTP 探测
-- **nuclei** - 漏洞扫描 (可选开启)
-
-### 代理支持
-- 所有工具统一代理配置
-- 支持 HTTP/SOCKS5
-- 按工具分别配置
-
-## Skill 工具
-
-| 工具 | 说明 |
-|------|------|
-| `search_assets` | 多引擎资产查询 |
-| `query_icp` | ICP 备案查询 |
-| `discover_subdomains` | 子域名发现 (subfinder) |
-| `scan_ports` | 端口扫描 (naabu) |
-| `probe_http` | HTTP 探测 (httpx) |
-| `scan_vulns` | 漏洞扫描 (nuclei, 可选) |
+| 引擎 | API 模式 | Cookie 模式 | 浏览器模式 | 免费额度 |
+|------|----------|-------------|------------|----------|
+| FOFA | 支持 | 支持 | 支持 | 100 次/天 |
+| Hunter | 支持 | 支持 | 支持 | 有限 |
+| ZoomEye | 支持 | 支持 | 支持 | 有限 |
+| Quake | 支持 | 支持 | 支持 | 有限 |
+| Shodan | 支持 | 不支持 | 不支持 | 100 次/月 |
 
 ## 快速开始
 
 ```bash
 # 1. 配置
 cp configs/config.yaml.example configs/config.yaml
-# 编辑配置文件，填入 API Key
 
-# 2. 构建
-go build ./cmd/unimap-web
+# 2. 配置认证方式（选择一种）
 
-# 3. 启动
-./unimap-web
+# 方式 A: API Key（付费）
+engines:
+  fofa:
+    api_key: "your_api_key"
+    email: "your_email"
+
+# 方式 B: Cookie（免费）
+engines:
+  fofa:
+    cookie_auth: true
+    cookies:
+      - name: "fofa_token"
+        value: "xxx"
+        domain: ".fofa.info"
+
+# 方式 C: 浏览器模式（免费，自动登录）
+engines:
+  fofa:
+    browser_auth: true
+    username: "your_username"
+    password: "your_password"
+
+# 3. 构建运行
+go build -o unimap ./cmd/unimap-web
+./unimap
 ```
+
+## Skill 工具
+
+| 工具 | 说明 | 认证方式 |
+|------|------|----------|
+| search_assets | 搜索引擎查询 | API/Cookie/浏览器 |
+| query_icp | ICP 备案查询 | 自定义 API |
+| discover_subdomains | 子域名发现 | 无需认证 |
+| scan_ports | 端口扫描 | 无需认证 |
+| probe_http | HTTP 探测 | 无需认证 |
+| scan_vulns | 漏洞扫描 | 无需认证 |
+| run_workflow | 自动化工作流 | 混合 |
 
 ## 配置示例
 
 ```yaml
-# 搜索引擎
 engines:
   fofa:
     enabled: true
-    api_key: "${FOFA_API_KEY}"
-    email: "${FOFA_EMAIL}"
+    # 认证方式优先级：api_key > cookies > browser
+    api_key: ""           # 方式 A: API Key
+    email: ""
+    cookies: []           # 方式 B: Cookie
+    browser_auth: false   # 方式 C: 浏览器模式
+    username: ""
+    password: ""
+    
   hunter:
     enabled: true
-    api_key: "${HUNTER_API_KEY}"
+    browser_auth: true
+    username: "your_username"
+    password: "your_password"
 
-# ICP 备案查询
-icp:
-  enabled: true
-  api_url: "https://api.example.com/icp"
-  api_key: "${ICP_API_KEY}"
-
-# ProjectDiscovery 工具
-pdtools:
-  subfinder:
-    enabled: true
-    binary_path: "/usr/local/bin/subfinder"
-  naabu:
-    enabled: true
-    binary_path: "/usr/local/bin/naabu"
-  httpx:
-    enabled: true
-    binary_path: "/usr/local/bin/httpx"
-  nuclei:
-    enabled: false  # 可选开启
-    binary_path: "/usr/local/bin/nuclei"
-
-# 代理配置
+# 代理配置（可选）
 proxy:
   enabled: true
   http: "http://127.0.0.1:7890"
-  socks5: "socks5://127.0.0.1:7891"
 ```
 
 ## 文档
 
 - [架构设计](docs/ARCHITECTURE.md)
-- [配置说明](configs/config.yaml.example)
+- [浏览器模式详解](docs/BROWSER_MODE.md)
+- [Cookie 管理](docs/COOKIE_MANAGEMENT.md)
 
 ## 许可证
 
