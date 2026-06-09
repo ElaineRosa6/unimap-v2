@@ -132,9 +132,10 @@ proxy:
 
 ## 文档
 
+- [使用指南](docs/USAGE_GUIDE.md)
 - [架构设计](docs/ARCHITECTURE.md)
-- [浏览器模式详解](docs/BROWSER_MODE.md)
-- [Cookie 管理](docs/COOKIE_MANAGEMENT.md)
+- [ProjectDiscovery 集成计划](docs/PDTOOLS_INTEGRATION_PLAN.md)
+- [Skill API 文档](skills/unimap-cyber-recon/SKILL.md)
 
 ## 许可证
 
