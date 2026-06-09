@@ -1,6 +1,5 @@
 import { QuotaManager } from './quota-manager'
 import { AuthCoordinator } from './auth-coordinator'
-import { QueryDecisionEngine } from './query-decision'
 import { SearchRequest, SearchResult } from './types'
 import axios from 'axios'
 
@@ -13,7 +12,6 @@ export interface SkillConfig {
 export class UniMapSkill {
   private quotaManager: QuotaManager
   private authCoordinator: AuthCoordinator
-  private decisionEngine: QueryDecisionEngine
   private serverUrl: string
 
   constructor(config: SkillConfig) {
@@ -23,7 +21,6 @@ export class UniMapSkill {
       serverUrl: config.serverUrl,
       apiKey: config.apiKey,
     })
-    this.decisionEngine = new QueryDecisionEngine(this.quotaManager, this.authCoordinator)
   }
 
   async searchAssets(params: SearchRequest): Promise<SearchResult> {
@@ -46,8 +43,8 @@ export class UniMapSkill {
       {
         headers: {
           'Content-Type': 'application/json',
-          ...(this.authCoordinator['config'].apiKey
-            ? { Authorization: `Bearer ${this.authCoordinator['config'].apiKey}` }
+          ...(this.authCoordinator.getApiKey()
+            ? { Authorization: `Bearer ${this.authCoordinator.getApiKey()}` }
             : {}),
         },
       }
@@ -72,18 +69,7 @@ export class UniMapSkill {
   }
 
   async getQuotaStatus(engine?: string): Promise<Record<string, any>> {
-    if (engine) {
-      return this.quotaManager.getQuotaStatus(engine)
-    }
-
-    const allEngines = await this.authCoordinator.listEngines()
-    const status: Record<string, any> = {}
-
-    for (const e of allEngines) {
-      status[e.name] = this.quotaManager.getQuotaStatus(e.name)
-    }
-
-    return status
+    return this.authCoordinator.getQuotaStatus(engine)
   }
 
   async getEngineInfo(engine: string): Promise<any> {
@@ -91,7 +77,7 @@ export class UniMapSkill {
   }
 
   async getAuthStatus(engine: string): Promise<any> {
-    return this.authCoordinator.checkAuthStatus(engine)
+    return this.authCoordinator.getQuotaStatus(engine)
   }
 
   async estimateQueryCost(params: {

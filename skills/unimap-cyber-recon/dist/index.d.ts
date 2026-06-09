@@ -7,7 +7,6 @@ export interface SkillConfig {
 export declare class UniMapSkill {
     private quotaManager;
     private authCoordinator;
-    private decisionEngine;
     private serverUrl;
     constructor(config: SkillConfig);
     searchAssets(params: SearchRequest): Promise<SearchResult>;

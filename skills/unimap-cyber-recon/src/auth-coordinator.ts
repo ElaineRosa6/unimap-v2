@@ -13,60 +13,42 @@ export class AuthCoordinator {
     this.config = config
   }
 
-  async checkAuthStatus(engine: string): Promise<QuotaStatus> {
-    const resp = await axios.get(`${this.config.serverUrl}/api/v1/auth/status/${engine}`, {
+  getApiKey(): string | undefined {
+    return this.config.apiKey
+  }
+
+  async getQuotaStatus(engine?: string): Promise<QuotaStatus | Record<string, QuotaStatus>> {
+    const url = engine
+      ? `${this.config.serverUrl}/api/v2/quota/${engine}`
+      : `${this.config.serverUrl}/api/v2/quota`
+
+    const resp = await axios.get(url, {
       headers: this.getAuthHeaders(),
     })
 
-    return resp.data as QuotaStatus
-  }
-
-  async checkAllAuthStatus(): Promise<Record<string, QuotaStatus>> {
-    const resp = await axios.get(`${this.config.serverUrl}/api/v1/auth/status`, {
-      headers: this.getAuthHeaders(),
-    })
-
-    return resp.data as Record<string, QuotaStatus>
-  }
-
-  async setApiKey(engine: string, key: string, email?: string): Promise<void> {
-    await axios.post(
-      `${this.config.serverUrl}/api/v1/auth/${engine}/apikey`,
-      { key, email },
-      { headers: this.getAuthHeaders() },
-    )
-  }
-
-  async setCookies(engine: string, cookies: Record<string, string>, ttl: number): Promise<void> {
-    await axios.post(
-      `${this.config.serverUrl}/api/v1/auth/${engine}/cookies`,
-      { cookies, ttl },
-      { headers: this.getAuthHeaders() },
-    )
-  }
-
-  async refreshCookie(engine: string): Promise<void> {
-    await axios.post(
-      `${this.config.serverUrl}/api/v1/auth/${engine}/refresh`,
-      {},
-      { headers: this.getAuthHeaders() },
-    )
+    return resp.data
   }
 
   async getEngineInfo(engine: string): Promise<EngineInfo> {
-    const resp = await axios.get(`${this.config.serverUrl}/api/v1/engine/${engine}`, {
+    const resp = await axios.get(`${this.config.serverUrl}/api/v2/engines`, {
       headers: this.getAuthHeaders(),
     })
 
-    return resp.data as EngineInfo
+    const engines = resp.data.engines || []
+    const found = engines.find((e: EngineInfo) => e.name === engine)
+    if (!found) {
+      throw new Error(`Engine ${engine} not found`)
+    }
+
+    return found
   }
 
   async listEngines(): Promise<EngineInfo[]> {
-    const resp = await axios.get(`${this.config.serverUrl}/api/v1/engine`, {
+    const resp = await axios.get(`${this.config.serverUrl}/api/v2/engines`, {
       headers: this.getAuthHeaders(),
     })
 
-    return resp.data as EngineInfo[]
+    return resp.data.engines || []
   }
 
   private getAuthHeaders(): Record<string, string> {

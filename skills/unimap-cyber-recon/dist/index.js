@@ -6,7 +6,6 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.UniMapSkill = void 0;
 const quota_manager_1 = require("./quota-manager");
 const auth_coordinator_1 = require("./auth-coordinator");
-const query_decision_1 = require("./query-decision");
 const axios_1 = __importDefault(require("axios"));
 class UniMapSkill {
     constructor(config) {
@@ -16,7 +15,6 @@ class UniMapSkill {
             serverUrl: config.serverUrl,
             apiKey: config.apiKey,
         });
-        this.decisionEngine = new query_decision_1.QueryDecisionEngine(this.quotaManager, this.authCoordinator);
     }
     async searchAssets(params) {
         const globalCheck = this.quotaManager.checkGlobalQuota();
@@ -34,8 +32,8 @@ class UniMapSkill {
         }, {
             headers: {
                 'Content-Type': 'application/json',
-                ...(this.authCoordinator['config'].apiKey
-                    ? { Authorization: `Bearer ${this.authCoordinator['config'].apiKey}` }
+                ...(this.authCoordinator.getApiKey()
+                    ? { Authorization: `Bearer ${this.authCoordinator.getApiKey()}` }
                     : {}),
             },
         });
@@ -56,21 +54,13 @@ class UniMapSkill {
         return result;
     }
     async getQuotaStatus(engine) {
-        if (engine) {
-            return this.quotaManager.getQuotaStatus(engine);
-        }
-        const allEngines = await this.authCoordinator.listEngines();
-        const status = {};
-        for (const e of allEngines) {
-            status[e.name] = this.quotaManager.getQuotaStatus(e.name);
-        }
-        return status;
+        return this.authCoordinator.getQuotaStatus(engine);
     }
     async getEngineInfo(engine) {
         return this.authCoordinator.getEngineInfo(engine);
     }
     async getAuthStatus(engine) {
-        return this.authCoordinator.checkAuthStatus(engine);
+        return this.authCoordinator.getQuotaStatus(engine);
     }
     async estimateQueryCost(params) {
         if (params.queries) {

@@ -1,6 +1,8 @@
-import { QuotaManager } from './quota-manager';
-import { AuthCoordinator } from './auth-coordinator';
-import { SearchRequest } from './types';
+/**
+ * @deprecated This file is kept for backward compatibility only.
+ * In UniMap v2, the AI Agent is responsible for query decisions,
+ * not the Skill layer. This module should not be used in new code.
+ */
 export interface EngineChoice {
     engine: string;
     channel: 'api' | 'browser' | 'both';
@@ -13,11 +15,9 @@ export interface QueryDecision {
     fallback_channel?: 'api' | 'browser' | 'both';
     engines: EngineChoice[];
 }
+/**
+ * @deprecated Query decisions should be made by the AI Agent, not the Skill.
+ */
 export declare class QueryDecisionEngine {
-    private quotaManager;
-    private authCoordinator;
-    constructor(quotaManager: QuotaManager, authCoordinator: AuthCoordinator);
-    decide(req: SearchRequest): Promise<QueryDecision>;
-    getAvailableEngines(): Promise<string[]>;
 }
 //# sourceMappingURL=query-decision.d.ts.map

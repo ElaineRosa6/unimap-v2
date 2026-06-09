@@ -9,38 +9,34 @@ class AuthCoordinator {
     constructor(config) {
         this.config = config;
     }
-    async checkAuthStatus(engine) {
-        const resp = await axios_1.default.get(`${this.config.serverUrl}/api/v1/auth/status/${engine}`, {
+    getApiKey() {
+        return this.config.apiKey;
+    }
+    async getQuotaStatus(engine) {
+        const url = engine
+            ? `${this.config.serverUrl}/api/v2/quota/${engine}`
+            : `${this.config.serverUrl}/api/v2/quota`;
+        const resp = await axios_1.default.get(url, {
             headers: this.getAuthHeaders(),
         });
         return resp.data;
-    }
-    async checkAllAuthStatus() {
-        const resp = await axios_1.default.get(`${this.config.serverUrl}/api/v1/auth/status`, {
-            headers: this.getAuthHeaders(),
-        });
-        return resp.data;
-    }
-    async setApiKey(engine, key, email) {
-        await axios_1.default.post(`${this.config.serverUrl}/api/v1/auth/${engine}/apikey`, { key, email }, { headers: this.getAuthHeaders() });
-    }
-    async setCookies(engine, cookies, ttl) {
-        await axios_1.default.post(`${this.config.serverUrl}/api/v1/auth/${engine}/cookies`, { cookies, ttl }, { headers: this.getAuthHeaders() });
-    }
-    async refreshCookie(engine) {
-        await axios_1.default.post(`${this.config.serverUrl}/api/v1/auth/${engine}/refresh`, {}, { headers: this.getAuthHeaders() });
     }
     async getEngineInfo(engine) {
-        const resp = await axios_1.default.get(`${this.config.serverUrl}/api/v1/engine/${engine}`, {
+        const resp = await axios_1.default.get(`${this.config.serverUrl}/api/v2/engines`, {
             headers: this.getAuthHeaders(),
         });
-        return resp.data;
+        const engines = resp.data.engines || [];
+        const found = engines.find((e) => e.name === engine);
+        if (!found) {
+            throw new Error(`Engine ${engine} not found`);
+        }
+        return found;
     }
     async listEngines() {
-        const resp = await axios_1.default.get(`${this.config.serverUrl}/api/v1/engine`, {
+        const resp = await axios_1.default.get(`${this.config.serverUrl}/api/v2/engines`, {
             headers: this.getAuthHeaders(),
         });
-        return resp.data;
+        return resp.data.engines || [];
     }
     getAuthHeaders() {
         const headers = {
