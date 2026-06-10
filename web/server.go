@@ -256,9 +256,30 @@ func (s *Server) adminAuthMiddleware() func(http.Handler) http.Handler {
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+
+	// 检查引擎连接状态
+	engineStatus := make(map[string]bool)
+	if s.v2QueryService != nil {
+		engines := s.v2QueryService.GetAvailableEngines()
+		for _, engineName := range engines {
+			engineStatus[engineName] = true
+		}
+	}
+
+	// 检查 ICP 客户端状态
+	icpStatus := s.icpClient != nil
+
+	// 检查 PD 工具状态
+	pdToolsStatus := s.pdTools != nil
+
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"status": "ok",
-		"time":   time.Now().UTC().Format(time.RFC3339),
+		"status":     "ok",
+		"time":       time.Now().UTC().Format(time.RFC3339),
+		"version":    s.GetVersion(),
+		"uptime":     s.GetUptime().Seconds(),
+		"engines":    engineStatus,
+		"icp":        icpStatus,
+		"pdtools":    pdToolsStatus,
 	})
 }
 

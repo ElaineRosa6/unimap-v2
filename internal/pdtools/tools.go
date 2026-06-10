@@ -4,10 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-
-	"github.com/projectdiscovery/cdncheck"
-	"github.com/projectdiscovery/mapcidr"
-	"github.com/projectdiscovery/tlsx/pkg/tlsx"
 )
 
 // TlsxResult tlsx 执行结果
@@ -29,68 +25,20 @@ type TlsResult struct {
 }
 
 // RunTlsx 运行 tlsx 进行 TLS 分析
+// 注意：当前实现使用 CLI 调用方式
 func (m *Manager) RunTlsx(ctx context.Context, targets []string, args []string) (*TlsxResult, error) {
-	// 创建 tlsx 配置
-	tlsxOpts := &tlsx.Options{
-		Timeout: 10,
-	}
+	// 构建参数
+	cliArgs := []string{"-silent"}
+	cliArgs = append(cliArgs, args...)
 
-	// 解析参数
-	for i := 0; i < len(args); i++ {
-		switch args[i] {
-		case "-san":
-			tlsxOpts.SAN = true
-		case "-issuer":
-			tlsxOpts.Issuer = true
-		case "-date":
-			tlsxOpts.NotBefore = true
-			tlsxOpts.NotAfter = true
-		case "-version":
-			tlsxOpts.Version = true
-		case "-weak":
-			tlsxOpts.WeakCiphers = true
-		}
-	}
-
-	// 创建 tlsx 实例
-	tlsxClient, err := tlsx.New(tlsxOpts)
+	// 使用 CLI 调用（tlsx 从 stdin 读取目标）
+	result, err := m.runCLIWithStdin(ctx, "tlsx", cliArgs, strings.Join(targets, "\n"))
 	if err != nil {
-		return nil, fmt.Errorf("failed to create tlsx: %w", err)
+		return nil, fmt.Errorf("tlsx execution failed: %w", err)
 	}
-	defer tlsxClient.Close()
 
-	// 执行 TLS 分析
-	var results []TlsResult
-	for _, target := range targets {
-		target = strings.TrimSpace(target)
-		if target == "" {
-			continue
-		}
-
-		result, err := tlsxClient.Connect(target, "")
-		if err != nil {
-			continue
-		}
-
-		tlsResult := TlsResult{
-			Host: target,
-		}
-
-		if tlsxOpts.SAN && result.SAN != nil {
-			tlsResult.SAN = result.SAN
-		}
-		if tlsxOpts.Issuer {
-			tlsResult.Issuer = result.IssuerDN
-		}
-		if tlsxOpts.Version {
-			tlsResult.Version = result.TLSVersion
-		}
-		if tlsxOpts.WeakCiphers {
-			tlsResult.WeakCipher = result.WeakCipher
-		}
-
-		results = append(results, tlsResult)
-	}
+	// 解析输出
+	results := parseTlsxOutput(result.RawOutput)
 
 	return &TlsxResult{
 		Target:  strings.Join(targets, ","),
@@ -107,12 +55,20 @@ type MapcidrResult struct {
 }
 
 // RunMapcidr 运行 mapcidr 展开 CIDR
+// 注意：当前实现使用 CLI 调用方式
 func (m *Manager) RunMapcidr(ctx context.Context, cidr string, args []string) (*MapcidrResult, error) {
-	// 解析 CIDR
-	ips, err := mapcidr.IPAddresses(cidr)
+	// 构建参数
+	cliArgs := []string{"-cidr", cidr, "-silent"}
+	cliArgs = append(cliArgs, args...)
+
+	// 使用 CLI 调用
+	result, err := m.runCLI(ctx, "mapcidr", cliArgs)
 	if err != nil {
-		return nil, fmt.Errorf("failed to parse CIDR: %w", err)
+		return nil, fmt.Errorf("mapcidr execution failed: %w", err)
 	}
+
+	// 解析输出
+	ips := parseOutputLines(result.RawOutput)
 
 	return &MapcidrResult{
 		CIDR:  cidr,
@@ -130,44 +86,46 @@ type CdncheckResult struct {
 }
 
 // RunCdncheck 运行 cdncheck 检测 CDN
+// 注意：当前实现使用 CLI 调用方式
 func (m *Manager) RunCdncheck(ctx context.Context, targets []string, excludeCDN bool) (*CdncheckResult, error) {
-	// 创建 cdncheck 实例
-	cdnClient := cdncheck.New()
-
-	var realIPs []string
-	var cdnIPs []string
-
-	for _, target := range targets {
-		target = strings.TrimSpace(target)
-		if target == "" {
-			continue
-		}
-
-		// 检测是否为 CDN
-		isCDN, _, err := cdnClient.Check(target)
-		if err != nil {
-			continue
-		}
-
-		if isCDN {
-			cdnIPs = append(cdnIPs, target)
-		} else {
-			realIPs = append(realIPs, target)
-		}
-	}
-
-	result := &CdncheckResult{
-		Target:  strings.Join(targets, ","),
-		RealIPs: realIPs,
-		CdnIPs:  cdnIPs,
-		Count:   len(realIPs),
-	}
-
+	// 构建参数
+	args := []string{"-silent"}
 	if excludeCDN {
-		result.Count = len(realIPs)
-	} else {
-		result.Count = len(realIPs) + len(cdnIPs)
+		args = append(args, "-e")
 	}
 
-	return result, nil
+	// 使用 CLI 调用（cdncheck 从 stdin 读取目标）
+	result, err := m.runCLIWithStdin(ctx, "cdncheck", args, strings.Join(targets, "\n"))
+	if err != nil {
+		return nil, fmt.Errorf("cdncheck execution failed: %w", err)
+	}
+
+	// 解析输出
+	ips := parseOutputLines(result.RawOutput)
+
+	return &CdncheckResult{
+		Target:  strings.Join(targets, ","),
+		RealIPs: ips,
+		Count:   len(ips),
+	}, nil
+}
+
+// parseTlsxOutput 解析 tlsx 输出
+func parseTlsxOutput(output string) []TlsResult {
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	var results []TlsResult
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "[") {
+			continue
+		}
+
+		result := TlsResult{
+			Host: line,
+		}
+		results = append(results, result)
+	}
+
+	return results
 }

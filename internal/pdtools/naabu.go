@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-
-	"github.com/projectdiscovery/naabu/v2/pkg/runner"
 )
 
 // NaabuResult naabu 执行结果
@@ -38,66 +36,47 @@ type NaabuOptions struct {
 }
 
 // RunNaabu 运行 naabu 进行端口扫描
+// 注意：当前实现使用 CLI 调用方式
 func (m *Manager) RunNaabu(ctx context.Context, target string, opts NaabuOptions) (*NaabuResult, error) {
-	// 创建 naabu 配置
-	naabuOpts := &runner.Options{
-		Host:          target,
-		Ports:         opts.Ports,
-		TopPorts:      opts.TopPorts,
-		ExcludeCDN:    opts.ExcludeCDN,
-		ServiceDiscover: opts.Service,
-		Rate:          opts.Rate,
-		Timeout:       opts.Timeout,
-		Retries:       opts.Retries,
-		Threads:       opts.Concurrency,
+	// 构建参数
+	args := []string{"-host", target, "-silent"}
+
+	if opts.Ports != "" {
+		args = append(args, "-p", opts.Ports)
+	}
+	if opts.TopPorts > 0 {
+		args = append(args, "-top-ports", fmt.Sprintf("%d", opts.TopPorts))
+	}
+	if opts.ScanMode != "" {
+		args = append(args, "-s", opts.ScanMode)
+	}
+	if opts.ExcludeCDN {
+		args = append(args, "-exclude-cdn")
+	}
+	if opts.Service {
+		args = append(args, "-service")
+	}
+	if opts.Rate > 0 {
+		args = append(args, "-rate", fmt.Sprintf("%d", opts.Rate))
+	}
+	if opts.Timeout > 0 {
+		args = append(args, "-timeout", fmt.Sprintf("%d", opts.Timeout))
+	}
+	if opts.Retries > 0 {
+		args = append(args, "-retries", fmt.Sprintf("%d", opts.Retries))
+	}
+	if opts.Concurrency > 0 {
+		args = append(args, "-c", fmt.Sprintf("%d", opts.Concurrency))
 	}
 
-	if opts.Rate <= 0 {
-		naabuOpts.Rate = 1000
-	}
-	if opts.Timeout <= 0 {
-		naabuOpts.Timeout = 10
-	}
-	if opts.Retries <= 0 {
-		naabuOpts.Retries = 2
-	}
-	if opts.Concurrency <= 0 {
-		naabuOpts.Threads = 25
-	}
-
-	// 创建 naabu 实例
-	naabuRunner, err := runner.NewRunner(naabuOpts)
+	// 使用 CLI 调用
+	result, err := m.runCLI(ctx, "naabu", args)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create naabu: %w", err)
+		return nil, fmt.Errorf("naabu execution failed: %w", err)
 	}
-	defer naabuRunner.Close()
 
-	// 执行扫描
-	var ports []PortResult
-	err = naabuRunner.RunEnumeration(ctx, func(result string) {
-		result = strings.TrimSpace(result)
-		if result == "" {
-			return
-		}
-
-		// 解析 host:port 格式
-		parts := strings.Split(result, ":")
-		if len(parts) >= 2 {
-			port := 0
-			fmt.Sscanf(parts[len(parts)-1], "%d", &port)
-			if port > 0 {
-				ports = append(ports, PortResult{
-					Host:     parts[0],
-					Port:     port,
-					Protocol: "tcp",
-					State:    "open",
-				})
-			}
-		}
-	})
-	if err != nil {
-		return nil, fmt.Errorf("naabu scan failed: %w", err)
-	}
+	// 解析输出
+	ports := parseNaabuOutput(target, result.RawOutput)
 
 	return &NaabuResult{
 		Target: target,
@@ -108,69 +87,67 @@ func (m *Manager) RunNaabu(ctx context.Context, target string, opts NaabuOptions
 
 // RunNaabuFromFile 从文件读取目标运行 naabu
 func (m *Manager) RunNaabuFromFile(ctx context.Context, targetFile string, opts NaabuOptions) (*NaabuResult, error) {
-	// 创建 naabu 配置
-	naabuOpts := &runner.Options{
-		Host:          targetFile,
-		Ports:         opts.Ports,
-		TopPorts:      opts.TopPorts,
-		ExcludeCDN:    opts.ExcludeCDN,
-		ServiceDiscover: opts.Service,
-		Rate:          opts.Rate,
-		Timeout:       opts.Timeout,
-		Retries:       opts.Retries,
-		Threads:       opts.Concurrency,
+	// 构建参数
+	args := []string{"-iL", targetFile, "-silent"}
+
+	if opts.Ports != "" {
+		args = append(args, "-p", opts.Ports)
+	}
+	if opts.TopPorts > 0 {
+		args = append(args, "-top-ports", fmt.Sprintf("%d", opts.TopPorts))
+	}
+	if opts.Rate > 0 {
+		args = append(args, "-rate", fmt.Sprintf("%d", opts.Rate))
 	}
 
-	if opts.Rate <= 0 {
-		naabuOpts.Rate = 1000
-	}
-	if opts.Timeout <= 0 {
-		naabuOpts.Timeout = 10
-	}
-	if opts.Retries <= 0 {
-		naabuOpts.Retries = 2
-	}
-	if opts.Concurrency <= 0 {
-		naabuOpts.Threads = 25
-	}
-
-	// 创建 naabu 实例
-	naabuRunner, err := runner.NewRunner(naabuOpts)
+	// 使用 CLI 调用
+	result, err := m.runCLI(ctx, "naabu", args)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create naabu: %w", err)
+		return nil, fmt.Errorf("naabu execution failed: %w", err)
 	}
-	defer naabuRunner.Close()
 
-	// 执行扫描
-	var ports []PortResult
-	err = naabuRunner.RunEnumeration(ctx, func(result string) {
-		result = strings.TrimSpace(result)
-		if result == "" {
-			return
-		}
-
-		// 解析 host:port 格式
-		parts := strings.Split(result, ":")
-		if len(parts) >= 2 {
-			port := 0
-			fmt.Sscanf(parts[len(parts)-1], "%d", &port)
-			if port > 0 {
-				ports = append(ports, PortResult{
-					Host:     parts[0],
-					Port:     port,
-					Protocol: "tcp",
-					State:    "open",
-				})
-			}
-		}
-	})
-	if err != nil {
-		return nil, fmt.Errorf("naabu scan failed: %w", err)
-	}
+	// 解析输出
+	ports := parseNaabuOutput("", result.RawOutput)
 
 	return &NaabuResult{
 		Target: fmt.Sprintf("file:%s", targetFile),
 		Ports:  ports,
 		Count:  len(ports),
 	}, nil
+}
+
+// parseNaabuOutput 解析 naabu 输出
+func parseNaabuOutput(defaultHost, output string) []PortResult {
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	var ports []PortResult
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "[") {
+			continue
+		}
+
+		// naabu 输出格式: host:port 或 port
+		parts := strings.Split(line, ":")
+		host := defaultHost
+		portStr := line
+
+		if len(parts) >= 2 {
+			host = parts[0]
+			portStr = parts[len(parts)-1]
+		}
+
+		port := 0
+		fmt.Sscanf(portStr, "%d", &port)
+		if port > 0 {
+			ports = append(ports, PortResult{
+				Host:     host,
+				Port:     port,
+				Protocol: "tcp",
+				State:    "open",
+			})
+		}
+	}
+
+	return ports
 }

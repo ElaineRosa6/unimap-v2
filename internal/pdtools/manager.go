@@ -232,3 +232,84 @@ func parseOutputLines(output string) []string {
 	}
 	return result
 }
+
+// runCLI 执行 CLI 工具
+func (m *Manager) runCLI(ctx context.Context, toolName string, args []string) (*ToolResult, error) {
+	tool := ToolType(toolName)
+	cfg := m.getToolConfig(tool)
+	if cfg == nil || !cfg.Enabled {
+		return nil, fmt.Errorf("tool %s is not enabled", toolName)
+	}
+
+	// 合并参数：额外参数 + 代理参数 + 用户参数
+	allArgs := append(cfg.ExtraArgs, m.proxyArgs...)
+	allArgs = append(allArgs, args...)
+
+	// 创建上下文
+	timeout := time.Duration(cfg.Timeout) * time.Second
+	if timeout == 0 {
+		timeout = 5 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	// 执行命令
+	start := time.Now()
+	cmd := exec.CommandContext(ctx, cfg.BinaryPath, allArgs...)
+	output, err := cmd.CombinedOutput()
+	duration := time.Since(start)
+
+	result := &ToolResult{
+		Tool:      tool,
+		RawOutput: string(output),
+		Duration:  duration.Milliseconds(),
+	}
+
+	if err != nil {
+		result.Error = err.Error()
+		return result, fmt.Errorf("tool execution failed: %w", err)
+	}
+
+	return result, nil
+}
+
+// runCLIWithStdin 执行 CLI 工具（带 stdin 输入）
+func (m *Manager) runCLIWithStdin(ctx context.Context, toolName string, args []string, stdin string) (*ToolResult, error) {
+	tool := ToolType(toolName)
+	cfg := m.getToolConfig(tool)
+	if cfg == nil || !cfg.Enabled {
+		return nil, fmt.Errorf("tool %s is not enabled", toolName)
+	}
+
+	// 合并参数：额外参数 + 代理参数 + 用户参数
+	allArgs := append(cfg.ExtraArgs, m.proxyArgs...)
+	allArgs = append(allArgs, args...)
+
+	// 创建上下文
+	timeout := time.Duration(cfg.Timeout) * time.Second
+	if timeout == 0 {
+		timeout = 5 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	// 执行命令
+	start := time.Now()
+	cmd := exec.CommandContext(ctx, cfg.BinaryPath, allArgs...)
+	cmd.Stdin = strings.NewReader(stdin)
+	output, err := cmd.CombinedOutput()
+	duration := time.Since(start)
+
+	result := &ToolResult{
+		Tool:      tool,
+		RawOutput: string(output),
+		Duration:  duration.Milliseconds(),
+	}
+
+	if err != nil {
+		result.Error = err.Error()
+		return result, fmt.Errorf("tool execution failed: %w", err)
+	}
+
+	return result, nil
+}

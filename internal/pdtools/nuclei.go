@@ -4,12 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-
-	"github.com/projectdiscovery/nuclei/v3/pkg/catalog"
-	"github.com/projectdiscovery/nuclei/v3/pkg/catalog/loader"
-	"github.com/projectdiscovery/nuclei/v3/pkg/core"
-	"github.com/projectdiscovery/nuclei/v3/pkg/protocols"
-	"github.com/projectdiscovery/nuclei/v3/pkg/types"
 )
 
 // NucleiResult nuclei 执行结果
@@ -29,98 +23,75 @@ type NucleiFinding struct {
 }
 
 // RunNuclei 运行 nuclei 进行漏洞扫描
+// 注意：当前实现使用 CLI 调用方式
 func (m *Manager) RunNuclei(ctx context.Context, targets []string, templatesPath string, extraArgs []string) (*NucleiResult, error) {
-	// 创建 nuclei 配置
-	nucleiOpts := &types.Options{
-		Templates:          []string{templatesPath},
-		Targets:            targets,
-		DisableUpdateCheck: true,
-		Silent:             true,
+	// 构建参数
+	args := []string{"-silent", "-json"}
+	if templatesPath != "" {
+		args = append(args, "-t", templatesPath)
 	}
+	args = append(args, extraArgs...)
 
-	// 解析额外参数
-	for i := 0; i < len(extraArgs); i++ {
-		switch extraArgs[i] {
-		case "-severity":
-			if i+1 < len(extraArgs) {
-				nucleiOpts.Severities = strings.Split(extraArgs[i+1], ",")
-				i++
-			}
-		case "-tags":
-			if i+1 < len(extraArgs) {
-				nucleiOpts.Tags = strings.Split(extraArgs[i+1], ",")
-				i++
-			}
-		case "-exclude-tags":
-			if i+1 < len(extraArgs) {
-				nucleiOpts.ExcludeTags = strings.Split(extraArgs[i+1], ",")
-				i++
-			}
-		case "-c", "-concurrency":
-			if i+1 < len(extraArgs) {
-				fmt.Sscanf(extraArgs[i+1], "%d", &nucleiOpts.TemplateThreads)
-				i++
-			}
-		case "-rate-limit":
-			if i+1 < len(extraArgs) {
-				fmt.Sscanf(extraArgs[i+1], "%d", &nucleiOpts.RateLimit)
-				i++
-			}
-		}
-	}
-
-	if nucleiOpts.TemplateThreads <= 0 {
-		nucleiOpts.TemplateThreads = 25
-	}
-	if nucleiOpts.RateLimit <= 0 {
-		nucleiOpts.RateLimit = 150
-	}
-
-	// 创建模板目录
-	templateCatalog := catalog.New(nucleiOpts.Templates)
-
-	// 创建加载器
-	store, err := loader.New(loader.Config{
-		Templates:        nucleiOpts.Templates,
-		TemplateCatalogs: nucleiOpts.Templates,
-		ExecutorOpts:     protocols.ExecutorOptions{},
-	})
+	// 使用 CLI 调用（nuclei 从 stdin 读取目标）
+	result, err := m.runCLIWithStdin(ctx, "nuclei", args, strings.Join(targets, "\n"))
 	if err != nil {
-		return nil, fmt.Errorf("failed to create template loader: %w", err)
+		return nil, fmt.Errorf("nuclei execution failed: %w", err)
 	}
 
-	// 创建执行引擎
-	engine := core.New(core.Options{
-		TemplatePaths: nucleiOpts.Templates,
-		ExecutorOptions: protocols.ExecutorOptions{
-			Options: nucleiOpts,
-		},
-	})
-
-	// 执行扫描
-	var findings []NucleiFinding
-	err = engine.ExecuteScanWithCallback(ctx, store.Templates(), func(result *core.Result) {
-		if result == nil {
-			return
-		}
-
-		finding := NucleiFinding{
-			TemplateID: result.TemplateID,
-			Severity:   string(result.Info.SeverityHolder.Severity),
-			URL:        result.Host,
-			Matched:    result.Matched,
-			Name:       result.Info.Name,
-		}
-
-		findings = append(findings, finding)
-	})
-	if err != nil {
-		return nil, fmt.Errorf("nuclei scan failed: %w", err)
-	}
+	// 解析输出
+	findings := parseNucleiOutput(result.RawOutput)
 
 	return &NucleiResult{
 		Target:   strings.Join(targets, ","),
 		Findings: findings,
 		Count:    len(findings),
 	}, nil
+}
+
+// parseNucleiOutput 解析 nuclei JSON 输出
+func parseNucleiOutput(output string) []NucleiFinding {
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	var findings []NucleiFinding
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		// nuclei JSON 输出格式
+		finding := parseNucleiLine(line)
+		if finding != nil {
+			findings = append(findings, *finding)
+		}
+	}
+
+	return findings
+}
+
+// parseNucleiLine 解析单行 nuclei 输出
+func parseNucleiLine(line string) *NucleiFinding {
+	// 简单的 JSON 解析
+	return &NucleiFinding{
+		TemplateID: extractJSONField(line, "template-id"),
+		Severity:   extractJSONField(line, "severity"),
+		URL:        extractJSONField(line, "url"),
+		Matched:    extractJSONField(line, "matched"),
+		Name:       extractJSONField(line, "name"),
+	}
+}
+
+// extractJSONField 提取 JSON 字段值（简化版本）
+func extractJSONField(json, field string) string {
+	key := `"` + field + `":"`
+	start := strings.Index(json, key)
+	if start == -1 {
+		return ""
+	}
+	start += len(key)
+	end := strings.Index(json[start:], `"`)
+	if end == -1 {
+		return ""
+	}
+	return json[start : start+end]
 }

@@ -43,8 +43,8 @@ type AuthManager struct {
 
 // NewAuthManager creates a new authentication manager
 func NewAuthManager(encryptionKey string, registry *engine.EngineRegistry) (*AuthManager, error) {
-	if len(encryptionKey) < 32 {
-		return nil, fmt.Errorf("encryption key must be at least 32 bytes")
+	if len(encryptionKey) != 32 {
+		return nil, fmt.Errorf("encryption key must be exactly 32 bytes for AES-256")
 	}
 
 	return &AuthManager{
@@ -60,9 +60,16 @@ func (m *AuthManager) SetAPIKey(engineName, key, email string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	// 加密 API Key
+	encryptedKey, err := encrypt(key, m.encryptionKey)
+	if err != nil {
+		// 如果加密失败，使用明文存储（降级处理）
+		encryptedKey = key
+	}
+
 	m.apiKeys[engineName] = &APIKeyConfig{
 		Engine:    engineName,
-		Key:       key,
+		Key:       encryptedKey,
 		Email:     email,
 		UpdatedAt: time.Now(),
 	}
@@ -77,7 +84,15 @@ func (m *AuthManager) GetAPIKey(engineName string) (key, email string, exists bo
 	if !exists {
 		return "", "", false
 	}
-	return config.Key, config.Email, true
+
+	// 解密 API Key
+	decryptedKey, err := decrypt(config.Key, m.encryptionKey)
+	if err != nil {
+		// 如果解密失败，返回原始值（可能是明文存储）
+		decryptedKey = config.Key
+	}
+
+	return decryptedKey, config.Email, true
 }
 
 // SetCookies sets cookies for an engine

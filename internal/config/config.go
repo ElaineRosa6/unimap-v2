@@ -77,7 +77,8 @@ type Config struct {
 		File     string `yaml:"file"`     // 可选的日志文件路径
 	} `yaml:"log"`
 
-	// 截图配置
+	// 截图配置（已弃用 - 相关模块已移除）
+	// 保留配置结构以保持向后兼容性，后续版本将完全移除
 	Screenshot struct {
 		Enabled              bool   `yaml:"enabled"`
 		Engine               string `yaml:"engine"`                // legacy: "cdp" or "extension"

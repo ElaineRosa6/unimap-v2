@@ -4,9 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-
-	"github.com/projectdiscovery/uncover"
-	"github.com/projectdiscovery/uncover/sources"
 )
 
 // UncoverResult uncover 执行结果
@@ -38,61 +35,75 @@ type UncoverOptions struct {
 }
 
 // RunUncover 运行 uncover 进行暴露资产搜索
+// 注意：当前实现使用 CLI 调用方式
 func (m *Manager) RunUncover(ctx context.Context, query string, opts UncoverOptions) (*UncoverResult, error) {
-	// 创建 uncover 配置
-	uncoverOpts := &uncover.Options{
-		Queries:  []string{query},
-		Agents:   opts.Engines,
-		Limit:    opts.Limit,
-		MaxRetry: opts.Retries,
-		Timeout:  opts.Timeout,
-		Proxy:    opts.Proxy,
+	// 构建参数
+	args := []string{"-q", query, "-silent"}
+
+	if len(opts.Engines) > 0 {
+		args = append(args, "-e", strings.Join(opts.Engines, ","))
+	}
+	if opts.Limit > 0 {
+		args = append(args, "-l", fmt.Sprintf("%d", opts.Limit))
+	}
+	if opts.Timeout > 0 {
+		args = append(args, "-timeout", fmt.Sprintf("%d", opts.Timeout))
+	}
+	if opts.Retries > 0 {
+		args = append(args, "-retry", fmt.Sprintf("%d", opts.Retries))
+	}
+	if opts.Proxy != "" {
+		args = append(args, "-proxy", opts.Proxy)
 	}
 
-	if uncoverOpts.Limit <= 0 {
-		uncoverOpts.Limit = 100
-	}
-	if uncoverOpts.Timeout <= 0 {
-		uncoverOpts.Timeout = 30
-	}
-	if uncoverOpts.MaxRetry <= 0 {
-		uncoverOpts.MaxRetry = 2
-	}
-	if len(uncoverOpts.Agents) == 0 {
-		uncoverOpts.Agents = []string{"shodan"}
-	}
-
-	// 创建 uncover 服务
-	service, err := uncover.New(uncoverOpts)
+	// 使用 CLI 调用
+	result, err := m.runCLI(ctx, "uncover", args)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create uncover: %w", err)
+		return nil, fmt.Errorf("uncover execution failed: %w", err)
 	}
 
-	// 执行搜索
-	var results []UncoverEntry
-	err = service.ExecuteWithCallback(ctx, func(result sources.Result) {
-		if result.Error != nil {
-			return
-		}
-
-		entry := UncoverEntry{
-			IP:      result.IP,
-			Port:    result.Port,
-			Host:    result.Host,
-			URL:     result.Url,
-			Source:  result.Source,
-			Country: result.Country,
-		}
-
-		results = append(results, entry)
-	})
-	if err != nil {
-		return nil, fmt.Errorf("uncover search failed: %w", err)
-	}
+	// 解析输出
+	results := parseUncoverOutput(result.RawOutput)
 
 	return &UncoverResult{
 		Query:   query,
 		Results: results,
 		Count:   len(results),
 	}, nil
+}
+
+// parseUncoverOutput 解析 uncover 输出
+func parseUncoverOutput(output string) []UncoverEntry {
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	var results []UncoverEntry
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "[") {
+			continue
+		}
+
+		entry := parseUncoverLine(line)
+		if entry != nil {
+			results = append(results, *entry)
+		}
+	}
+
+	return results
+}
+
+// parseUncoverLine 解析单行 uncover 输出
+func parseUncoverLine(line string) *UncoverEntry {
+	// uncover 输出格式: ip:port 或 url
+	parts := strings.Split(line, ":")
+	entry := &UncoverEntry{}
+
+	if len(parts) >= 2 {
+		entry.IP = parts[0]
+		fmt.Sscanf(parts[len(parts)-1], "%d", &entry.Port)
+	} else {
+		entry.URL = line
+	}
+
+	return entry
 }

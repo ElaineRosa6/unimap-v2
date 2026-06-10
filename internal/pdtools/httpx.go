@@ -3,10 +3,9 @@ package pdtools
 import (
 	"context"
 	"fmt"
+	"os/exec"
 	"strings"
-
-	"github.com/projectdiscovery/httpx/common/httpx"
-	"github.com/projectdiscovery/httpx/runner"
+	"time"
 )
 
 // HttpxResult httpx 执行结果
@@ -45,90 +44,67 @@ type HttpxOptions struct {
 }
 
 // RunHttpx 运行 httpx 进行 HTTP 探测
+// 注意：当前实现使用 CLI 调用方式
 func (m *Manager) RunHttpx(ctx context.Context, targets []string, opts HttpxOptions) (*HttpxResult, error) {
-	// 创建 httpx 配置
-	httpxOpts := &runner.Options{
-		Methods:         []string{"GET"},
-		FollowRedirects: opts.FollowRedirect,
-		MaxResponseBodySizeToRead: 1024 * 1024, // 1MB
-	}
+	// 构建参数
+	args := []string{"-silent"}
 
-	if opts.Concurrency > 0 {
-		httpxOpts.Threads = opts.Concurrency
-	} else {
-		httpxOpts.Threads = 50
-	}
-
-	if opts.Rate > 0 {
-		httpxOpts.RateLimit = opts.Rate
-	}
-
-	if opts.Timeout > 0 {
-		httpxOpts.Timeout = opts.Timeout
-	} else {
-		httpxOpts.Timeout = 10
-	}
-
-	// 配置输出选项
 	if opts.Title {
-		httpxOpts.ExtractTitle = true
+		args = append(args, "-title")
 	}
 	if opts.StatusCode {
-		httpxOpts.StatusCode = true
+		args = append(args, "-status-code")
 	}
 	if opts.TechDetect {
-		httpxOpts.TechDetect = true
+		args = append(args, "-tech-detect")
 	}
 	if opts.WebServer {
-		httpxOpts.WebServer = true
+		args = append(args, "-web-server")
+	}
+	if opts.FollowRedirect {
+		args = append(args, "-follow-redirects")
 	}
 	if opts.CDN {
-		httpxOpts.CDN = true
+		args = append(args, "-cdn")
 	}
 	if opts.Favicon {
-		httpxOpts.Favicon = true
+		args = append(args, "-favicon")
 	}
 	if opts.TLSGrab {
-		httpxOpts.TLSGrab = true
+		args = append(args, "-tls-grab")
 	}
 	if opts.Jarm {
-		httpxOpts.Jarm = true
+		args = append(args, "-jarm")
+	}
+	if len(opts.Paths) > 0 {
+		args = append(args, "-path", strings.Join(opts.Paths, ","))
+	}
+	if opts.Concurrency > 0 {
+		args = append(args, "-t", fmt.Sprintf("%d", opts.Concurrency))
+	}
+	if opts.Rate > 0 {
+		args = append(args, "-rate", fmt.Sprintf("%d", opts.Rate))
 	}
 
-	// 创建 httpx 实例
-	httpxRunner, err := runner.New(httpxOpts)
+	// 创建命令 - httpx 从 stdin 读取目标
+	timeout := m.config.Httpx.Timeout
+	if timeout <= 0 {
+		timeout = 30
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, m.config.Httpx.BinaryPath, args...)
+	cmd.Stdin = strings.NewReader(strings.Join(targets, "\n"))
+
+	// 执行
+	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return nil, fmt.Errorf("failed to create httpx: %w", err)
+		return nil, fmt.Errorf("httpx execution failed: %w", err)
 	}
-	defer httpxRunner.Close()
 
-	// 执行探测
-	var results []HttpResult
-	httpxRunner.Execute(targets, func(result httpx.Result) {
-		if result.Err != nil {
-			return
-		}
-
-		httpResult := HttpResult{
-			URL:        result.URL,
-			StatusCode: result.StatusCode,
-		}
-
-		if opts.Title {
-			httpResult.Title = result.Title
-		}
-		if opts.WebServer {
-			httpResult.WebServer = result.WebServer
-		}
-		if opts.TechDetect {
-			httpResult.Technology = result.Technologies
-		}
-		if opts.CDN {
-			httpResult.CDN = result.CDN
-		}
-
-		results = append(results, httpResult)
-	})
+	// 解析输出
+	results := parseHttpxOutput(string(output))
 
 	return &HttpxResult{
 		Target:  strings.Join(targets, ","),
@@ -139,78 +115,96 @@ func (m *Manager) RunHttpx(ctx context.Context, targets []string, opts HttpxOpti
 
 // RunHttpxFromFile 从文件读取目标运行 httpx
 func (m *Manager) RunHttpxFromFile(ctx context.Context, targetFile string, opts HttpxOptions) (*HttpxResult, error) {
-	// 创建 httpx 配置
-	httpxOpts := &runner.Options{
-		Methods:         []string{"GET"},
-		FollowRedirects: opts.FollowRedirect,
-		MaxResponseBodySizeToRead: 1024 * 1024, // 1MB
-	}
+	// 构建参数
+	args := []string{"-l", targetFile, "-silent"}
 
-	if opts.Concurrency > 0 {
-		httpxOpts.Threads = opts.Concurrency
-	} else {
-		httpxOpts.Threads = 50
-	}
-
-	if opts.Rate > 0 {
-		httpxOpts.RateLimit = opts.Rate
-	}
-
-	if opts.Timeout > 0 {
-		httpxOpts.Timeout = opts.Timeout
-	} else {
-		httpxOpts.Timeout = 10
-	}
-
-	// 配置输出选项
 	if opts.Title {
-		httpxOpts.ExtractTitle = true
+		args = append(args, "-title")
 	}
 	if opts.StatusCode {
-		httpxOpts.StatusCode = true
+		args = append(args, "-status-code")
 	}
 	if opts.TechDetect {
-		httpxOpts.TechDetect = true
+		args = append(args, "-tech-detect")
 	}
 	if opts.WebServer {
-		httpxOpts.WebServer = true
+		args = append(args, "-web-server")
+	}
+	if opts.FollowRedirect {
+		args = append(args, "-follow-redirects")
 	}
 
-	// 创建 httpx 实例
-	httpxRunner, err := runner.New(httpxOpts)
+	// 使用 CLI 调用
+	result, err := m.runCLI(ctx, "httpx", args)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create httpx: %w", err)
+		return nil, fmt.Errorf("httpx execution failed: %w", err)
 	}
-	defer httpxRunner.Close()
 
-	// 执行探测
-	var results []HttpResult
-	httpxRunner.Execute([]string{targetFile}, func(result httpx.Result) {
-		if result.Err != nil {
-			return
-		}
-
-		httpResult := HttpResult{
-			URL:        result.URL,
-			StatusCode: result.StatusCode,
-		}
-
-		if opts.Title {
-			httpResult.Title = result.Title
-		}
-		if opts.WebServer {
-			httpResult.WebServer = result.WebServer
-		}
-		if opts.TechDetect {
-			httpResult.Technology = result.Technologies
-		}
-
-		results = append(results, httpResult)
-	})
+	// 解析输出
+	results := parseHttpxOutput(result.RawOutput)
 
 	return &HttpxResult{
 		Target:  fmt.Sprintf("file:%s", targetFile),
 		Results: results,
 		Count:   len(results),
 	}, nil
+}
+
+// parseHttpxOutput 解析 httpx 输出
+func parseHttpxOutput(output string) []HttpResult {
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	var results []HttpResult
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "[") {
+			continue
+		}
+
+		result := parseHttpxLine(line)
+		if result != nil {
+			results = append(results, *result)
+		}
+	}
+
+	return results
+}
+
+// parseHttpxLine 解析单行 httpx 输出
+func parseHttpxLine(line string) *HttpResult {
+	// httpx 输出格式: url [status] [title] [server]
+	parts := strings.Fields(line)
+	if len(parts) == 0 {
+		return nil
+	}
+
+	result := &HttpResult{
+		URL: parts[0],
+	}
+
+	for i := 1; i < len(parts); i++ {
+		part := parts[i]
+		if strings.HasPrefix(part, "[") && strings.HasSuffix(part, "]") {
+			content := strings.Trim(part, "[]")
+			if statusCode := parseStatusCode(content); statusCode > 0 {
+				result.StatusCode = statusCode
+			} else if result.Title == "" {
+				result.Title = content
+			} else if result.WebServer == "" {
+				result.WebServer = content
+			}
+		}
+	}
+
+	return result
+}
+
+// parseStatusCode 解析状态码
+func parseStatusCode(s string) int {
+	var code int
+	fmt.Sscanf(s, "%d", &code)
+	if code >= 100 && code < 600 {
+		return code
+	}
+	return 0
 }
