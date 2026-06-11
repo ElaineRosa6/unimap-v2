@@ -70,7 +70,6 @@ type QuotaInfo struct {
 // EngineAdapter 引擎适配器接口
 type EngineAdapter interface {
 	Name() string
-	Translate(ast *UQLAST) (string, error)
 	Search(query string, page, pageSize int) (*EngineResult, error)
 	Normalize(raw *EngineResult) ([]UnifiedAsset, error)
 	GetQuota() (*QuotaInfo, error) // 获取配额信息

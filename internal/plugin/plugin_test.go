@@ -74,15 +74,6 @@ func TestExampleEnginePlugin_EngineCapabilities(t *testing.T) {
 	}
 }
 
-func TestExampleEnginePlugin_Translate(t *testing.T) {
-	plugin := NewExampleEnginePlugin()
-
-	// nil AST should error
-	if _, err := plugin.Translate(nil); err == nil {
-		t.Fatal("expected error for nil AST")
-	}
-}
-
 func TestExampleEnginePlugin_Search_NotStarted(t *testing.T) {
 	plugin := NewExampleEnginePlugin()
 

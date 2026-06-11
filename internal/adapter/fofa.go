@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/go-resty/resty/v2"
@@ -50,99 +49,6 @@ func NewFofaAdapter(baseURL, apiKey, email string, qps int, timeout time.Duratio
 // Name 返回引擎名称
 func (f *FofaAdapter) Name() string {
 	return "fofa"
-}
-
-// Translate 将UQL AST转换为FOFA查询语法
-func (f *FofaAdapter) Translate(ast *model.UQLAST) (string, error) {
-	if ast == nil || ast.Root == nil {
-		return "", fmt.Errorf("invalid AST")
-	}
-
-	// FOFA使用类似ES的查询语法
-	// 简单实现：遍历AST构建查询字符串
-	query := f.translateNode(ast.Root)
-	return query, nil
-}
-
-func (f *FofaAdapter) translateNode(node *model.UQLNode) string {
-	if node == nil {
-		return ""
-	}
-
-	switch node.Type {
-	case "condition":
-		// field= value 或 field IN [values]
-		field := node.Value
-		if len(node.Children) >= 2 {
-			op := node.Children[0].Value
-			val := node.Children[1].Value
-
-			if op == "IN" {
-				// FOFA不支持IN语法，需要转换为多个OR
-				values := strings.Split(val, ",")
-				conditions := []string{}
-				for _, v := range values {
-					conditions = append(conditions, fmt.Sprintf(`%s="%s"`, f.mapField(field), v))
-				}
-				return "(" + strings.Join(conditions, " || ") + ")"
-			}
-
-			// 处理特殊字段映射
-			field = f.mapField(field)
-
-			if op == "=" || op == "==" || strings.ToUpper(op) == "CONTAINS" {
-				return fmt.Sprintf(`%s="%s"`, field, val)
-			}
-			if op == "!=" || op == "<>" {
-				return fmt.Sprintf(`%s!="%s"`, field, val)
-			}
-			// Fallback
-			return fmt.Sprintf(`%s="%s"`, field, val)
-		}
-
-	case "logical":
-		if len(node.Children) >= 2 {
-			left := f.translateNode(node.Children[0])
-			right := f.translateNode(node.Children[1])
-			if node.Value == "OR" {
-				return fmt.Sprintf("(%s || %s)", left, right)
-			}
-			return fmt.Sprintf("(%s && %s)", left, right)
-		}
-	}
-
-	return ""
-}
-
-// mapField 映射统一字段到FOFA字段
-func (f *FofaAdapter) mapField(field string) string {
-	mapping := map[string]string{
-		"body":        "body",
-		"title":       "title",
-		"header":      "header",
-		"port":        "port",
-		"protocol":    "protocol",
-		"ip":          "ip",
-		"country":     "country",
-		"region":      "region",
-		"city":        "city",
-		"asn":         "asn",
-		"org":         "org",
-		"isp":         "isp",
-		"domain":      "domain",
-		"host":        "host",
-		"server":      "server",
-		"status_code": "status_code",
-		"os":          "os",
-		"app":         "app",
-		"cert":        "cert",
-		"url":         "host",
-	}
-
-	if mapped, ok := mapping[field]; ok {
-		return mapped
-	}
-	return field
 }
 
 // Search 执行FOFA搜索

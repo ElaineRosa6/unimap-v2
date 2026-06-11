@@ -306,7 +306,7 @@ func TestSearchEnginesWithPaginationEmptyQueries(t *testing.T) {
 // SearchEnginesWithPaginationAndContext 取消测试
 func TestSearchEnginesWithPaginationCancellation(t *testing.T) {
 	o := NewEngineOrchestrator()
-	o.RegisterAdapter(&mockAdapter{name: "fofa", translate: "test"})
+	o.RegisterAdapter(&mockAdapter{name: "fofa"})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -316,24 +316,6 @@ func TestSearchEnginesWithPaginationCancellation(t *testing.T) {
 
 	if err == nil {
 		t.Error("expected error due to context cancellation")
-	}
-}
-
-// ExecuteUnifiedQuery 测试
-func TestExecuteUnifiedQueryErrors(t *testing.T) {
-	o := NewEngineOrchestrator()
-
-	// nil AST
-	_, err := o.ExecuteUnifiedQuery(nil, []string{"fofa"}, 10, 1)
-	if err == nil {
-		t.Error("expected error for nil AST")
-	}
-
-	// 空 engine names
-	ast := &model.UQLAST{Root: &model.UQLNode{Type: "condition", Value: "test"}}
-	_, err = o.ExecuteUnifiedQuery(ast, []string{}, 10, 1)
-	if err == nil {
-		t.Error("expected error for empty engines")
 	}
 }
 

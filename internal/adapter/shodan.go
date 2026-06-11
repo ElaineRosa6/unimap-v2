@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/go-resty/resty/v2"
@@ -39,99 +38,6 @@ func NewShodanAdapter(baseURL, apiKey string, qps int, timeout time.Duration) *S
 // Name 返回引擎名称
 func (s *ShodanAdapter) Name() string {
 	return "shodan"
-}
-
-// Translate 将UQL AST转换为Shodan查询语法
-func (s *ShodanAdapter) Translate(ast *model.UQLAST) (string, error) {
-	if ast == nil || ast.Root == nil {
-		return "", fmt.Errorf("invalid AST")
-	}
-
-	// Shodan使用类似ES的查询语法
-	// 简单实现：遍历AST构建查询字符串
-	query := s.translateNode(ast.Root)
-	return query, nil
-}
-
-func (s *ShodanAdapter) translateNode(node *model.UQLNode) string {
-	if node == nil {
-		return ""
-	}
-
-	switch node.Type {
-	case "condition":
-		// field= value 或 field IN [values]
-		field := node.Value
-		if len(node.Children) >= 2 {
-			op := node.Children[0].Value
-			val := node.Children[1].Value
-
-			if op == "IN" {
-				// Shodan不支持IN语法，需要转换为多个OR
-				values := strings.Split(val, ",")
-				conditions := []string{}
-				for _, v := range values {
-					conditions = append(conditions, fmt.Sprintf("%s:%s", s.mapField(field), v))
-				}
-				return "(" + strings.Join(conditions, " OR ") + ")"
-			}
-
-			// 处理特殊字段映射
-			field = s.mapField(field)
-
-			if op == "=" || op == "==" || strings.ToUpper(op) == "CONTAINS" {
-				return fmt.Sprintf("%s:%s", field, val)
-			}
-			if op == "!=" || op == "<>" {
-				return fmt.Sprintf("-%s:%s", field, val)
-			}
-			// Fallback
-			return fmt.Sprintf("%s:%s", field, val)
-		}
-
-	case "logical":
-		if len(node.Children) >= 2 {
-			left := s.translateNode(node.Children[0])
-			right := s.translateNode(node.Children[1])
-			if node.Value == "OR" {
-				return fmt.Sprintf("(%s OR %s)", left, right)
-			}
-			return fmt.Sprintf("(%s AND %s)", left, right)
-		}
-	}
-
-	return ""
-}
-
-// mapField 映射统一字段到Shodan字段
-func (s *ShodanAdapter) mapField(field string) string {
-	mapping := map[string]string{
-		"body":        "html",
-		"title":       "title",
-		"header":      "http",
-		"port":        "port",
-		"protocol":    "transport",
-		"ip":          "ip",
-		"country":     "country",
-		"region":      "region",
-		"city":        "city",
-		"asn":         "asn",
-		"org":         "org",
-		"isp":         "isp",
-		"domain":      "domain",
-		"host":        "hostnames",
-		"server":      "server",
-		"status_code": "status",
-		"os":          "os",
-		"app":         "product",
-		"cert":        "ssl",
-		"url":         "hostnames",
-	}
-
-	if mapped, ok := mapping[field]; ok {
-		return mapped
-	}
-	return field
 }
 
 // Search 执行Shodan搜索

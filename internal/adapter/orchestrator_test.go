@@ -11,20 +11,12 @@ import (
 
 type mockAdapter struct {
 	name      string
-	translate string
 	err       error
 	searchErr error
 	results   []model.UnifiedAsset
 }
 
 func (m *mockAdapter) Name() string { return m.name }
-
-func (m *mockAdapter) Translate(ast *model.UQLAST) (string, error) {
-	if m.err != nil {
-		return "", m.err
-	}
-	return m.translate, nil
-}
 
 func (m *mockAdapter) Search(query string, page, pageSize int) (*model.EngineResult, error) {
 	if m.searchErr != nil {
@@ -50,119 +42,6 @@ func (m *mockAdapter) GetQuota() (*model.QuotaInfo, error) {
 }
 
 func (m *mockAdapter) IsWebOnly() bool { return false }
-
-// 表驱动测试：TranslateQuery
-func TestTranslateQuery(t *testing.T) {
-	tests := []struct {
-		name          string
-		adapters      []EngineAdapter
-		engineNames   []string
-		wantErr       bool
-		wantCount     int
-		wantErrCount  int
-	}{
-		{
-			name:          "empty engines",
-			adapters:      nil,
-			engineNames:   []string{},
-			wantErr:       true,
-			wantCount:     0,
-			wantErrCount:  0,
-		},
-		{
-			name:          "single adapter success",
-			adapters:      []EngineAdapter{&mockAdapter{name: "fofa", translate: "fofa_query"}},
-			engineNames:   []string{"fofa"},
-			wantErr:       false,
-			wantCount:     1,
-			wantErrCount:  0,
-		},
-		{
-			name: "multiple adapters partial success",
-			adapters: []EngineAdapter{
-				&mockAdapter{name: "fofa", translate: "fofa_query"},
-				&mockAdapter{name: "hunter", err: fmt.Errorf("translate error")},
-			},
-			engineNames:  []string{"fofa", "hunter"},
-			wantErr:      false,
-			wantCount:    1,
-			wantErrCount: 1,
-		},
-		{
-			name: "all adapters fail",
-			adapters: []EngineAdapter{
-				&mockAdapter{name: "fofa", err: fmt.Errorf("error1")},
-				&mockAdapter{name: "hunter", err: fmt.Errorf("error2")},
-			},
-			engineNames:  []string{"fofa", "hunter"},
-			wantErr:      true,
-			wantCount:    0,
-			wantErrCount: 2,
-		},
-		{
-			name:          "missing adapter",
-			adapters:      []EngineAdapter{&mockAdapter{name: "fofa", translate: "fofa_query"}},
-			engineNames:   []string{"fofa", "missing"},
-			wantErr:       false,
-			wantCount:     1,
-			wantErrCount:  1,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			o := NewEngineOrchestrator()
-			for _, a := range tt.adapters {
-				o.RegisterAdapter(a)
-			}
-
-			ast := &model.UQLAST{Root: &model.UQLNode{Type: "condition", Value: "test"}}
-			queries, err := o.TranslateQuery(ast, tt.engineNames)
-
-			if tt.wantErr {
-				if err == nil {
-					t.Errorf("expected error, got nil")
-				}
-			} else {
-				if err != nil {
-					t.Errorf("unexpected error: %v", err)
-				}
-				if len(queries) != tt.wantCount {
-					t.Errorf("expected %d queries, got %d", tt.wantCount, len(queries))
-				}
-			}
-		})
-	}
-}
-
-func TestTranslateQueryPartialFailure(t *testing.T) {
-	o := NewEngineOrchestrator()
-	o.RegisterAdapter(&mockAdapter{name: "ok", translate: "ok_query"})
-	o.RegisterAdapter(&mockAdapter{name: "bad", err: fmt.Errorf("translate failed")})
-
-	ast := &model.UQLAST{Root: &model.UQLNode{Type: "condition", Value: "country"}}
-	queries, err := o.TranslateQuery(ast, []string{"ok", "bad", "missing"})
-	if err != nil {
-		t.Fatalf("expected partial success, got error: %v", err)
-	}
-	if len(queries) != 1 {
-		t.Fatalf("expected 1 successful query, got %d", len(queries))
-	}
-	if queries[0].EngineName != "ok" || queries[0].Query != "ok_query" {
-		t.Fatalf("unexpected query result: %+v", queries[0])
-	}
-}
-
-func TestTranslateQueryAllFail(t *testing.T) {
-	o := NewEngineOrchestrator()
-	o.RegisterAdapter(&mockAdapter{name: "bad", err: fmt.Errorf("translate failed")})
-
-	ast := &model.UQLAST{Root: &model.UQLNode{Type: "condition", Value: "country"}}
-	_, err := o.TranslateQuery(ast, []string{"bad", "missing"})
-	if err == nil {
-		t.Fatalf("expected error when all engines fail")
-	}
-}
 
 // 表驱动测试：SetConcurrency
 func TestSetConcurrency(t *testing.T) {
@@ -260,7 +139,7 @@ func TestOrchestratorConcurrentAccess(t *testing.T) {
 // 测试 SearchEnginesWithContext 取消
 func TestSearchEnginesCancellation(t *testing.T) {
 	o := NewEngineOrchestrator()
-	o.RegisterAdapter(&mockAdapter{name: "fofa", translate: "test"})
+	o.RegisterAdapter(&mockAdapter{name: "fofa"})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // 立即取消
@@ -349,16 +228,6 @@ func TestSearchEnginesEmptyQueries(t *testing.T) {
 	_, err = o.SearchEngines([]model.EngineQuery{}, 10)
 	if err == nil {
 		t.Error("expected error for empty queries")
-	}
-}
-
-// 测试 TranslateQuery 空 AST
-func TestTranslateQueryNilAST(t *testing.T) {
-	o := NewEngineOrchestrator()
-
-	_, err := o.TranslateQuery(nil, []string{"fofa"})
-	if err == nil {
-		t.Error("expected error for nil AST")
 	}
 }
 

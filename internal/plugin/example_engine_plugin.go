@@ -89,17 +89,6 @@ func (e *ExampleEnginePlugin) Health() HealthStatus {
 
 // EnginePlugin Interface methods
 
-func (e *ExampleEnginePlugin) Translate(ast *model.UQLAST) (string, error) {
-	if ast == nil {
-		return "", fmt.Errorf("ast is nil")
-	}
-	if ast.Root == nil {
-		return "", fmt.Errorf("ast root is nil")
-	}
-	// Return a simple query string from the AST root
-	return fmt.Sprintf("%+v", ast.Root), nil
-}
-
 func (e *ExampleEnginePlugin) Search(query string, page, pageSize int) (*model.EngineResult, error) {
 	if !e.started.Load() {
 		return nil, fmt.Errorf("plugin %s not started", e.name)

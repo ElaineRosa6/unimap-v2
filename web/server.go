@@ -56,6 +56,16 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 		},
 		"float": func(a int) float64 { return float64(a) },
 		"join":  func(elems []string, sep string) string { return strings.Join(elems, sep) },
+		"dict": func(values ...interface{}) map[string]interface{} {
+			d := make(map[string]interface{})
+			for i := 0; i < len(values)-1; i += 2 {
+				key, ok := values[i].(string)
+				if ok {
+					d[key] = values[i+1]
+				}
+			}
+			return d
+		},
 	}
 
 	tmpl := template.New("").Funcs(funcMap)

@@ -332,60 +332,6 @@ func (o *EngineOrchestrator) ListAdapters() []string {
 	return names
 }
 
-// SetWebOnlyBrowserBackend wires a browser query backend into all WebOnly
-// adapters that support it (via the SetBrowserBackend method).
-
-// TranslateQuery 将UQL转换为各引擎查询
-func (o *EngineOrchestrator) TranslateQuery(ast *model.UQLAST, engineNames []string) ([]model.EngineQuery, error) {
-	if ast == nil {
-		return nil, fmt.Errorf("AST cannot be nil")
-	}
-	if len(engineNames) == 0 {
-		return nil, fmt.Errorf("engine names cannot be empty")
-	}
-
-	queries := []model.EngineQuery{}
-	translateErrs := []string{}
-
-	for _, name := range engineNames {
-		// 跳过熔断的引擎
-		if o.IsEngineCircuited(name) {
-			logger.Warnf("Engine %s circuit breaker open, skipping translation", name)
-			continue
-		}
-
-		adapter, exists := o.GetAdapter(name)
-		if !exists {
-			translateErrs = append(translateErrs, fmt.Sprintf("adapter %s not found", name))
-			continue
-		}
-
-		query, err := adapter.Translate(ast)
-		if err != nil {
-			translateErrs = append(translateErrs, fmt.Sprintf("failed to translate for %s: %v", name, err))
-			continue
-		}
-
-		queries = append(queries, model.EngineQuery{
-			EngineName: name,
-			Query:      query,
-		})
-	}
-
-	if len(translateErrs) > 0 {
-		logger.Warnf("query translation had partial failures: %s", strings.Join(translateErrs, "; "))
-	}
-
-	if len(queries) == 0 {
-		if len(translateErrs) > 0 {
-			return nil, fmt.Errorf("no translatable engines: %s", strings.Join(translateErrs, "; "))
-		}
-		return nil, fmt.Errorf("no translatable engines available")
-	}
-
-	return queries, nil
-}
-
 // SearchTask 搜索任务
 // 实现workerpool.Task接口
 type SearchTask struct {
@@ -847,25 +793,4 @@ func (o *EngineOrchestrator) NormalizeResults(engineResults []*model.EngineResul
 	return assets, nil
 }
 
-// ExecuteUnifiedQuery 执行统一查询（完整流程）
-func (o *EngineOrchestrator) ExecuteUnifiedQuery(ast *model.UQLAST, engineNames []string, pageSize, maxPages int) ([]model.UnifiedAsset, error) {
-	// 1. 翻译查询
-	queries, err := o.TranslateQuery(ast, engineNames)
-	if err != nil {
-		return nil, fmt.Errorf("translate error: %v", err)
-	}
 
-	// 2. 并行搜索
-	engineResults, err := o.SearchEnginesWithPagination(queries, pageSize, maxPages)
-	if err != nil {
-		return nil, fmt.Errorf("search error: %v", err)
-	}
-
-	// 3. 标准化
-	assets, err := o.NormalizeResults(engineResults)
-	if err != nil {
-		return nil, fmt.Errorf("normalize error: %v", err)
-	}
-
-	return assets, nil
-}

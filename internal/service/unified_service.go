@@ -13,7 +13,6 @@ import (
 
 	"github.com/ElaineRosa6/unimap-v2/internal/adapter"
 	"github.com/ElaineRosa6/unimap-v2/internal/config"
-	"github.com/ElaineRosa6/unimap-v2/internal/core/unimap"
 	"github.com/ElaineRosa6/unimap-v2/internal/logger"
 	"github.com/ElaineRosa6/unimap-v2/internal/metrics"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
@@ -25,8 +24,6 @@ import (
 type UnifiedService struct {
 	pluginManager     *plugin.PluginManager
 	orchestrator      *adapter.EngineOrchestrator
-	parser            *unimap.UQLParser
-	merger            *unimap.ResultMerger
 	cache             utils.QueryCache
 	cacheTTL          time.Duration
 	cacheMaxSize      int
@@ -133,8 +130,6 @@ func NewUnifiedServiceWithConfig(cfg *config.Config) *UnifiedService {
 	return &UnifiedService{
 		pluginManager:   plugin.NewPluginManager(),
 		orchestrator:    orchestrator,
-		parser:          unimap.NewUQLParser(),
-		merger:          unimap.NewResultMerger(),
 		cache:           cache,
 		cacheTTL:        cacheTTL,
 		cacheMaxSize:    memoryMaxSize,
@@ -266,18 +261,13 @@ func (s *UnifiedService) Query(ctx context.Context, req QueryRequest) (*QueryRes
 		return nil, fmt.Errorf("pre-query hook failed: %w", err)
 	}
 
-	// 解析 UQL
-	ast, err := s.parser.Parse(req.Query)
-	if err != nil {
-		queryStatus = "error"
-		return nil, fmt.Errorf("failed to parse query: %w", err)
-	}
-
-	// 转换为各引擎查询
-	queries, err := s.orchestrator.TranslateQuery(ast, req.Engines)
-	if err != nil {
-		queryStatus = "error"
-		return nil, fmt.Errorf("failed to translate query: %w", err)
+	// Build engine queries directly (no UQL translation needed)
+	queries := make([]model.EngineQuery, 0, len(req.Engines))
+	for _, engineName := range req.Engines {
+		queries = append(queries, model.EngineQuery{
+			EngineName: engineName,
+			Query:      req.Query, // AI agent provides native query
+		})
 	}
 
 	// 并行搜索
@@ -598,10 +588,6 @@ type enginePluginAdapter struct {
 
 func (a *enginePluginAdapter) Name() string {
 	return a.engine.Name()
-}
-
-func (a *enginePluginAdapter) Translate(ast *model.UQLAST) (string, error) {
-	return a.engine.Translate(ast)
 }
 
 func (a *enginePluginAdapter) Search(query string, page, pageSize int) (*model.EngineResult, error) {

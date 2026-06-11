@@ -84,7 +84,7 @@ web:
     max_multipart_memory_bytes: 10485760
   auth:
     enabled: true
-    admin_token: ""
+    admin_token: "GTI8lKUm3ve001BttQMzRb7UqJ4s_Jlv"
     username: ""
     password_hash: ""
     api_key_store: "./data/api_keys.json"
