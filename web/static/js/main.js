@@ -1,4 +1,9 @@
 // 页面加载完成后执行
+var _activeIntervals = [];
+function trackInterval(id) { _activeIntervals.push(id); return id; }
+function clearAllIntervals() { _activeIntervals.forEach(function(id) { clearInterval(id); }); _activeIntervals = []; }
+window.addEventListener('beforeunload', clearAllIntervals);
+
  document.addEventListener('DOMContentLoaded', function() {
 	// 初始化WebSocket连接
 	initWebSocket();
@@ -172,7 +177,7 @@ function initCDPControls() {
 	};
 
 	refresh();
-	setInterval(refresh, 15000);
+	trackInterval(setInterval(refresh, 15000));
 
 	if (connectBtn) {
 		connectBtn.addEventListener('click', function() {
@@ -201,7 +206,7 @@ function initBridgeStatusControls() {
 	};
 
 	refresh();
-	setInterval(refresh, 5000);
+	trackInterval(setInterval(refresh, 5000));
 
 	if (refreshBtn) {
 		refreshBtn.addEventListener('click', refresh);
@@ -896,8 +901,12 @@ function initWebSocket() {
 	};
 
 	wsConnection.onmessage = function(event) {
-		const message = JSON.parse(event.data);
-		handleWebSocketMessage(message);
+		try {
+			const message = JSON.parse(event.data);
+			handleWebSocketMessage(message);
+		} catch (e) {
+			console.error('WebSocket message parse error:', e);
+		}
 	};
 
 	wsConnection.onclose = function() {
@@ -914,11 +923,11 @@ function initWebSocket() {
 
 // 发送ping消息保持连接
 function startPingInterval() {
-	setInterval(() => {
+	trackInterval(setInterval(() => {
 		if (wsConnected && wsConnection.readyState === WebSocket.OPEN) {
 			wsConnection.send(JSON.stringify({ type: 'ping' }));
 		}
-	}, 30000);
+	}, 30000));
 }
 
 // 处理WebSocket消息
@@ -1927,11 +1936,11 @@ function showAssetDetail(ip, port) {
 		content.innerHTML = `
 			<div class="asset-detail-item">
 				<span class="asset-detail-label">IP地址：</span>
-				<span class="asset-detail-value"><code>${ip}</code></span>
+				<span class="asset-detail-value"><code>${escapeHtml(ip)}</code></span>
 			</div>
 			<div class="asset-detail-item">
 				<span class="asset-detail-label">端口：</span>
-				<span class="asset-detail-value">${port}</span>
+				<span class="asset-detail-value">${escapeHtml(port)}</span>
 			</div>
 			<div class="asset-detail-item">
 				<span class="asset-detail-label">地理位置：</span>
@@ -2429,7 +2438,7 @@ function viewScreenshot(url, ip, port, protocol) {
 			<div style="color:#721c24; background:#f8d7da; padding:20px; border-radius:5px;">
 				<h4>截图失败</h4>
 				<p>目标可能无法访问或响应超时。</p>
-				<p>URL: ${target}</p>
+				<p>URL: ${escapeHtml(target)}</p>
 			</div>
 		`;
 	};

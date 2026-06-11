@@ -15,28 +15,36 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/unimap-icp-hunter/project/internal/logger"
+	"github.com/ElaineRosa6/unimap-v2/internal/logger"
 
-	unierror "github.com/unimap-icp-hunter/project/internal/error"
+	unierror "github.com/ElaineRosa6/unimap-v2/internal/error"
 )
 
 var hmacSecret = loadHMACSecret()
 
 func loadHMACSecret() []byte {
 	secretFile := os.Getenv("UNIMAP_HMAC_SECRET_FILE")
-	if secretFile != "" {
-		if data, err := os.ReadFile(secretFile); err == nil {
-			return data
+	if secretFile == "" {
+		logger.Warn("UNIMAP_HMAC_SECRET_FILE not set, generating random HMAC secret (keys will be invalidated on restart)")
+		keyBytes := make([]byte, 32)
+		if _, err := rand.Read(keyBytes); err != nil {
+			logger.Errorf("Failed to generate random HMAC secret: %v", err)
+			return nil
 		}
-	}
-	keyBytes := make([]byte, 32)
-	if _, err := rand.Read(keyBytes); err == nil {
 		return keyBytes
 	}
-	return []byte("default-hmac-secret-change-in-production")
+	data, err := os.ReadFile(secretFile)
+	if err != nil {
+		logger.Errorf("Failed to read HMAC secret file %s: %v", secretFile, err)
+		return nil
+	}
+	return data
 }
 
 func computeHMAC(data []byte) []byte {
+	if hmacSecret == nil {
+		return nil
+	}
 	h := hmac.New(sha256.New, hmacSecret)
 	h.Write(data)
 	return h.Sum(nil)
@@ -213,14 +221,16 @@ func (m *APIKeyManager) CheckPermission(key string, permission string) bool {
 	return false
 }
 
-// GetAPIKey 获取API密钥信息
+// GetAPIKey 获取API密钥信息（不返回原始密钥）
 func (m *APIKeyManager) GetAPIKey(id string) *APIKey {
 	m.mutex.RLock()
 	defer m.mutex.RUnlock()
 
 	for _, apiKey := range m.keys {
 		if apiKey.ID == id {
-			return apiKey
+			keyCopy := *apiKey
+			keyCopy.Key = ""
+			return &keyCopy
 		}
 	}
 
@@ -392,6 +402,54 @@ func (m *APIKeyManager) CleanupExpiredKeys() {
 	if modified {
 		m.dirty.Store(true)
 	}
+}
+
+// RotateKey revokes the old key and generates a new one with the same permissions
+func (m *APIKeyManager) RotateKey(id string) (*APIKey, error) {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+
+	oldKey, exists := m.keys[id]
+	if !exists {
+		return nil, fmt.Errorf("API key not found")
+	}
+
+	if oldKey.KeyHash != "" {
+		delete(m.keyHashIndex, oldKey.KeyHash)
+	}
+	oldKey.Status = "revoked"
+	oldKey.Key = ""
+
+	idBytes := make([]byte, 8)
+	if _, err := rand.Read(idBytes); err != nil {
+		return nil, unierror.New(unierror.ErrorTypeRuntime, unierror.ErrAPIInternalServer, "Failed to generate API key ID")
+	}
+	newID := fmt.Sprintf("key_%s", base64.RawURLEncoding.EncodeToString(idBytes))
+
+	keyBytes := make([]byte, 32)
+	if _, err := rand.Read(keyBytes); err != nil {
+		return nil, unierror.New(unierror.ErrorTypeRuntime, unierror.ErrAPIInternalServer, "Failed to generate API key")
+	}
+
+	key := base64.URLEncoding.EncodeToString(keyBytes)
+	keyHash := hashKeyWithHMAC(key)
+
+	newKey := &APIKey{
+		ID:          newID,
+		Key:         key,
+		KeyHash:     keyHash,
+		Description: oldKey.Description + " (rotated)",
+		CreatedAt:   time.Now(),
+		ExpiresAt:   oldKey.ExpiresAt,
+		Permissions: oldKey.Permissions,
+		Status:      "active",
+	}
+
+	m.keys[newID] = newKey
+	m.keyHashIndex[keyHash] = newID
+	m.dirty.Store(true)
+
+	return newKey, nil
 }
 
 // GetKeyStats 获取密钥统计信息

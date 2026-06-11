@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/unimap-icp-hunter/project/internal/annotator"
-	"github.com/unimap-icp-hunter/project/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/annotator"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
 )
 
 func TestAnnotationEngine_Annotate(t *testing.T) {

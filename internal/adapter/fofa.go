@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/go-resty/resty/v2"
-	"github.com/unimap-icp-hunter/project/internal/logger"
-	"github.com/unimap-icp-hunter/project/internal/model"
-	"github.com/unimap-icp-hunter/project/internal/utils"
+	"github.com/ElaineRosa6/unimap-v2/internal/logger"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/utils"
 )
 
 const (

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"text/scanner"
 
-	"github.com/unimap-icp-hunter/project/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
 )
 
 // UQLParser UQL查询语言解析器

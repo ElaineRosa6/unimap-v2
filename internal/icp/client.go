@@ -4,9 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
 	"time"
 )
+
+var domainRegex = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9\-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9\-]*[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$`)
 
 // Config ICP 查询配置
 type Config struct {
@@ -44,10 +51,28 @@ func NewClient(config Config) *Client {
 		timeout = 30 * time.Second
 	}
 
+	transport := &http.Transport{
+		DialContext: (&net.Dialer{
+			Timeout:   10 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
+		MaxIdleConns:          10,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:  10 * time.Second,
+		ResponseHeaderTimeout: 10 * time.Second,
+	}
+
 	return &Client{
 		config: config,
 		httpClient: &http.Client{
-			Timeout: timeout,
+			Timeout:   timeout,
+			Transport: transport,
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= 3 {
+					return fmt.Errorf("too many redirects")
+				}
+				return nil
+			},
 		},
 	}
 }
@@ -63,31 +88,60 @@ func (c *Client) Query(ctx context.Context, domain string) (*QueryResponse, erro
 		return nil, fmt.Errorf("ICP query is not enabled")
 	}
 
-	// 构建请求
-	reqURL := fmt.Sprintf("%s?domain=%s", c.config.APIURL, domain)
-	req, err := http.NewRequestWithContext(ctx, "GET", reqURL, nil)
+	domain = strings.TrimSpace(domain)
+	if !domainRegex.MatchString(domain) {
+		return nil, fmt.Errorf("invalid domain format: %s", domain)
+	}
+
+	u, err := url.Parse(c.config.APIURL)
+	if err != nil {
+		return nil, fmt.Errorf("invalid API URL: %w", err)
+	}
+	q := u.Query()
+	q.Set("domain", domain)
+	u.RawQuery = q.Encode()
+
+	req, err := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("create request failed: %w", err)
 	}
 
-	// 添加认证
 	if c.config.APIKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.config.APIKey)
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	// 发送请求
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
-	// 解析响应
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+		return nil, fmt.Errorf("ICP API returned status %d: %s", resp.StatusCode, string(body))
+	}
+
 	var result QueryResponse
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	limitedBody := io.LimitReader(resp.Body, 1<<20)
+	if err := json.NewDecoder(limitedBody).Decode(&result); err != nil {
 		return nil, fmt.Errorf("decode response failed: %w", err)
 	}
 
 	return &result, nil
+}
+
+// ValidateDomain validates domain format
+func ValidateDomain(domain string) error {
+	domain = strings.TrimSpace(domain)
+	if domain == "" {
+		return fmt.Errorf("domain is required")
+	}
+	if strings.HasPrefix(domain, "-") {
+		return fmt.Errorf("domain must not start with '-'")
+	}
+	if !domainRegex.MatchString(domain) {
+		return fmt.Errorf("invalid domain format: %s", domain)
+	}
+	return nil
 }

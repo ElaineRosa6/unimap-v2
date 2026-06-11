@@ -7,11 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/unimap-icp-hunter/project/internal/logger"
-	"github.com/unimap-icp-hunter/project/internal/metrics"
-	"github.com/unimap-icp-hunter/project/internal/model"
-	"github.com/unimap-icp-hunter/project/internal/utils"
-	"github.com/unimap-icp-hunter/project/internal/utils/workerpool"
+	"github.com/ElaineRosa6/unimap-v2/internal/logger"
+	"github.com/ElaineRosa6/unimap-v2/internal/metrics"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/utils"
+	"github.com/ElaineRosa6/unimap-v2/internal/utils/workerpool"
 )
 
 const (

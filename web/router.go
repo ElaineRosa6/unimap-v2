@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gorilla/mux"
-	v2 "github.com/unimap-icp-hunter/project/web/api/v2"
+	v2 "github.com/ElaineRosa6/unimap-v2/web/api/v2"
 )
 
 // Route 定义路由
@@ -48,7 +48,7 @@ func (r *Router) RegisterRoutes() http.Handler {
 	v2Handler.SetPDTools(r.server.pdTools)
 	v2Handler.SetICPClient(r.server.icpClient)
 	v2Mux := mux.NewRouter()
-	v2Handler.RegisterRoutes(v2Mux)
+	v2Handler.RegisterRoutes(v2Mux, r.server.apiAuth)
 	mainMux.Handle("/api/v2/", v2Mux)
 
 	// 挂载 MCP Server 路由

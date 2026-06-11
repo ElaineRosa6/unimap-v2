@@ -1,7 +1,7 @@
 package annotator
 
 import (
-	"github.com/unimap-icp-hunter/project/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
 )
 
 // AnnotationEngine performs multi-dimensional asset annotation

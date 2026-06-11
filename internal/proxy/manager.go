@@ -146,25 +146,48 @@ func (m *Manager) UpdateConfig(config Config) {
 	m.config = config
 }
 
-// GetProxyInfo 获取代理信息
+// GetProxyInfo 获取代理信息（不暴露凭证）
 func (m *Manager) GetProxyInfo() map[string]interface{} {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
 	info := map[string]interface{}{
 		"enabled": m.config.Enabled,
-		"http":    m.config.HTTP,
-		"socks5":  m.config.SOCKS5,
+		"http":    stripCredentials(m.config.HTTP),
+		"socks5":  stripCredentials(m.config.SOCKS5),
 	}
 
 	if len(m.config.Engines) > 0 {
-		info["engines"] = m.config.Engines
+		sanitized := make(map[string]string)
+		for k, v := range m.config.Engines {
+			sanitized[k] = stripCredentials(v)
+		}
+		info["engines"] = sanitized
 	}
 	if len(m.config.PDTools) > 0 {
-		info["pdtools"] = m.config.PDTools
+		sanitized := make(map[string]string)
+		for k, v := range m.config.PDTools {
+			sanitized[k] = stripCredentials(v)
+		}
+		info["pdtools"] = sanitized
 	}
 
 	return info
+}
+
+// stripCredentials removes userinfo from URL string
+func stripCredentials(rawURL string) string {
+	if rawURL == "" {
+		return ""
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return rawURL
+	}
+	if u.User != nil {
+		u.User = nil
+	}
+	return u.String()
 }
 
 // Validate 验证配置

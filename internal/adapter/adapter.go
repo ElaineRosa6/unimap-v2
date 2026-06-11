@@ -1,7 +1,7 @@
 package adapter
 
 import (
-	"github.com/unimap-icp-hunter/project/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
 )
 
 // EngineAdapter 引擎适配器接口

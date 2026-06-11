@@ -20,9 +20,9 @@ engines:
     qps: 5
     timeout: 30
   fofa:
-    enabled: true
-    api_key: "test-api-key"
-    email: "test@example.com"
+    enabled: false
+    api_key: ""
+    email: ""
     base_url: "https://fofa.info"
     web_url: "https://fofa.info"
     qps: 3
@@ -84,7 +84,7 @@ web:
     max_multipart_memory_bytes: 10485760
   auth:
     enabled: true
-    admin_token: "test-admin-token"
+    admin_token: ""
     username: ""
     password_hash: ""
     api_key_store: "./data/api_keys.json"

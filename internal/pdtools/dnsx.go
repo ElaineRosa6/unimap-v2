@@ -94,6 +94,13 @@ func (m *Manager) RunDnsx(ctx context.Context, targets []string, opts DnsxOption
 
 // RunDnsxBrute 运行 dnsx 进行 DNS 爆破
 func (m *Manager) RunDnsxBrute(ctx context.Context, domain string, wordlist string, servers []string) (*DnsxResult, error) {
+	if err := validateDomain(domain); err != nil {
+		return nil, err
+	}
+	if err := validateFilePath(wordlist, "wordlist"); err != nil {
+		return nil, err
+	}
+
 	// 构建参数
 	args := []string{"-d", domain, "-w", wordlist, "-silent", "-a", "-cname"}
 

@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"github.com/unimap-icp-hunter/project/internal/logger"
-	"github.com/unimap-icp-hunter/project/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/logger"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
 )
 
 // QueryCache 查询缓存接口

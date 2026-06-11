@@ -3,7 +3,7 @@ package web
 import (
 	"net/http"
 
-	"github.com/unimap-icp-hunter/project/internal/requestid"
+	"github.com/ElaineRosa6/unimap-v2/internal/requestid"
 )
 
 func requestIDMiddleware(next http.Handler) http.Handler {

@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -9,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	unierror "github.com/unimap-icp-hunter/project/internal/error"
+	unierror "github.com/ElaineRosa6/unimap-v2/internal/error"
 )
 
 // --- APIKeyManager Tests ---
@@ -474,8 +475,8 @@ func TestRequireAPIKey(t *testing.T) {
 		called := false
 		handler := mw.RequireAPIKey("")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			called = true
-			if r.Header.Get("X-API-Key-ID") != apiKey.ID {
-				t.Errorf("expected X-API-Key-ID header %q, got %q", apiKey.ID, r.Header.Get("X-API-Key-ID"))
+			if GetAPIKeyID(r) != apiKey.ID {
+				t.Errorf("expected API key ID %q, got %q", apiKey.ID, GetAPIKeyID(r))
 			}
 		}))
 		handler.ServeHTTP(rec, req)
@@ -540,9 +541,9 @@ func TestRequireAPIKey(t *testing.T) {
 		rec := httptest.NewRecorder()
 
 		handler := mw.RequireAPIKey("")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			perms := r.Header.Get("X-API-Key-Permissions")
-			if perms != "read,write" {
-				t.Errorf("expected permissions 'read,write', got %q", perms)
+			perms := GetAPIKeyPermissions(r)
+			if len(perms) != 2 || perms[0] != "read" || perms[1] != "write" {
+				t.Errorf("expected permissions [read,write], got %v", perms)
 			}
 		}))
 		handler.ServeHTTP(rec, req)
@@ -578,8 +579,8 @@ func TestOptionalAPIKey(t *testing.T) {
 		rec := httptest.NewRecorder()
 
 		handler := mw.OptionalAPIKey()(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Header.Get("X-API-Key-ID") != apiKey.ID {
-				t.Errorf("expected X-API-Key-ID header, got %q", r.Header.Get("X-API-Key-ID"))
+			if GetAPIKeyID(r) != apiKey.ID {
+				t.Errorf("expected API key ID %q, got %q", apiKey.ID, GetAPIKeyID(r))
 			}
 		}))
 		handler.ServeHTTP(rec, req)
@@ -714,7 +715,8 @@ func TestWriteAuthError(t *testing.T) {
 
 func TestGetAPIKeyID(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	req.Header.Set("X-API-Key-ID", "key_123")
+	ctx := context.WithValue(req.Context(), APIKeyIDKey, "key_123")
+	req = req.WithContext(ctx)
 	if id := GetAPIKeyID(req); id != "key_123" {
 		t.Errorf("expected 'key_123', got %q", id)
 	}
@@ -723,14 +725,15 @@ func TestGetAPIKeyID(t *testing.T) {
 func TestGetAPIKeyPermissions(t *testing.T) {
 	t.Run("parses permissions", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		req.Header.Set("X-API-Key-Permissions", "read,write,admin")
+		ctx := context.WithValue(req.Context(), APIKeyPermissionsKey, []string{"read", "write", "admin"})
+		req = req.WithContext(ctx)
 		perms := GetAPIKeyPermissions(req)
 		if len(perms) != 3 {
 			t.Fatalf("expected 3 permissions, got %d", len(perms))
 		}
 	})
 
-	t.Run("empty header returns empty slice", func(t *testing.T) {
+	t.Run("empty context returns empty slice", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
 		perms := GetAPIKeyPermissions(req)
 		if len(perms) != 0 {
@@ -742,7 +745,8 @@ func TestGetAPIKeyPermissions(t *testing.T) {
 func TestHasPermission(t *testing.T) {
 	t.Run("exact match", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		req.Header.Set("X-API-Key-Permissions", "read,write")
+		ctx := context.WithValue(req.Context(), APIKeyPermissionsKey, []string{"read", "write"})
+		req = req.WithContext(ctx)
 		if !HasPermission(req, "read") {
 			t.Error("expected hasPermission to return true for 'read'")
 		}
@@ -750,7 +754,8 @@ func TestHasPermission(t *testing.T) {
 
 	t.Run("admin wildcard", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		req.Header.Set("X-API-Key-Permissions", "admin")
+		ctx := context.WithValue(req.Context(), APIKeyPermissionsKey, []string{"admin"})
+		req = req.WithContext(ctx)
 		if !HasPermission(req, "anything") {
 			t.Error("expected admin to have all permissions")
 		}
@@ -758,7 +763,8 @@ func TestHasPermission(t *testing.T) {
 
 	t.Run("no match", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
-		req.Header.Set("X-API-Key-Permissions", "read")
+		ctx := context.WithValue(req.Context(), APIKeyPermissionsKey, []string{"read"})
+		req = req.WithContext(ctx)
 		if HasPermission(req, "delete") {
 			t.Error("expected hasPermission to return false for 'delete'")
 		}

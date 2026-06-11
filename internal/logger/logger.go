@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/natefinch/lumberjack"
-	unierror "github.com/unimap-icp-hunter/project/internal/error"
-	"github.com/unimap-icp-hunter/project/internal/requestid"
+	unierror "github.com/ElaineRosa6/unimap-v2/internal/error"
+	"github.com/ElaineRosa6/unimap-v2/internal/requestid"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )

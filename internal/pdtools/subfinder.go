@@ -26,6 +26,10 @@ type SubfinderOptions struct {
 // RunSubfinder 运行 subfinder 进行子域名枚举
 // 注意：当前实现使用简化版本，后续可集成完整 Go 库
 func (m *Manager) RunSubfinder(ctx context.Context, domain string, opts SubfinderOptions) (*SubfinderResult, error) {
+	if err := validateDomain(domain); err != nil {
+		return nil, err
+	}
+
 	// 构建参数
 	args := []string{"-d", domain, "-silent"}
 
@@ -57,6 +61,10 @@ func (m *Manager) RunSubfinder(ctx context.Context, domain string, opts Subfinde
 
 // RunSubfinderFromFile 从文件读取目标运行 subfinder
 func (m *Manager) RunSubfinderFromFile(ctx context.Context, targetFile string, opts SubfinderOptions) (*SubfinderResult, error) {
+	if err := validateFilePath(targetFile, "targetFile"); err != nil {
+		return nil, err
+	}
+
 	// 构建参数
 	args := []string{"-dL", targetFile, "-silent"}
 

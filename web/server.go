@@ -10,17 +10,18 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"html/template"
 	"time"
 
-	"github.com/unimap-icp-hunter/project/internal/auth"
-	"github.com/unimap-icp-hunter/project/internal/config"
-	"github.com/unimap-icp-hunter/project/internal/engine"
-	"github.com/unimap-icp-hunter/project/internal/icp"
-	"github.com/unimap-icp-hunter/project/internal/logger"
-	"github.com/unimap-icp-hunter/project/internal/pdtools"
-	"github.com/unimap-icp-hunter/project/internal/service"
-	"github.com/unimap-icp-hunter/project/internal/skill"
+	"github.com/ElaineRosa6/unimap-v2/internal/auth"
+	"github.com/ElaineRosa6/unimap-v2/internal/config"
+	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/icp"
+	"github.com/ElaineRosa6/unimap-v2/internal/logger"
+	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
+	"github.com/ElaineRosa6/unimap-v2/internal/service"
+	"github.com/ElaineRosa6/unimap-v2/internal/skill"
 )
 
 // Server Web服务器
@@ -199,6 +200,10 @@ func generateCSPNonce() string {
 	return base64.RawURLEncoding.EncodeToString(buf)
 }
 
+type contextKey string
+
+const cspNonceKey contextKey = "csp_nonce"
+
 func securityMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		nonce := generateCSPNonce()
@@ -206,8 +211,107 @@ func securityMiddleware(next http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy",
 			fmt.Sprintf("default-src 'self'; script-src 'self' 'nonce-%s'; style-src 'self' 'unsafe-inline'", nonce))
-		next.ServeHTTP(w, r)
+		ctx := context.WithValue(r.Context(), cspNonceKey, nonce)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+func corsMiddleware(allowedOrigins []string, allowedMethods []string, allowedHeaders []string, allowCredentials bool, maxAge int) func(http.Handler) http.Handler {
+	originsMap := make(map[string]bool)
+	for _, o := range allowedOrigins {
+		originsMap[o] = true
+	}
+
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			origin := r.Header.Get("Origin")
+
+			if originsMap["*"] {
+				w.Header().Set("Access-Control-Allow-Origin", "*")
+			} else if originsMap[origin] {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				w.Header().Set("Vary", "Origin")
+			}
+
+			if allowCredentials {
+				w.Header().Set("Access-Control-Allow-Credentials", "true")
+			}
+
+			w.Header().Set("Access-Control-Allow-Methods", strings.Join(allowedMethods, ", "))
+			w.Header().Set("Access-Control-Allow-Headers", strings.Join(allowedHeaders, ", "))
+			if maxAge > 0 {
+				w.Header().Set("Access-Control-Max-Age", fmt.Sprintf("%d", maxAge))
+			}
+
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func rateLimitMiddleware(requestsPerWindow int, windowSeconds int) func(http.Handler) http.Handler {
+	type clientInfo struct {
+		count    int
+		windowStart time.Time
+	}
+	clients := make(map[string]*clientInfo)
+	var mu sync.Mutex
+
+	go func() {
+		ticker := time.NewTicker(time.Duration(windowSeconds) * time.Second)
+		defer ticker.Stop()
+		for range ticker.C {
+			mu.Lock()
+			now := time.Now()
+			for ip, info := range clients {
+				if now.Sub(info.windowStart) >= time.Duration(windowSeconds)*time.Second {
+					delete(clients, ip)
+				}
+			}
+			mu.Unlock()
+		}
+	}()
+
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ip := r.RemoteAddr
+			if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
+				ip = strings.Split(forwarded, ",")[0]
+			}
+
+			mu.Lock()
+			info, exists := clients[ip]
+			now := time.Now()
+
+			if !exists || now.Sub(info.windowStart) >= time.Duration(windowSeconds)*time.Second {
+				clients[ip] = &clientInfo{count: 1, windowStart: now}
+				mu.Unlock()
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			info.count++
+			if info.count > requestsPerWindow {
+				mu.Unlock()
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Retry-After", fmt.Sprintf("%d", windowSeconds))
+				w.WriteHeader(http.StatusTooManyRequests)
+				json.NewEncoder(w).Encode(map[string]interface{}{
+					"code":    "rate_limited",
+					"message": "too many requests",
+					"status":  "error",
+				})
+				return
+			}
+			mu.Unlock()
+
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // Start 启动Web服务器
@@ -217,6 +321,23 @@ func (s *Server) Start() error {
 
 	handler := securityMiddleware(mux)
 	handler = requestIDMiddleware(handler)
+
+	if s.config != nil && s.config.Web.RateLimit.Enabled {
+		handler = rateLimitMiddleware(
+			s.config.Web.RateLimit.RequestsPerWindow,
+			s.config.Web.RateLimit.WindowSeconds,
+		)(handler)
+	}
+
+	if s.config != nil && len(s.config.Web.CORS.AllowedOrigins) > 0 {
+		handler = corsMiddleware(
+			s.config.Web.CORS.AllowedOrigins,
+			s.config.Web.CORS.AllowedMethods,
+			s.config.Web.CORS.AllowedHeaders,
+			s.config.Web.CORS.AllowCredentials,
+			s.config.Web.CORS.MaxAge,
+		)(handler)
+	}
 
 	if s.config != nil && s.config.Web.Auth.Enabled {
 		handler = s.adminAuthMiddleware()(handler)
@@ -249,6 +370,33 @@ func (s *Server) Shutdown(ctx context.Context) error {
 func (s *Server) adminAuthMiddleware() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if s.config == nil || !s.config.Web.Auth.Enabled {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			adminToken := s.config.Web.Auth.AdminToken
+			if adminToken == "" {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			token := r.Header.Get("X-Admin-Token")
+			if token == "" {
+				token = r.URL.Query().Get("token")
+			}
+
+			if token != adminToken {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusUnauthorized)
+				json.NewEncoder(w).Encode(map[string]interface{}{
+					"code":    "unauthorized",
+					"message": "admin token is required",
+					"status":  "error",
+				})
+				return
+			}
+
 			next.ServeHTTP(w, r)
 		})
 	}

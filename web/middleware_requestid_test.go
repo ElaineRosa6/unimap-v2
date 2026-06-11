@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/unimap-icp-hunter/project/internal/requestid"
+	"github.com/ElaineRosa6/unimap-v2/internal/requestid"
 )
 
 func TestRequestIDMiddleware_GeneratesID(t *testing.T) {

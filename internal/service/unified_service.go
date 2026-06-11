@@ -11,14 +11,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/unimap-icp-hunter/project/internal/adapter"
-	"github.com/unimap-icp-hunter/project/internal/config"
-	"github.com/unimap-icp-hunter/project/internal/core/unimap"
-	"github.com/unimap-icp-hunter/project/internal/logger"
-	"github.com/unimap-icp-hunter/project/internal/metrics"
-	"github.com/unimap-icp-hunter/project/internal/model"
-	"github.com/unimap-icp-hunter/project/internal/plugin"
-	"github.com/unimap-icp-hunter/project/internal/utils"
+	"github.com/ElaineRosa6/unimap-v2/internal/adapter"
+	"github.com/ElaineRosa6/unimap-v2/internal/config"
+	"github.com/ElaineRosa6/unimap-v2/internal/core/unimap"
+	"github.com/ElaineRosa6/unimap-v2/internal/logger"
+	"github.com/ElaineRosa6/unimap-v2/internal/metrics"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/plugin"
+	"github.com/ElaineRosa6/unimap-v2/internal/utils"
 )
 
 // UnifiedService 统一服务层 - 为 CLI、GUI 和 Web 提供统一接口

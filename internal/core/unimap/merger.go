@@ -6,9 +6,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/unimap-icp-hunter/project/internal/adapter"
-	"github.com/unimap-icp-hunter/project/internal/model"
-	"github.com/unimap-icp-hunter/project/internal/utils"
+	"github.com/ElaineRosa6/unimap-v2/internal/adapter"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/utils"
 )
 
 // ResultMerger 结果归并与去重

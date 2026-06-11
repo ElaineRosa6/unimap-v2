@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/unimap-icp-hunter/project/internal/logger"
+	"github.com/ElaineRosa6/unimap-v2/internal/logger"
 )
 
 // ShutdownManager 优雅关闭管理器

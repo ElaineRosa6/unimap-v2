@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/microcosm-cc/bluemonday"
-	unierror "github.com/unimap-icp-hunter/project/internal/error"
+	unierror "github.com/ElaineRosa6/unimap-v2/internal/error"
 )
 
 // ValidationError 验证错误

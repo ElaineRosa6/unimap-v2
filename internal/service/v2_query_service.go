@@ -6,8 +6,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/unimap-icp-hunter/project/internal/engine"
-	"github.com/unimap-icp-hunter/project/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
 )
 
 // V2QueryService provides native query execution without UQL translation

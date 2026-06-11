@@ -1,4 +1,4 @@
-module github.com/unimap-icp-hunter/project
+module github.com/ElaineRosa6/unimap-v2
 
 go 1.25.7
 

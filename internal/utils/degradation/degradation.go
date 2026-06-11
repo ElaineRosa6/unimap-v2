@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/unimap-icp-hunter/project/internal/logger"
+	"github.com/ElaineRosa6/unimap-v2/internal/logger"
 )
 
 // ServiceLevel 服务级别

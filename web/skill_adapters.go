@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/unimap-icp-hunter/project/internal/engine"
-	"github.com/unimap-icp-hunter/project/internal/service"
+	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/service"
 )
 
 type queryServiceAdapter struct {

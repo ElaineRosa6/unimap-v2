@@ -6,9 +6,10 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
-	"github.com/unimap-icp-hunter/project/internal/icp"
-	"github.com/unimap-icp-hunter/project/internal/pdtools"
-	"github.com/unimap-icp-hunter/project/internal/service"
+	"github.com/ElaineRosa6/unimap-v2/internal/auth"
+	"github.com/ElaineRosa6/unimap-v2/internal/icp"
+	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
+	"github.com/ElaineRosa6/unimap-v2/internal/service"
 )
 
 // ServerInfo defines the interface for server information
@@ -22,6 +23,7 @@ type Handler struct {
 	serverInfo     ServerInfo
 	pdTools        *pdtools.Manager
 	icpClient      *icp.Client
+	apiAuth        *auth.AuthMiddleware
 }
 
 func NewHandler(v2QueryService *service.V2QueryService, serverInfo ServerInfo) *Handler {
@@ -41,10 +43,14 @@ func (h *Handler) SetICPClient(client *icp.Client) {
 	h.icpClient = client
 }
 
-func (h *Handler) RegisterRoutes(r *mux.Router) {
+func (h *Handler) RegisterRoutes(r *mux.Router, apiAuth *auth.AuthMiddleware) {
+	h.apiAuth = apiAuth
 	api := r.PathPrefix("/api/v2").Subrouter()
 
 	// 查询相关
+	if apiAuth != nil {
+		api.Use(apiAuth.RequireAPIKey(""))
+	}
 	api.HandleFunc("/query", h.handleQuery).Methods("POST")
 	api.HandleFunc("/query/sync", h.handleQuerySync).Methods("POST")
 
@@ -96,7 +102,7 @@ func (h *Handler) handleQuery(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	response, err := h.v2QueryService.ExecuteNativeQuery(ctx, req.Queries, req.PageSize)
 	if err != nil {
-		h.writeError(w, http.StatusInternalServerError, "query_failed", err.Error(), nil)
+		h.writeError(w, http.StatusInternalServerError, "query_failed", "query execution failed", nil)
 		return
 	}
 
@@ -230,10 +236,15 @@ func (h *Handler) handleICPQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := icp.ValidateDomain(req.Domain); err != nil {
+		h.writeError(w, http.StatusBadRequest, "invalid_domain", err.Error(), nil)
+		return
+	}
+
 	ctx := r.Context()
 	result, err := h.icpClient.Query(ctx, req.Domain)
 	if err != nil {
-		h.writeError(w, http.StatusInternalServerError, "icp_query_failed", err.Error(), nil)
+		h.writeError(w, http.StatusInternalServerError, "icp_query_failed", "ICP query failed", nil)
 		return
 	}
 
@@ -270,7 +281,7 @@ func (h *Handler) handleSubfinder(w http.ResponseWriter, r *http.Request) {
 		Sources:    req.Sources,
 	})
 	if err != nil {
-		h.writeError(w, http.StatusInternalServerError, "subfinder_failed", err.Error(), nil)
+		h.writeError(w, http.StatusInternalServerError, "subfinder_failed", "subfinder execution failed", nil)
 		return
 	}
 
@@ -307,7 +318,7 @@ func (h *Handler) handleNaabu(w http.ResponseWriter, r *http.Request) {
 		Rate:     req.Rate,
 	})
 	if err != nil {
-		h.writeError(w, http.StatusInternalServerError, "naabu_failed", err.Error(), nil)
+		h.writeError(w, http.StatusInternalServerError, "naabu_failed", "naabu execution failed", nil)
 		return
 	}
 
@@ -346,7 +357,7 @@ func (h *Handler) handleHttpx(w http.ResponseWriter, r *http.Request) {
 		FollowRedirect: req.FollowRedirect,
 	})
 	if err != nil {
-		h.writeError(w, http.StatusInternalServerError, "httpx_failed", err.Error(), nil)
+		h.writeError(w, http.StatusInternalServerError, "httpx_failed", "httpx execution failed", nil)
 		return
 	}
 
@@ -383,7 +394,7 @@ func (h *Handler) handleNuclei(w http.ResponseWriter, r *http.Request) {
 
 	result, err := h.pdTools.RunNuclei(ctx, req.Targets, req.TemplatesPath, extraArgs)
 	if err != nil {
-		h.writeError(w, http.StatusInternalServerError, "nuclei_failed", err.Error(), nil)
+		h.writeError(w, http.StatusInternalServerError, "nuclei_failed", "nuclei execution failed", nil)
 		return
 	}
 
@@ -411,7 +422,7 @@ func (h *Handler) handleWorkflow(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	result, err := h.pdTools.RunWorkflow(ctx, req)
 	if err != nil {
-		h.writeError(w, http.StatusInternalServerError, "workflow_failed", err.Error(), nil)
+		h.writeError(w, http.StatusInternalServerError, "workflow_failed", "workflow execution failed", nil)
 		return
 	}
 

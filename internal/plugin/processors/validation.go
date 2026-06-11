@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/unimap-icp-hunter/project/internal/model"
-	"github.com/unimap-icp-hunter/project/internal/plugin"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/plugin"
 )
 
 // 预编译正则表达式，避免每次调用时重新编译

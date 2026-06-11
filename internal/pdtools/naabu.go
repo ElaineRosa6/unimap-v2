@@ -38,6 +38,13 @@ type NaabuOptions struct {
 // RunNaabu 运行 naabu 进行端口扫描
 // 注意：当前实现使用 CLI 调用方式
 func (m *Manager) RunNaabu(ctx context.Context, target string, opts NaabuOptions) (*NaabuResult, error) {
+	if err := validateTarget(target); err != nil {
+		return nil, err
+	}
+	if err := validatePorts(opts.Ports); err != nil {
+		return nil, err
+	}
+
 	// 构建参数
 	args := []string{"-host", target, "-silent"}
 
@@ -87,6 +94,10 @@ func (m *Manager) RunNaabu(ctx context.Context, target string, opts NaabuOptions
 
 // RunNaabuFromFile 从文件读取目标运行 naabu
 func (m *Manager) RunNaabuFromFile(ctx context.Context, targetFile string, opts NaabuOptions) (*NaabuResult, error) {
+	if err := validateFilePath(targetFile, "targetFile"); err != nil {
+		return nil, err
+	}
+
 	// 构建参数
 	args := []string{"-iL", targetFile, "-silent"}
 

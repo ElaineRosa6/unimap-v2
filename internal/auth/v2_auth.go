@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/unimap-icp-hunter/project/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 )
 
 // CookieStore stores encrypted cookies for an engine
@@ -63,8 +63,7 @@ func (m *AuthManager) SetAPIKey(engineName, key, email string) {
 	// 加密 API Key
 	encryptedKey, err := encrypt(key, m.encryptionKey)
 	if err != nil {
-		// 如果加密失败，使用明文存储（降级处理）
-		encryptedKey = key
+		return
 	}
 
 	m.apiKeys[engineName] = &APIKeyConfig{
@@ -88,8 +87,7 @@ func (m *AuthManager) GetAPIKey(engineName string) (key, email string, exists bo
 	// 解密 API Key
 	decryptedKey, err := decrypt(config.Key, m.encryptionKey)
 	if err != nil {
-		// 如果解密失败，返回原始值（可能是明文存储）
-		decryptedKey = config.Key
+		return "", "", false
 	}
 
 	return decryptedKey, config.Email, true

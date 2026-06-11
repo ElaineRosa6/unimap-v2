@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/unimap-icp-hunter/project/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
 )
 
 func TestNewMemoryCache(t *testing.T) {

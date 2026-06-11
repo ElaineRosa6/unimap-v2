@@ -113,8 +113,12 @@ func (m *Manager) RunHttpx(ctx context.Context, targets []string, opts HttpxOpti
 	}, nil
 }
 
-// RunHttpxFromFile 从文件读取目标运行 httpx
+// RunHttpx 从文件读取目标运行 httpx
 func (m *Manager) RunHttpxFromFile(ctx context.Context, targetFile string, opts HttpxOptions) (*HttpxResult, error) {
+	if err := validateFilePath(targetFile, "targetFile"); err != nil {
+		return nil, err
+	}
+
 	// 构建参数
 	args := []string{"-l", targetFile, "-silent"}
 

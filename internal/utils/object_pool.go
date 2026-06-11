@@ -3,7 +3,7 @@ package utils
 import (
 	"sync"
 
-	"github.com/unimap-icp-hunter/project/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
 )
 
 // AssetPool 统一资产对象池

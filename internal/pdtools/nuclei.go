@@ -25,12 +25,21 @@ type NucleiFinding struct {
 // RunNuclei 运行 nuclei 进行漏洞扫描
 // 注意：当前实现使用 CLI 调用方式
 func (m *Manager) RunNuclei(ctx context.Context, targets []string, templatesPath string, extraArgs []string) (*NucleiResult, error) {
+	if err := validateFilePath(templatesPath, "templatesPath"); err != nil {
+		return nil, err
+	}
+
 	// 构建参数
 	args := []string{"-silent", "-json"}
 	if templatesPath != "" {
 		args = append(args, "-t", templatesPath)
 	}
-	args = append(args, extraArgs...)
+	for _, arg := range extraArgs {
+		if strings.HasPrefix(arg, "-") {
+			continue
+		}
+		args = append(args, arg)
+	}
 
 	// 使用 CLI 调用（nuclei 从 stdin 读取目标）
 	result, err := m.runCLIWithStdin(ctx, "nuclei", args, strings.Join(targets, "\n"))

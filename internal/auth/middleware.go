@@ -1,9 +1,17 @@
 package auth
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
+)
+
+type contextKey string
+
+const (
+	APIKeyIDKey         contextKey = "api_key_id"
+	APIKeyPermissionsKey contextKey = "api_key_permissions"
 )
 
 // AuthMiddleware 认证中间件
@@ -22,34 +30,28 @@ func NewAuthMiddleware(keyManager *APIKeyManager) *AuthMiddleware {
 func (m *AuthMiddleware) RequireAPIKey(permission string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// 从请求中提取API密钥
 			apiKey := m.extractAPIKey(r)
 			if apiKey == "" {
 				m.writeAuthError(w, "API key is required")
 				return
 			}
 
-			// 验证API密钥
 			keyInfo, err := m.keyManager.ValidateAPIKey(apiKey)
 			if err != nil {
-				m.writeAuthError(w, err.Error())
+				m.writeAuthError(w, "invalid API key")
 				return
 			}
 
-			// 检查权限
 			if permission != "" && !m.keyManager.CheckPermission(apiKey, permission) {
 				m.writeAuthError(w, "Insufficient permissions")
 				return
 			}
 
-			// 更新最后使用时间
 			m.keyManager.UpdateLastUsed(apiKey)
 
-			// 将密钥信息存储到上下文中
-			r.Header.Set("X-API-Key-ID", keyInfo.ID)
-			r.Header.Set("X-API-Key-Permissions", strings.Join(keyInfo.Permissions, ","))
-
-			next.ServeHTTP(w, r)
+			ctx := context.WithValue(r.Context(), APIKeyIDKey, keyInfo.ID)
+			ctx = context.WithValue(ctx, APIKeyPermissionsKey, keyInfo.Permissions)
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }
@@ -58,21 +60,16 @@ func (m *AuthMiddleware) RequireAPIKey(permission string) func(http.Handler) htt
 func (m *AuthMiddleware) OptionalAPIKey() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// 从请求中提取API密钥
 			apiKey := m.extractAPIKey(r)
 			if apiKey != "" {
-				// 验证API密钥
 				keyInfo, err := m.keyManager.ValidateAPIKey(apiKey)
 				if err == nil {
-					// 更新最后使用时间
 					m.keyManager.UpdateLastUsed(apiKey)
-
-					// 将密钥信息存储到上下文中
-					r.Header.Set("X-API-Key-ID", keyInfo.ID)
-					r.Header.Set("X-API-Key-Permissions", strings.Join(keyInfo.Permissions, ","))
+					ctx := context.WithValue(r.Context(), APIKeyIDKey, keyInfo.ID)
+					ctx = context.WithValue(ctx, APIKeyPermissionsKey, keyInfo.Permissions)
+					r = r.WithContext(ctx)
 				}
 			}
-
 			next.ServeHTTP(w, r)
 		})
 	}
@@ -80,7 +77,6 @@ func (m *AuthMiddleware) OptionalAPIKey() func(http.Handler) http.Handler {
 
 // extractAPIKey 从请求中提取API密钥
 func (m *AuthMiddleware) extractAPIKey(r *http.Request) string {
-	// 从Authorization头提取
 	authHeader := r.Header.Get("Authorization")
 	if authHeader != "" {
 		if strings.HasPrefix(strings.ToLower(authHeader), "apikey ") {
@@ -91,7 +87,6 @@ func (m *AuthMiddleware) extractAPIKey(r *http.Request) string {
 		}
 	}
 
-	// 从X-API-Key头提取
 	apiKeyHeader := r.Header.Get("X-API-Key")
 	if apiKeyHeader != "" {
 		return strings.TrimSpace(apiKeyHeader)
@@ -104,29 +99,31 @@ func (m *AuthMiddleware) extractAPIKey(r *http.Request) string {
 func (m *AuthMiddleware) writeAuthError(w http.ResponseWriter, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusUnauthorized)
-
-	errorResponse := map[string]interface{}{
+	json.NewEncoder(w).Encode(map[string]interface{}{
 		"code":    "unauthorized",
 		"message": message,
 		"status":  "error",
-	}
-
-	// 使用JSON响应
-	json.NewEncoder(w).Encode(errorResponse)
+	})
 }
 
-// GetAPIKeyID 从请求中获取API密钥ID
+// GetAPIKeyID 从请求上下文中获取API密钥ID
 func GetAPIKeyID(r *http.Request) string {
-	return r.Header.Get("X-API-Key-ID")
+	if v := r.Context().Value(APIKeyIDKey); v != nil {
+		if id, ok := v.(string); ok {
+			return id
+		}
+	}
+	return ""
 }
 
-// GetAPIKeyPermissions 从请求中获取API密钥权限
+// GetAPIKeyPermissions 从请求上下文中获取API密钥权限
 func GetAPIKeyPermissions(r *http.Request) []string {
-	permissionsStr := r.Header.Get("X-API-Key-Permissions")
-	if permissionsStr == "" {
-		return []string{}
+	if v := r.Context().Value(APIKeyPermissionsKey); v != nil {
+		if perms, ok := v.([]string); ok {
+			return perms
+		}
 	}
-	return strings.Split(permissionsStr, ",")
+	return []string{}
 }
 
 // HasPermission 检查请求是否具有特定权限

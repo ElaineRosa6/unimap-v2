@@ -6,8 +6,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/unimap-icp-hunter/project/internal/config"
-	"github.com/unimap-icp-hunter/project/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/config"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
 )
 
 // 测试 Query PageSize 默认值

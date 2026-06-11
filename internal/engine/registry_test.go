@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/unimap-icp-hunter/project/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 )
 
 func TestEngineRegistry_RegisterAndGet(t *testing.T) {

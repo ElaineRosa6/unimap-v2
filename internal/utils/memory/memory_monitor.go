@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/unimap-icp-hunter/project/internal/logger"
+	"github.com/ElaineRosa6/unimap-v2/internal/logger"
 )
 
 // MemoryStats 内存统计信息

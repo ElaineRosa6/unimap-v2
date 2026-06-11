@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/unimap-icp-hunter/project/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
 )
 
 // Plugin 插件接口 - 定义了所有插件必须实现的方法
