@@ -43,33 +43,36 @@ UniMap v2 是 AI Agent 的网络空间资产侦察 Skill，专注于：
 
 ### 1. Engine Layer (搜索引擎适配层)
 
-路径：`internal/engine/`
+路径：`internal/adapter/`
 
 职责：
-- 接收原生引擎查询语句
+- 接收 AI Agent 生成的原生引擎查询
 - 处理各引擎 API 鉴权、请求、分页
 - 结果归一化为统一资产模型
 - ip:port 基础去重
 
 支持引擎：
-| 引擎 | API | 状态 |
-|------|-----|------|
-| FOFA | ✓ | 已实现 |
-| Hunter | ✓ | 已实现 |
-| ZoomEye | ✓ | 已实现 |
-| Quake | ✓ | 已实现 |
-| Shodan | ✓ | 计划中 |
+| 引擎 | API | Cookie | 状态 |
+|------|-----|--------|------|
+| FOFA | ✓ | ✓ | 已实现 |
+| Hunter | ✓ | ✓ | 已实现 |
+| ZoomEye | ✓ | ✓ | 已实现 |
+| Quake | ✓ | ✓ | 已实现 |
+| Shodan | ✓ | - | 已实现 |
 
 接口设计：
 ```go
-type EngineExecutor interface {
-    Meta() EngineMeta
-    Capabilities() EngineCapabilities
-    Search(ctx context.Context, nativeQuery string, opts SearchOptions) (*SearchResult, error)
-    Health(ctx context.Context) EngineHealth
-    ValidateConfig() error
+// adapter.EngineAdapter - 简化的适配器接口
+type EngineAdapter interface {
+    Name() string
+    Search(query string, page, pageSize int) (*model.EngineResult, error)
+    Normalize(raw *model.EngineResult) ([]model.UnifiedAsset, error)
+    GetQuota() (*model.QuotaInfo, error)
+    IsWebOnly() bool
 }
 ```
+
+> **架构简化**：AI Agent 直接生成各搜索引擎的原生查询语法，无需中间翻译层。适配器只负责执行搜索和标准化返回结果。
 
 ### 2. ICP Layer (备案查询层)
 
@@ -141,9 +144,11 @@ proxy:
 
 ### 搜索引擎查询
 ```
-AI Agent → search_assets(queries) → Skill → /api/v2/query
-  → Engine Layer → 原生 API 请求 → 结果归一化 → 返回
+AI Agent → search_assets(原生查询) → Skill → /api/v2/query
+  → UnifiedService → Adapter Layer → 原生 API 请求 → 结果归一化 → 返回
 ```
+
+> AI Agent 直接生成引擎原生查询（如 `ip="1.2.3.4" port="80"`），无需中间翻译
 
 ### ICP 备案查询
 ```
@@ -168,25 +173,31 @@ AI Agent → scan_ports(target) → Skill → /api/v2/pdtools/naabu
 ```
 unimap-v2/
 ├── cmd/
-│   └── unimap-web/          # Web 服务入口
+│   └── unimap-web/              # Web 服务入口
 ├── internal/
-│   ├── auth/                # 认证管理
-│   ├── config/              # 配置管理
-│   ├── engine/              # 搜索引擎适配层
-│   ├── icp/                 # ICP 备案查询 (新增)
-│   ├── model/               # 数据模型
-│   ├── pdtools/             # ProjectDiscovery 工具集成 (新增)
-│   ├── proxy/               # 代理管理 (新增)
-│   └── service/             # 服务层
+│   ├── adapter/                 # 搜索引擎适配层（主实现）
+│   ├── annotator/               # 资产标注
+│   ├── auth/                    # 认证管理
+│   ├── config/                  # 配置管理（拆分为 config/defaults/validation/env）
+│   ├── engine/                  # 搜索引擎元数据定义
+│   ├── icp/                     # ICP 备案查询
+│   ├── logger/                  # 日志管理
+│   ├── metrics/                 # Prometheus 指标
+│   ├── model/                   # 数据模型
+│   ├── pdtools/                 # ProjectDiscovery 工具集成
+│   ├── plugin/                  # 插件系统
+│   ├── proxy/                   # 代理管理
+│   ├── service/                 # 服务层（UnifiedService）
+│   ├── skill/                   # MCP Server
+│   └── utils/                   # 工具函数（缓存/熔断器/工作池等）
 ├── web/
-│   ├── api/v2/              # v2 API handlers
-│   └── router.go            # 路由
-├── skills/
-│   └── unimap-cyber-recon/  # Skill 实现
+│   ├── api/v2/                  # v2 API handlers
+│   ├── templates/               # HTML 模板
+│   └── server.go                # Web 服务器
 ├── configs/
-│   └── config.yaml.example  # 配置示例
+│   └── config.clean.yaml        # 配置文件
 └── docs/
-    └── ARCHITECTURE.md      # 本文档
+    └── ARCHITECTURE.md          # 本文档
 ```
 
 ## 移除的模块
@@ -203,6 +214,7 @@ unimap-v2/
 
 1. **AI Agent 负责智能** - 查询生成、引擎选择、结果分析由 AI Agent 完成
 2. **Go 服务负责执行** - API 调用、认证、限流、结果归一化由 Go 服务完成
-3. **CLI 调用外部工具** - ProjectDiscovery 工具通过 CLI 集成，降低耦合
-4. **代理统一管理** - 所有外部请求通过代理层，支持灵活配置
-5. **可选功能独立** - nuclei 等非核心功能可选开启
+3. **无翻译层** - AI Agent 直接生成引擎原生查询，适配器只负责执行
+4. **CLI 调用外部工具** - ProjectDiscovery 工具通过 CLI 集成，降低耦合
+5. **代理统一管理** - 所有外部请求通过代理层，支持灵活配置
+6. **可选功能独立** - nuclei 等非核心功能可选开启

@@ -1,0 +1,3142 @@
+{
+  "project_root": "D:\\Project\\Go_project\\unimap-v2",
+  "files_scanned": 145,
+  "manual_review_targets": [
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "cmd/unimap-web/main.go",
+      "line": 42,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "go func() {"
+      ],
+      "suggested_grep": [
+        "func"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/adapter/orchestrator.go",
+      "line": 542,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "adapters        map[string]EngineAdapter",
+        "engineCacheTTL  map[string]EngineCacheTTLConfig // 按引擎的缓存TTL配置",
+        "circuitBreakers map[string]*CircuitBreaker      // 按引擎的熔断器",
+        "adapters:        make(map[string]EngineAdapter),",
+        "engineCacheTTL:  make(map[string]EngineCacheTTLConfig),",
+        "circuitBreakers: make(map[string]*CircuitBreaker),",
+        "// configMap 格式: map[engineName]{ttl_seconds, enabled}",
+        "func (o *EngineOrchestrator) SetEngineCacheTTLFromConfig(configMap map[string]struct {"
+      ],
+      "suggested_grep": [
+        "adapters",
+        "map",
+        "string",
+        "EngineAdapter",
+        "engineCacheTTL",
+        "EngineCacheTTLConfig",
+        "TTL",
+        "circuitBreakers",
+        "CircuitBreaker",
+        "make"
+      ]
+    },
+    {
+      "review_class": "state_machine_logic",
+      "severity": "P1",
+      "file": "internal/adapter/orchestrator_circuit_test.go",
+      "line": 22,
+      "title": "State/status model needs transition guard review",
+      "reason": "State-like declarations or usages appear near transition verbs; scanners cannot prove illegal transitions are blocked.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List all allowed states and transitions.",
+        "Check every handler/service method that changes status for current-state guards.",
+        "Verify retry, cancellation, refund, and webhook replay paths are idempotent."
+      ],
+      "evidence_signals": [
+        "{\"closed state\", 3, 1 * time.Minute, 0, CircuitClosed},"
+      ],
+      "suggested_grep": [
+        "closed",
+        "state",
+        "time",
+        "Minute",
+        "CircuitClosed"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P1",
+      "file": "internal/adapter/orchestrator_circuit_test.go",
+      "line": 115,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "var wg sync.WaitGroup",
+        "go func() {",
+        "var wg sync.WaitGroup",
+        "go func(i int) {",
+        "var wg sync.WaitGroup",
+        "go func(i int) {"
+      ],
+      "suggested_grep": [
+        "var",
+        "sync",
+        "WaitGroup",
+        "func",
+        "int"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P1",
+      "file": "internal/adapter/orchestrator_test.go",
+      "line": 128,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "var wg sync.WaitGroup",
+        "go func(i int) {"
+      ],
+      "suggested_grep": [
+        "var",
+        "sync",
+        "WaitGroup",
+        "func",
+        "int"
+      ]
+    },
+    {
+      "review_class": "data_flow_path_traversal",
+      "severity": "P1",
+      "file": "internal/auth/api_key_test.go",
+      "line": 21,
+      "title": "Manual taint trace required for path_traversal",
+      "reason": "User-controlled source signals and sensitive sink signals appear in the same file; scanners cannot prove sanitization across functions.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Trace each source value through assignments, function calls, serializers, and validators.",
+        "Identify the exact sink call and whether parameterization/escaping/allowlisting happens immediately before it.",
+        "If the trace is incomplete, report Verified: PARTIAL/NO and name the missing hop."
+      ],
+      "evidence_signals": [
+        "source:612:headers map[string]string",
+        "source:618:headers: map[string]string{},",
+        "source:624:headers: map[string]string{\"Authorization\": \"Apikey test-key-123\"},",
+        "sink:21:mgr := NewAPIKeyManager(filepath.Join(tmpDir, \"keys.json\"))",
+        "sink:39:storagePath := filepath.Join(tmpDir, \"keys.json\")",
+        "sink:43:if err := os.WriteFile(storagePath, []byte(data), 0600); err != nil {",
+        "sink:99:storagePath := filepath.Join(tmpDir, \"keys.json\")"
+      ],
+      "suggested_grep": [
+        "source",
+        "headers",
+        "map",
+        "string",
+        "Authorization",
+        "Apikey",
+        "test",
+        "key",
+        "sink",
+        "mgr"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/auth/permission_test.go",
+      "line": 335,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "go func() {"
+      ],
+      "suggested_grep": [
+        "func"
+      ]
+    },
+    {
+      "review_class": "data_flow_path_traversal",
+      "severity": "P1",
+      "file": "internal/auth/v2_auth.go",
+      "line": 245,
+      "title": "Manual taint trace required for path_traversal",
+      "reason": "User-controlled source signals and sensitive sink signals appear in the same file; scanners cannot prove sanitization across functions.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Trace each source value through assignments, function calls, serializers, and validators.",
+        "Identify the exact sink call and whether parameterization/escaping/allowlisting happens immediately before it.",
+        "If the trace is incomplete, report Verified: PARTIAL/NO and name the missing hop."
+      ],
+      "evidence_signals": [
+        "source:125:store, exists := m.cookies[engineName]",
+        "source:131:return nil, fmt.Errorf(\"cookies for %s have expired\", engineName)",
+        "source:135:for k, v := range store.Cookies {",
+        "source:182:_, cookieExists := m.cookies[engineName]",
+        "sink:245:plaintext, err := aesGCM.Open(nil, nonce, ct, nil)"
+      ],
+      "suggested_grep": [
+        "source",
+        "store",
+        "exists",
+        "cookies",
+        "engineName",
+        "nil",
+        "fmt",
+        "Errorf",
+        "for",
+        "have"
+      ]
+    },
+    {
+      "review_class": "data_flow_path_traversal",
+      "severity": "P1",
+      "file": "internal/config/config.go",
+      "line": 404,
+      "title": "Manual taint trace required for path_traversal",
+      "reason": "User-controlled source signals and sensitive sink signals appear in the same file; scanners cannot prove sanitization across functions.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Trace each source value through assignments, function calls, serializers, and validators.",
+        "Identify the exact sink call and whether parameterization/escaping/allowlisting happens immediately before it.",
+        "If the trace is incomplete, report Verified: PARTIAL/NO and name the missing hop."
+      ],
+      "evidence_signals": [
+        "source:299:clone.Engines.Quake.Cookies = cloneCookies(c.Engines.Quake.Cookies)",
+        "source:301:clone.Engines.Zoomeye.Cookies = cloneCookies(c.Engines.Zoomeye.Cookies)",
+        "source:303:clone.Engines.Hunter.Cookies = cloneCookies(c.Engines.Hunter.Cookies)",
+        "source:305:clone.Engines.Fofa.Cookies = cloneCookies(c.Engines.Fofa.Cookies)",
+        "sink:404:data, err := os.ReadFile(m.path)",
+        "sink:486:if err := os.WriteFile(m.path, data, 0600); err != nil {",
+        "sink:657:return fmt.Errorf(\"failed to open config file: %w\", err)"
+      ],
+      "suggested_grep": [
+        "source",
+        "clone",
+        "Engines",
+        "Quake",
+        "Cookies",
+        "cloneCookies",
+        "Zoomeye",
+        "Hunter",
+        "Fofa",
+        "sink"
+      ]
+    },
+    {
+      "review_class": "data_flow_path_traversal",
+      "severity": "P1",
+      "file": "internal/config/config_coverage_test.go",
+      "line": 350,
+      "title": "Manual taint trace required for path_traversal",
+      "reason": "User-controlled source signals and sensitive sink signals appear in the same file; scanners cannot prove sanitization across functions.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Trace each source value through assignments, function calls, serializers, and validators.",
+        "Identify the exact sink call and whether parameterization/escaping/allowlisting happens immediately before it.",
+        "If the trace is incomplete, report Verified: PARTIAL/NO and name the missing hop."
+      ],
+      "evidence_signals": [
+        "source:11:// --- cookies.go tests ---",
+        "source:14:cookies := ParseCookieHeader(\"session=abc123\", \".example.com\")",
+        "source:15:if len(cookies) != 1 {",
+        "sink:350:tmpPath := filepath.Join(tmpDir, \"config.yaml\")",
+        "sink:361:err := os.WriteFile(tmpPath, []byte(content), 0644)",
+        "sink:373:tmpPath := filepath.Join(tmpDir, \"config_env.yaml\")",
+        "sink:383:err := os.WriteFile(tmpPath, []byte(content), 0644)"
+      ],
+      "suggested_grep": [
+        "source",
+        "cookies",
+        "tests",
+        "ParseCookieHeader",
+        "session",
+        "abc123",
+        "example",
+        "com",
+        "len",
+        "sink"
+      ]
+    },
+    {
+      "review_class": "data_flow_path_traversal",
+      "severity": "P1",
+      "file": "internal/config/config_test.go",
+      "line": 212,
+      "title": "Manual taint trace required for path_traversal",
+      "reason": "User-controlled source signals and sensitive sink signals appear in the same file; scanners cannot prove sanitization across functions.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Trace each source value through assignments, function calls, serializers, and validators.",
+        "Identify the exact sink call and whether parameterization/escaping/allowlisting happens immediately before it.",
+        "If the trace is incomplete, report Verified: PARTIAL/NO and name the missing hop."
+      ],
+      "evidence_signals": [
+        "source:260:cfg.Engines.Quake.Cookies = []Cookie{{Name: \"session\", Value: \"abc\", Domain: \"example.com\"}}",
+        "source:266:assert.Equal(t, cfg.Engines.Quake.Cookies, cloned.Engines.Quake.Cookies)",
+        "source:270:cloned.Engines.Quake.Cookies[0].Value = \"modified\"",
+        "source:272:assert.NotEqual(t, cfg.Engines.Quake.Cookies[0].Value, cloned.Engines.Quake.Cookies[0].Value)",
+        "sink:212:data, err := os.ReadFile(tmpPath)"
+      ],
+      "suggested_grep": [
+        "source",
+        "cfg",
+        "Engines",
+        "Quake",
+        "Cookies",
+        "Cookie",
+        "Name",
+        "session",
+        "Value",
+        "abc"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P1",
+      "file": "internal/executor/executor.go",
+      "line": 143,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "EngineStats map[string]*EngineResultStats",
+        "var cancel context.CancelFunc",
+        "userQueries := make(map[string]string)",
+        "var wg sync.WaitGroup",
+        "go func(idx int, query EngineQuery) {",
+        "func extractString(extra map[string]interface{}, keys ...string) string {",
+        "func (e *Executor) buildEngineStats(results []*processor.EngineRawResult) map[string]*EngineResultStats {",
+        "stats := make(map[string]*EngineResultStats)"
+      ],
+      "suggested_grep": [
+        "EngineStats",
+        "map",
+        "string",
+        "EngineResultStats",
+        "var",
+        "cancel",
+        "context",
+        "CancelFunc",
+        "userQueries",
+        "make"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P1",
+      "file": "internal/grayrelease/gray_release_test.go",
+      "line": 244,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "var wg sync.WaitGroup",
+        "go func(id int) {",
+        "go func(id int) {",
+        "go func() {"
+      ],
+      "suggested_grep": [
+        "var",
+        "sync",
+        "WaitGroup",
+        "func",
+        "int"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/logger/alert_hook_test.go",
+      "line": 118,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "var mu sync.Mutex",
+        "var mu sync.Mutex",
+        "var wg sync.WaitGroup",
+        "go func() {"
+      ],
+      "suggested_grep": [
+        "var",
+        "sync",
+        "Mutex",
+        "WaitGroup",
+        "func"
+      ]
+    },
+    {
+      "review_class": "state_machine_logic",
+      "severity": "P1",
+      "file": "internal/pdtools/httpx.go",
+      "line": 56,
+      "title": "State/status model needs transition guard review",
+      "reason": "State-like declarations or usages appear near transition verbs; scanners cannot prove illegal transitions are blocked.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List all allowed states and transitions.",
+        "Check every handler/service method that changes status for current-state guards.",
+        "Verify retry, cancellation, refund, and webhook replay paths are idempotent."
+      ],
+      "evidence_signals": [
+        "args = append(args, \"-status-code\")"
+      ],
+      "suggested_grep": [
+        "args",
+        "append",
+        "status",
+        "code"
+      ]
+    },
+    {
+      "review_class": "state_machine_logic",
+      "severity": "P1",
+      "file": "internal/plugin/manager.go",
+      "line": 187,
+      "title": "State/status model needs transition guard review",
+      "reason": "State-like declarations or usages appear near transition verbs; scanners cannot prove illegal transitions are blocked.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List all allowed states and transitions.",
+        "Check every handler/service method that changes status for current-state guards.",
+        "Verify retry, cancellation, refund, and webhook replay paths are idempotent."
+      ],
+      "evidence_signals": [
+        "for name, status := range results {"
+      ],
+      "suggested_grep": [
+        "for",
+        "name",
+        "status",
+        "range",
+        "results"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/plugin/manager.go",
+      "line": 180,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "func (m *PluginManager) LoadPlugin(plugin Plugin, config map[string]interface{}) error {",
+        "func (m *PluginManager) HealthCheck() map[string]HealthStatus {",
+        "results := make(map[string]HealthStatus)",
+        "go func() {",
+        "m.hooks.TriggerHook(HookHealthCheckFailed, name, map[string]interface{}{",
+        "var err error"
+      ],
+      "suggested_grep": [
+        "func",
+        "PluginManager",
+        "LoadPlugin",
+        "plugin",
+        "Plugin",
+        "config",
+        "map",
+        "string",
+        "interface",
+        "error"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/router/query.go",
+      "line": 154,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "var (",
+        "go func(choice EngineChoice) {",
+        "seen := make(map[string]*model.Asset)"
+      ],
+      "suggested_grep": [
+        "var",
+        "func",
+        "choice",
+        "EngineChoice",
+        "seen",
+        "make",
+        "map",
+        "string",
+        "model",
+        "Asset"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/service/service_extra_test.go",
+      "line": 128,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "var wg sync.WaitGroup",
+        "var successCount int64",
+        "var failCount int64",
+        "go func() {",
+        "EngineStats: map[string]int{\"fofa\": 1},"
+      ],
+      "suggested_grep": [
+        "var",
+        "sync",
+        "WaitGroup",
+        "successCount",
+        "int64",
+        "failCount",
+        "func",
+        "EngineStats",
+        "map",
+        "string"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/service/v2_query_service.go",
+      "line": 44,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "func (s *V2QueryService) ExecuteNativeQuery(ctx context.Context, queries map[string]string, pageSize int) (*QueryResponse, error) {",
+        "var mu sync.Mutex",
+        "var allAssets []model.UnifiedAsset",
+        "engineStats := make(map[string]int)",
+        "var errors []string",
+        "var wg sync.WaitGroup",
+        "go func(engineName, query string) {",
+        "func (s *V2QueryService) GetQuotaStatus(ctx context.Context) map[string]*engine.QuotaStatus {"
+      ],
+      "suggested_grep": [
+        "func",
+        "V2QueryService",
+        "ExecuteNativeQuery",
+        "ctx",
+        "context",
+        "Context",
+        "queries",
+        "map",
+        "string",
+        "pageSize"
+      ]
+    },
+    {
+      "review_class": "authorization_scope",
+      "severity": "P1",
+      "file": "internal/skill/mcp_server.go",
+      "line": 29,
+      "title": "State-changing or id-bearing route needs authorization scope review",
+      "reason": "Route-like code accepts or references resource identifiers without a nearby owner/role/tenant check signal.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Is the resource loaded through the authenticated principal rather than a client-supplied id?",
+        "Can a user change the id/path/body value to access another user's object?",
+        "Is there a vertical privilege check for admin/staff-only operations?"
+      ],
+      "evidence_signals": [
+        "s.mux.HandleFunc(\"/mcp/v1/tools\", s.listTools).Methods(\"POST\")"
+      ],
+      "suggested_grep": [
+        "mux",
+        "HandleFunc",
+        "mcp",
+        "tools",
+        "listTools",
+        "Methods",
+        "POST"
+      ]
+    },
+    {
+      "review_class": "authorization_scope",
+      "severity": "P1",
+      "file": "internal/skill/mcp_server.go",
+      "line": 31,
+      "title": "State-changing or id-bearing route needs authorization scope review",
+      "reason": "Route-like code accepts or references resource identifiers without a nearby owner/role/tenant check signal.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Is the resource loaded through the authenticated principal rather than a client-supplied id?",
+        "Can a user change the id/path/body value to access another user's object?",
+        "Is there a vertical privilege check for admin/staff-only operations?"
+      ],
+      "evidence_signals": [
+        "s.mux.HandleFunc(\"/mcp/v1/execute\", s.executeTool).Methods(\"POST\")"
+      ],
+      "suggested_grep": [
+        "mux",
+        "HandleFunc",
+        "mcp",
+        "execute",
+        "executeTool",
+        "Methods",
+        "POST"
+      ]
+    },
+    {
+      "review_class": "authorization_scope",
+      "severity": "P1",
+      "file": "internal/skill/mcp_server.go",
+      "line": 32,
+      "title": "State-changing or id-bearing route needs authorization scope review",
+      "reason": "Route-like code accepts or references resource identifiers without a nearby owner/role/tenant check signal.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Is the resource loaded through the authenticated principal rather than a client-supplied id?",
+        "Can a user change the id/path/body value to access another user's object?",
+        "Is there a vertical privilege check for admin/staff-only operations?"
+      ],
+      "evidence_signals": [
+        "s.mux.HandleFunc(\"/mcp/v1/call\", s.callTool).Methods(\"POST\")"
+      ],
+      "suggested_grep": [
+        "mux",
+        "HandleFunc",
+        "mcp",
+        "call",
+        "callTool",
+        "Methods",
+        "POST"
+      ]
+    },
+    {
+      "review_class": "authorization_scope",
+      "severity": "P1",
+      "file": "internal/skill/mcp_server.go",
+      "line": 34,
+      "title": "State-changing or id-bearing route needs authorization scope review",
+      "reason": "Route-like code accepts or references resource identifiers without a nearby owner/role/tenant check signal.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Is the resource loaded through the authenticated principal rather than a client-supplied id?",
+        "Can a user change the id/path/body value to access another user's object?",
+        "Is there a vertical privilege check for admin/staff-only operations?"
+      ],
+      "evidence_signals": [
+        "s.mux.HandleFunc(\"/mcp/v1/schema/{name}\", s.getToolSchema).Methods(\"GET\")"
+      ],
+      "suggested_grep": [
+        "mux",
+        "HandleFunc",
+        "mcp",
+        "schema",
+        "name",
+        "getToolSchema",
+        "Methods",
+        "GET"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P1",
+      "file": "internal/utils/object_pool_test.go",
+      "line": 89,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "var wg sync.WaitGroup",
+        "go func() {",
+        "var wg sync.WaitGroup",
+        "go func() {"
+      ],
+      "suggested_grep": [
+        "var",
+        "sync",
+        "WaitGroup",
+        "func"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/utils/shutdown.go",
+      "line": 90,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "var registerSIGHUP = func(s *ShutdownManager) {}",
+        "var wg sync.WaitGroup",
+        "go func(h ShutdownHandler) {",
+        "go func() {"
+      ],
+      "suggested_grep": [
+        "var",
+        "registerSIGHUP",
+        "func",
+        "ShutdownManager",
+        "sync",
+        "WaitGroup",
+        "ShutdownHandler"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/utils/shutdown_test.go",
+      "line": 134,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "var mu sync.Mutex",
+        "go func() {",
+        "go func() {",
+        "var wg sync.WaitGroup",
+        "go func() {"
+      ],
+      "suggested_grep": [
+        "var",
+        "sync",
+        "Mutex",
+        "func",
+        "WaitGroup"
+      ]
+    },
+    {
+      "review_class": "state_machine_logic",
+      "severity": "P1",
+      "file": "internal/utils/circuitbreaker/circuit_breaker_test.go",
+      "line": 70,
+      "title": "State/status model needs transition guard review",
+      "reason": "State-like declarations or usages appear near transition verbs; scanners cannot prove illegal transitions are blocked.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List all allowed states and transitions.",
+        "Check every handler/service method that changes status for current-state guards.",
+        "Verify retry, cancellation, refund, and webhook replay paths are idempotent."
+      ],
+      "evidence_signals": [
+        "// --- State Transition Tests ---",
+        "// --- State Transition Tests ---"
+      ],
+      "suggested_grep": [
+        "State",
+        "Transition",
+        "Tests"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/utils/circuitbreaker/circuit_breaker_test.go",
+      "line": 286,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "go func() {"
+      ],
+      "suggested_grep": [
+        "func"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/utils/memory/memory_monitor.go",
+      "line": 83,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "go func() {",
+        "var memStats runtime.MemStats",
+        "var memStats runtime.MemStats"
+      ],
+      "suggested_grep": [
+        "func",
+        "var",
+        "memStats",
+        "runtime",
+        "MemStats"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/utils/resourcepool/pool.go",
+      "line": 320,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "inUse      map[string]Resource",
+        "inUse:      make(map[string]Resource),",
+        "p.inUse = make(map[string]Resource)",
+        "func (p *Pool) GetStats() map[string]interface{} {",
+        "return map[string]interface{}{",
+        "go func() {",
+        "go func() {",
+        "var validResources []Resource"
+      ],
+      "suggested_grep": [
+        "inUse",
+        "map",
+        "string",
+        "Resource",
+        "make",
+        "func",
+        "Pool",
+        "GetStats",
+        "interface",
+        "var"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/utils/resourcepool/pool_test.go",
+      "line": 239,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "var wg sync.WaitGroup",
+        "var mu sync.Mutex",
+        "var errs []string",
+        "go func() {"
+      ],
+      "suggested_grep": [
+        "var",
+        "sync",
+        "WaitGroup",
+        "Mutex",
+        "errs",
+        "string",
+        "func"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/utils/resourcepool/utils.go",
+      "line": 40,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "go func() {"
+      ],
+      "suggested_grep": [
+        "func"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "internal/verifier/port.go",
+      "line": 117,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "var wg sync.WaitGroup",
+        "var mu sync.Mutex",
+        "go func(idx int, a *model.Asset) {"
+      ],
+      "suggested_grep": [
+        "var",
+        "sync",
+        "WaitGroup",
+        "Mutex",
+        "func",
+        "idx",
+        "int",
+        "model",
+        "Asset"
+      ]
+    },
+    {
+      "review_class": "data_flow_ssrf",
+      "severity": "P1",
+      "file": "skills/unimap-cyber-recon/src/auth-coordinator.ts",
+      "line": 1,
+      "title": "Manual taint trace required for ssrf",
+      "reason": "User-controlled source signals and sensitive sink signals appear in the same file; scanners cannot prove sanitization across functions.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Trace each source value through assignments, function calls, serializers, and validators.",
+        "Identify the exact sink call and whether parameterization/escaping/allowlisting happens immediately before it.",
+        "If the trace is incomplete, report Verified: PARTIAL/NO and name the missing hop."
+      ],
+      "evidence_signals": [
+        "source:26:headers: this.getAuthHeaders(),",
+        "source:34:headers: this.getAuthHeaders(),",
+        "source:48:headers: this.getAuthHeaders(),",
+        "source:55:const headers: Record<string, string> = {",
+        "sink:1:import axios from 'axios'",
+        "sink:25:const resp = await axios.get(url, {",
+        "sink:33:const resp = await axios.get(`${this.config.serverUrl}/api/v2/engines`, {",
+        "sink:47:const resp = await axios.get(`${this.config.serverUrl}/api/v2/engines`, {"
+      ],
+      "suggested_grep": [
+        "source",
+        "headers",
+        "getAuthHeaders",
+        "Record",
+        "string",
+        "sink",
+        "import",
+        "axios",
+        "from",
+        "resp"
+      ]
+    },
+    {
+      "review_class": "data_flow_ssrf",
+      "severity": "P1",
+      "file": "skills/unimap-cyber-recon/src/index.ts",
+      "line": 4,
+      "title": "Manual taint trace required for ssrf",
+      "reason": "User-controlled source signals and sensitive sink signals appear in the same file; scanners cannot prove sanitization across functions.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Trace each source value through assignments, function calls, serializers, and validators.",
+        "Identify the exact sink call and whether parameterization/escaping/allowlisting happens immediately before it.",
+        "If the trace is incomplete, report Verified: PARTIAL/NO and name the missing hop."
+      ],
+      "evidence_signals": [
+        "source:26:async searchAssets(params: SearchRequest): Promise<SearchResult> {",
+        "source:35:...(params.queries ? { queries: params.queries } : { query: params.query, engines: params.engines }),",
+        "source:36:page_size: params.max_assets || 1000,",
+        "source:39:headers: {",
+        "sink:4:import axios from 'axios'",
+        "sink:32:const resp = await axios.post(",
+        "sink:64:const resp = await axios.post(",
+        "sink:85:const resp = await axios.post("
+      ],
+      "suggested_grep": [
+        "source",
+        "async",
+        "searchAssets",
+        "params",
+        "SearchRequest",
+        "Promise",
+        "SearchResult",
+        "queries",
+        "query",
+        "engines"
+      ]
+    },
+    {
+      "review_class": "data_flow_ssrf",
+      "severity": "P1",
+      "file": "tools/extension-screenshot/src/api.js",
+      "line": 63,
+      "title": "Manual taint trace required for ssrf",
+      "reason": "User-controlled source signals and sensitive sink signals appear in the same file; scanners cannot prove sanitization across functions.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Trace each source value through assignments, function calls, serializers, and validators.",
+        "Identify the exact sink call and whether parameterization/escaping/allowlisting happens immediately before it.",
+        "If the trace is incomplete, report Verified: PARTIAL/NO and name the missing hop."
+      ],
+      "evidence_signals": [
+        "source:37:const headers = {",
+        "source:41:headers.Authorization = `Bearer ${token}`;",
+        "source:43:return headers;",
+        "source:65:headers: buildHeaders(token)",
+        "sink:63:const resp = await fetch((await baseURL()) + path, {",
+        "sink:71:const resp = await fetch((await baseURL()) + path, {",
+        "sink:92:const resp = await fetch((await baseURL()) + path, {"
+      ],
+      "suggested_grep": [
+        "source",
+        "headers",
+        "Authorization",
+        "Bearer",
+        "token",
+        "buildHeaders",
+        "sink",
+        "resp",
+        "await",
+        "fetch"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P1",
+      "file": "tools/extension-screenshot/src/background.js",
+      "line": 37,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "let loopStarted = false;",
+        "let lastCaptureAt = 0;",
+        "await new Promise((resolve) => setTimeout(resolve, CAPTURE_MIN_INTERVAL_MS - elapsed));",
+        "let tabId = null;",
+        "await new Promise((resolve) => setTimeout(resolve, 300));",
+        "let dataUrl;",
+        "let token = session.token;",
+        "await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));"
+      ],
+      "suggested_grep": [
+        "let",
+        "loopStarted",
+        "false",
+        "lastCaptureAt",
+        "await",
+        "new",
+        "Promise",
+        "resolve",
+        "setTimeout",
+        "CAPTURE_MIN_INTERVAL_MS"
+      ]
+    },
+    {
+      "review_class": "state_machine_logic",
+      "severity": "P1",
+      "file": "tools/extension-screenshot/src/capture.js",
+      "line": 87,
+      "title": "State/status model needs transition guard review",
+      "reason": "State-like declarations or usages appear near transition verbs; scanners cannot prove illegal transitions are blocked.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List all allowed states and transitions.",
+        "Check every handler/service method that changes status for current-state guards.",
+        "Verify retry, cancellation, refund, and webhook replay paths are idempotent."
+      ],
+      "evidence_signals": [
+        "if (current && current.status === \"complete\") {",
+        "await new Promise((resolve, reject) => {",
+        "reject(new Error(\"plugin_timeout: page load timeout\"));"
+      ],
+      "suggested_grep": [
+        "current",
+        "status",
+        "complete",
+        "await",
+        "new",
+        "Promise",
+        "resolve",
+        "reject",
+        "Error",
+        "plugin_timeout"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P1",
+      "file": "tools/extension-screenshot/src/capture.js",
+      "line": 82,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "let tabPool = [];",
+        "let lastTabReuseTime = 0;",
+        "await new Promise((resolve) => setTimeout(resolve, timeout));",
+        "const timer = setTimeout(() => {",
+        "let total = 0;",
+        "let hasMore = false;",
+        "let title = document.title || \"\";",
+        "// DOM extraction failed — return empty result, let caller handle"
+      ],
+      "suggested_grep": [
+        "let",
+        "tabPool",
+        "lastTabReuseTime",
+        "await",
+        "new",
+        "Promise",
+        "resolve",
+        "setTimeout",
+        "timeout",
+        "timer"
+      ]
+    },
+    {
+      "review_class": "race_condition_or_toctou",
+      "severity": "P2",
+      "file": "web/server.go",
+      "line": 182,
+      "title": "Concurrent execution needs shared-state/interleaving review",
+      "reason": "Concurrency primitives are present; regex scanners cannot reason about shared mutable state or check-then-use timing.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "List every shared variable read/written by concurrent tasks.",
+        "Confirm each check-then-act sequence is guarded by a lock, atomic, transaction, or channel ownership.",
+        "Try to construct the interleaving that causes duplicate processing, stale reads, or lost updates."
+      ],
+      "evidence_signals": [
+        "originsMap := make(map[string]bool)",
+        "clients := make(map[string]*clientInfo)",
+        "var mu sync.Mutex",
+        "go func() {",
+        "json.NewEncoder(w).Encode(map[string]interface{}{",
+        "json.NewEncoder(w).Encode(map[string]interface{}{",
+        "engineStatus := make(map[string]bool)",
+        "json.NewEncoder(w).Encode(map[string]interface{}{"
+      ],
+      "suggested_grep": [
+        "originsMap",
+        "make",
+        "map",
+        "string",
+        "bool",
+        "clients",
+        "clientInfo",
+        "var",
+        "sync",
+        "Mutex"
+      ]
+    },
+    {
+      "review_class": "authorization_scope",
+      "severity": "P1",
+      "file": "web/api/v2/handlers.go",
+      "line": 75,
+      "title": "State-changing or id-bearing route needs authorization scope review",
+      "reason": "Route-like code accepts or references resource identifiers without a nearby owner/role/tenant check signal.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Is the resource loaded through the authenticated principal rather than a client-supplied id?",
+        "Can a user change the id/path/body value to access another user's object?",
+        "Is there a vertical privilege check for admin/staff-only operations?"
+      ],
+      "evidence_signals": [
+        "api.HandleFunc(\"/query\", h.handleQuery).Methods(\"POST\")"
+      ],
+      "suggested_grep": [
+        "api",
+        "HandleFunc",
+        "query",
+        "handleQuery",
+        "Methods",
+        "POST"
+      ]
+    },
+    {
+      "review_class": "authorization_scope",
+      "severity": "P1",
+      "file": "web/api/v2/handlers.go",
+      "line": 76,
+      "title": "State-changing or id-bearing route needs authorization scope review",
+      "reason": "Route-like code accepts or references resource identifiers without a nearby owner/role/tenant check signal.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Is the resource loaded through the authenticated principal rather than a client-supplied id?",
+        "Can a user change the id/path/body value to access another user's object?",
+        "Is there a vertical privilege check for admin/staff-only operations?"
+      ],
+      "evidence_signals": [
+        "api.HandleFunc(\"/query/sync\", h.handleQuerySync).Methods(\"POST\")"
+      ],
+      "suggested_grep": [
+        "api",
+        "HandleFunc",
+        "query",
+        "sync",
+        "handleQuerySync",
+        "Methods",
+        "POST"
+      ]
+    },
+    {
+      "review_class": "authorization_scope",
+      "severity": "P1",
+      "file": "web/api/v2/handlers.go",
+      "line": 77,
+      "title": "State-changing or id-bearing route needs authorization scope review",
+      "reason": "Route-like code accepts or references resource identifiers without a nearby owner/role/tenant check signal.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Is the resource loaded through the authenticated principal rather than a client-supplied id?",
+        "Can a user change the id/path/body value to access another user's object?",
+        "Is there a vertical privilege check for admin/staff-only operations?"
+      ],
+      "evidence_signals": [
+        "api.HandleFunc(\"/search\", h.handleSearch).Methods(\"POST\")"
+      ],
+      "suggested_grep": [
+        "api",
+        "HandleFunc",
+        "search",
+        "handleSearch",
+        "Methods",
+        "POST"
+      ]
+    },
+    {
+      "review_class": "authorization_scope",
+      "severity": "P1",
+      "file": "web/api/v2/handlers.go",
+      "line": 96,
+      "title": "State-changing or id-bearing route needs authorization scope review",
+      "reason": "Route-like code accepts or references resource identifiers without a nearby owner/role/tenant check signal.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Is the resource loaded through the authenticated principal rather than a client-supplied id?",
+        "Can a user change the id/path/body value to access another user's object?",
+        "Is there a vertical privilege check for admin/staff-only operations?"
+      ],
+      "evidence_signals": [
+        "api.HandleFunc(\"/icp/query\", h.handleICPQuery).Methods(\"POST\")"
+      ],
+      "suggested_grep": [
+        "api",
+        "HandleFunc",
+        "icp",
+        "query",
+        "handleICPQuery",
+        "Methods",
+        "POST"
+      ]
+    },
+    {
+      "review_class": "authorization_scope",
+      "severity": "P1",
+      "file": "web/api/v2/handlers.go",
+      "line": 99,
+      "title": "State-changing or id-bearing route needs authorization scope review",
+      "reason": "Route-like code accepts or references resource identifiers without a nearby owner/role/tenant check signal.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Is the resource loaded through the authenticated principal rather than a client-supplied id?",
+        "Can a user change the id/path/body value to access another user's object?",
+        "Is there a vertical privilege check for admin/staff-only operations?"
+      ],
+      "evidence_signals": [
+        "api.HandleFunc(\"/pdtools/subfinder\", h.handleSubfinder).Methods(\"POST\")"
+      ],
+      "suggested_grep": [
+        "api",
+        "HandleFunc",
+        "pdtools",
+        "subfinder",
+        "handleSubfinder",
+        "Methods",
+        "POST"
+      ]
+    },
+    {
+      "review_class": "authorization_scope",
+      "severity": "P1",
+      "file": "web/api/v2/handlers.go",
+      "line": 100,
+      "title": "State-changing or id-bearing route needs authorization scope review",
+      "reason": "Route-like code accepts or references resource identifiers without a nearby owner/role/tenant check signal.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Is the resource loaded through the authenticated principal rather than a client-supplied id?",
+        "Can a user change the id/path/body value to access another user's object?",
+        "Is there a vertical privilege check for admin/staff-only operations?"
+      ],
+      "evidence_signals": [
+        "api.HandleFunc(\"/pdtools/naabu\", h.handleNaabu).Methods(\"POST\")"
+      ],
+      "suggested_grep": [
+        "api",
+        "HandleFunc",
+        "pdtools",
+        "naabu",
+        "handleNaabu",
+        "Methods",
+        "POST"
+      ]
+    },
+    {
+      "review_class": "authorization_scope",
+      "severity": "P1",
+      "file": "web/api/v2/handlers.go",
+      "line": 101,
+      "title": "State-changing or id-bearing route needs authorization scope review",
+      "reason": "Route-like code accepts or references resource identifiers without a nearby owner/role/tenant check signal.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Is the resource loaded through the authenticated principal rather than a client-supplied id?",
+        "Can a user change the id/path/body value to access another user's object?",
+        "Is there a vertical privilege check for admin/staff-only operations?"
+      ],
+      "evidence_signals": [
+        "api.HandleFunc(\"/pdtools/httpx\", h.handleHttpx).Methods(\"POST\")"
+      ],
+      "suggested_grep": [
+        "api",
+        "HandleFunc",
+        "pdtools",
+        "httpx",
+        "handleHttpx",
+        "Methods",
+        "POST"
+      ]
+    },
+    {
+      "review_class": "authorization_scope",
+      "severity": "P1",
+      "file": "web/api/v2/handlers.go",
+      "line": 102,
+      "title": "State-changing or id-bearing route needs authorization scope review",
+      "reason": "Route-like code accepts or references resource identifiers without a nearby owner/role/tenant check signal.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Is the resource loaded through the authenticated principal rather than a client-supplied id?",
+        "Can a user change the id/path/body value to access another user's object?",
+        "Is there a vertical privilege check for admin/staff-only operations?"
+      ],
+      "evidence_signals": [
+        "api.HandleFunc(\"/pdtools/nuclei\", h.handleNuclei).Methods(\"POST\")"
+      ],
+      "suggested_grep": [
+        "api",
+        "HandleFunc",
+        "pdtools",
+        "nuclei",
+        "handleNuclei",
+        "Methods",
+        "POST"
+      ]
+    },
+    {
+      "review_class": "authorization_scope",
+      "severity": "P1",
+      "file": "web/api/v2/handlers.go",
+      "line": 103,
+      "title": "State-changing or id-bearing route needs authorization scope review",
+      "reason": "Route-like code accepts or references resource identifiers without a nearby owner/role/tenant check signal.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Is the resource loaded through the authenticated principal rather than a client-supplied id?",
+        "Can a user change the id/path/body value to access another user's object?",
+        "Is there a vertical privilege check for admin/staff-only operations?"
+      ],
+      "evidence_signals": [
+        "api.HandleFunc(\"/pdtools/workflow\", h.handleWorkflow).Methods(\"POST\")"
+      ],
+      "suggested_grep": [
+        "api",
+        "HandleFunc",
+        "pdtools",
+        "workflow",
+        "handleWorkflow",
+        "Methods",
+        "POST"
+      ]
+    },
+    {
+      "review_class": "data_flow_path_traversal",
+      "severity": "P1",
+      "file": "web/api/v2/handlers.go",
+      "line": 662,
+      "title": "Manual taint trace required for path_traversal",
+      "reason": "User-controlled source signals and sensitive sink signals appear in the same file; scanners cannot prove sanitization across functions.",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "ai_agent_review": {
+        "status": "PENDING",
+        "allowed_outcomes": [
+          "VERIFIED_FINDING",
+          "FALSE_POSITIVE",
+          "NEEDS_HUMAN_REVIEW"
+        ],
+        "required_evidence": [
+          "Concrete file/line references for every relevant hop",
+          "A closed source-to-sink, authz, state, interleaving, or lifetime chain",
+          "A PoC or executable reasoning for P0/P1 verified findings"
+        ],
+        "uncertainty_rule": "If the chain cannot be closed from available code, keep verified=NO and escalate as NEEDS_HUMAN_REVIEW with the missing hop named."
+      },
+      "manual_verification_required": true,
+      "verification_questions": [
+        "Trace each source value through assignments, function calls, serializers, and validators.",
+        "Identify the exact sink call and whether parameterization/escaping/allowlisting happens immediately before it.",
+        "If the trace is incomplete, report Verified: PARTIAL/NO and name the missing hop."
+      ],
+      "evidence_signals": [
+        "source:730:// handleSetCookies 为引擎设置 Cookies",
+        "source:736:Cookies map[string]string `json:\"cookies\"`",
+        "source:744:if len(req.Cookies) == 0 {",
+        "source:745:h.writeError(w, http.StatusBadRequest, \"missing_cookies\", \"cookies must be provided\", nil)",
+        "sink:662:Status:   \"open\","
+      ],
+      "suggested_grep": [
+        "source",
+        "handleSetCookies",
+        "Cookies",
+        "map",
+        "string",
+        "json",
+        "cookies",
+        "len",
+        "req",
+        "writeError"
+      ]
+    }
+  ],
+  "manual_review_summary": {
+    "total_targets": 51,
+    "ai_agent_review_required": 51,
+    "human_review_required_if_uncertain": 51,
+    "by_class": {
+      "race_condition_or_toctou": 24,
+      "state_machine_logic": 5,
+      "data_flow_path_traversal": 6,
+      "authorization_scope": 13,
+      "data_flow_ssrf": 3
+    },
+    "severity_distribution": {
+      "P0": 0,
+      "P1": 34,
+      "P2": 17
+    }
+  },
+  "findings": [
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "cmd/unimap-web/main.go",
+      "line": 42,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/adapter/orchestrator.go",
+      "line": 542,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/adapter/orchestrator_circuit_test.go",
+      "line": 22,
+      "description": "State/status model needs transition guard review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "state_machine_logic",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/adapter/orchestrator_circuit_test.go",
+      "line": 115,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/adapter/orchestrator_test.go",
+      "line": 128,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/auth/api_key_test.go",
+      "line": 21,
+      "description": "Manual taint trace required for path_traversal",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "data_flow_path_traversal",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/auth/permission_test.go",
+      "line": 335,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/auth/v2_auth.go",
+      "line": 245,
+      "description": "Manual taint trace required for path_traversal",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "data_flow_path_traversal",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/config/config.go",
+      "line": 404,
+      "description": "Manual taint trace required for path_traversal",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "data_flow_path_traversal",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/config/config_coverage_test.go",
+      "line": 350,
+      "description": "Manual taint trace required for path_traversal",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "data_flow_path_traversal",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/config/config_test.go",
+      "line": 212,
+      "description": "Manual taint trace required for path_traversal",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "data_flow_path_traversal",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/executor/executor.go",
+      "line": 143,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/grayrelease/gray_release_test.go",
+      "line": 244,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/logger/alert_hook_test.go",
+      "line": 118,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/pdtools/httpx.go",
+      "line": 56,
+      "description": "State/status model needs transition guard review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "state_machine_logic",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/plugin/manager.go",
+      "line": 187,
+      "description": "State/status model needs transition guard review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "state_machine_logic",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/plugin/manager.go",
+      "line": 180,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/router/query.go",
+      "line": 154,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/service/service_extra_test.go",
+      "line": 128,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/service/v2_query_service.go",
+      "line": 44,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/skill/mcp_server.go",
+      "line": 29,
+      "description": "State-changing or id-bearing route needs authorization scope review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "authorization_scope",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/skill/mcp_server.go",
+      "line": 31,
+      "description": "State-changing or id-bearing route needs authorization scope review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "authorization_scope",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/skill/mcp_server.go",
+      "line": 32,
+      "description": "State-changing or id-bearing route needs authorization scope review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "authorization_scope",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/skill/mcp_server.go",
+      "line": 34,
+      "description": "State-changing or id-bearing route needs authorization scope review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "authorization_scope",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/utils/object_pool_test.go",
+      "line": 89,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/utils/shutdown.go",
+      "line": 90,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/utils/shutdown_test.go",
+      "line": 134,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "internal/utils/circuitbreaker/circuit_breaker_test.go",
+      "line": 70,
+      "description": "State/status model needs transition guard review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "state_machine_logic",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/utils/circuitbreaker/circuit_breaker_test.go",
+      "line": 286,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/utils/memory/memory_monitor.go",
+      "line": 83,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/utils/resourcepool/pool.go",
+      "line": 320,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/utils/resourcepool/pool_test.go",
+      "line": 239,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/utils/resourcepool/utils.go",
+      "line": 40,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "internal/verifier/port.go",
+      "line": 117,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "skills/unimap-cyber-recon/src/auth-coordinator.ts",
+      "line": 1,
+      "description": "Manual taint trace required for ssrf",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "data_flow_ssrf",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "skills/unimap-cyber-recon/src/index.ts",
+      "line": 4,
+      "description": "Manual taint trace required for ssrf",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "data_flow_ssrf",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "tools/extension-screenshot/src/api.js",
+      "line": 63,
+      "description": "Manual taint trace required for ssrf",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "data_flow_ssrf",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "tools/extension-screenshot/src/background.js",
+      "line": 37,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "tools/extension-screenshot/src/capture.js",
+      "line": 87,
+      "description": "State/status model needs transition guard review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "state_machine_logic",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "tools/extension-screenshot/src/capture.js",
+      "line": 82,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P2",
+      "category": "manual_review_required",
+      "file": "web/server.go",
+      "line": 182,
+      "description": "Concurrent execution needs shared-state/interleaving review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "race_condition_or_toctou",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "web/api/v2/handlers.go",
+      "line": 75,
+      "description": "State-changing or id-bearing route needs authorization scope review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "authorization_scope",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "web/api/v2/handlers.go",
+      "line": 76,
+      "description": "State-changing or id-bearing route needs authorization scope review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "authorization_scope",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "web/api/v2/handlers.go",
+      "line": 77,
+      "description": "State-changing or id-bearing route needs authorization scope review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "authorization_scope",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "web/api/v2/handlers.go",
+      "line": 96,
+      "description": "State-changing or id-bearing route needs authorization scope review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "authorization_scope",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "web/api/v2/handlers.go",
+      "line": 99,
+      "description": "State-changing or id-bearing route needs authorization scope review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "authorization_scope",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "web/api/v2/handlers.go",
+      "line": 100,
+      "description": "State-changing or id-bearing route needs authorization scope review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "authorization_scope",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "web/api/v2/handlers.go",
+      "line": 101,
+      "description": "State-changing or id-bearing route needs authorization scope review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "authorization_scope",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "web/api/v2/handlers.go",
+      "line": 102,
+      "description": "State-changing or id-bearing route needs authorization scope review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "authorization_scope",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "web/api/v2/handlers.go",
+      "line": 103,
+      "description": "State-changing or id-bearing route needs authorization scope review",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "authorization_scope",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    },
+    {
+      "severity": "P1",
+      "category": "manual_review_required",
+      "file": "web/api/v2/handlers.go",
+      "line": 662,
+      "description": "Manual taint trace required for path_traversal",
+      "suggestion": "AI agent must first verify this target by tracing the listed evidence. Escalate to human review only if the agent cannot close the chain.",
+      "review_class": "data_flow_path_traversal",
+      "verified": "NO",
+      "review_stage": "AI_AGENT_REVIEW_PENDING",
+      "ai_agent_verification_required": true,
+      "human_review_required_if_uncertain": true,
+      "manual_verification_required": true
+    }
+  ],
+  "total_findings": 51,
+  "severity_distribution": {
+    "P0": 0,
+    "P1": 34,
+    "P2": 17
+  }
+}

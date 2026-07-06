@@ -1,0 +1,817 @@
+{
+  "project_root": "D:/Project/Go_project/unimap-v2",
+  "frontend_api_calls": 27,
+  "backend_routes": 52,
+  "total_issues": 27,
+  "issue_type_distribution": {
+    "missing_backend_route": 27
+  },
+  "severity_distribution": {
+    "P0": 14,
+    "P1": 13
+  },
+  "frontend_calls_detail": [
+    {
+      "source": "skills\\unimap-cyber-recon\\src\\auth-coordinator.ts",
+      "method": "GET",
+      "path": "${this.config.serverUrl}/api/v2/engines",
+      "client": "axios"
+    },
+    {
+      "source": "skills\\unimap-cyber-recon\\src\\auth-coordinator.ts",
+      "method": "GET",
+      "path": "${this.config.serverUrl}/api/v2/engines",
+      "client": "axios"
+    },
+    {
+      "source": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "method": "POST",
+      "path": "${this.serverUrl}/api/v2/query",
+      "client": "axios"
+    },
+    {
+      "source": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "method": "POST",
+      "path": "${this.serverUrl}/api/v2/icp/query",
+      "client": "axios"
+    },
+    {
+      "source": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "method": "POST",
+      "path": "${this.serverUrl}/api/v2/pdtools/subfinder",
+      "client": "axios"
+    },
+    {
+      "source": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "method": "POST",
+      "path": "${this.serverUrl}/api/v2/pdtools/naabu",
+      "client": "axios"
+    },
+    {
+      "source": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "method": "POST",
+      "path": "${this.serverUrl}/api/v2/pdtools/httpx",
+      "client": "axios"
+    },
+    {
+      "source": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "method": "POST",
+      "path": "${this.serverUrl}/api/v2/pdtools/nuclei",
+      "client": "axios"
+    },
+    {
+      "source": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "method": "POST",
+      "path": "${this.serverUrl}/api/v2/pdtools/workflow",
+      "client": "axios"
+    },
+    {
+      "source": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "method": "GET",
+      "path": "${this.serverUrl}/api/v2/pdtools/tools",
+      "client": "axios"
+    },
+    {
+      "source": "tools\\extension-screenshot\\src\\capture.js",
+      "method": "GET",
+      "path": "about:blank",
+      "client": "jquery"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "GET",
+      "path": "/api/screenshot/set-mode",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "GET",
+      "path": "/api/screenshot/bridge/status",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "GET",
+      "path": "/api/cookies",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "GET",
+      "path": "/api/cdp/status",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "GET",
+      "path": "/api/cdp/connect",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "GET",
+      "path": "/api/cookies/import",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "GET",
+      "path": "/api/cookies/verify",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "GET",
+      "path": "/api/cookies",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "GET",
+      "path": "/api/cookies",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "GET",
+      "path": "/api/cookies/login-status?query=",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "GET",
+      "path": "/api/query",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "GET",
+      "path": "/api/screenshot/search-engine?engine=${encodeURIComponent(engine)}&query=${encodeURIComponent(query)}&query_id=${queryID}",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "GET",
+      "path": "/api/screenshot/batch-urls",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "POST",
+      "path": " },\n\t\t\t\tbody: JSON.stringify({ mode })\n\t\t\t}).then(resp => resp.json())\n\t\t\t\t.then(data => {\n\t\t\t\t\tconsole.log(",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "POST",
+      "path": "),\n\t\t\t",
+      "client": "fetch"
+    },
+    {
+      "source": "web\\static\\js\\main.js",
+      "method": "POST",
+      "path": " },\n\t\tbody: JSON.stringify({\n\t\t\turls: urls,\n\t\t\tbatch_id: batchID,\n\t\t\tconcurrency: 3  // 降低并发以减少内存占用\n\t\t})\n\t})\n\t.then(response => response.json())\n\t.then(data => {\n\t\tif (data.error) {\n\t\t\tstatusEl.textContent = `截图失败: ${data.error}`;\n\t\t\tshowMessage(data.error, ",
+      "client": "fetch"
+    }
+  ],
+  "backend_routes_detail": [
+    {
+      "source": "internal\\auth\\api_key_test.go",
+      "method": "GET",
+      "path": "X-API-Key-ID",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\auth\\api_key_test.go",
+      "method": "GET",
+      "path": "X-API-Key-ID",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\auth\\api_key_test.go",
+      "method": "GET",
+      "path": "X-API-Key-Permissions",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\auth\\api_key_test.go",
+      "method": "GET",
+      "path": "X-API-Key-ID",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\auth\\api_key_test.go",
+      "method": "GET",
+      "path": "X-API-Key-ID",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\auth\\api_key_test.go",
+      "method": "GET",
+      "path": "Content-Type",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\auth\\api_key_test.go",
+      "method": "GET",
+      "path": "Content-Type",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\auth\\middleware.go",
+      "method": "GET",
+      "path": "Authorization",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\auth\\middleware.go",
+      "method": "GET",
+      "path": "X-API-Key",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\auth\\middleware.go",
+      "method": "GET",
+      "path": "X-API-Key-ID",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\auth\\middleware.go",
+      "method": "GET",
+      "path": "X-API-Key-Permissions",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\icp\\client_test.go",
+      "method": "GET",
+      "path": "domain",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\icp\\client_test.go",
+      "method": "GET",
+      "path": "Authorization",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\plugin\\plugin_extra_test.go",
+      "method": "GET",
+      "path": "example-engine",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\plugin\\plugin_extra_test.go",
+      "method": "GET",
+      "path": "example-engine",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\plugin\\plugin_test.go",
+      "method": "GET",
+      "path": "example-engine",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\skill\\mcp_server.go",
+      "method": "ANY",
+      "path": "/mcp/v1/tools",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\skill\\mcp_server.go",
+      "method": "ANY",
+      "path": "/mcp/v1/tools",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\skill\\mcp_server.go",
+      "method": "ANY",
+      "path": "/mcp/v1/tools/{name}",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\skill\\mcp_server.go",
+      "method": "ANY",
+      "path": "/mcp/v1/execute",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\skill\\mcp_server.go",
+      "method": "ANY",
+      "path": "/mcp/v1/call",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\skill\\mcp_server.go",
+      "method": "ANY",
+      "path": "/mcp/v1/schema",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\skill\\mcp_server.go",
+      "method": "ANY",
+      "path": "/mcp/v1/schema/{name}",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\utils\\cache_test.go",
+      "method": "GET",
+      "path": "test-key",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\utils\\cache_test.go",
+      "method": "GET",
+      "path": "non-existent-key",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\utils\\cache_test.go",
+      "method": "GET",
+      "path": "expire-key",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\utils\\cache_test.go",
+      "method": "DELETE",
+      "path": "delete-key",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\utils\\cache_test.go",
+      "method": "GET",
+      "path": "delete-key",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\utils\\cache_test.go",
+      "method": "GET",
+      "path": "key1",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\utils\\cache_test.go",
+      "method": "GET",
+      "path": "key2",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\utils\\cache_test.go",
+      "method": "GET",
+      "path": "key1",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\utils\\cache_test.go",
+      "method": "GET",
+      "path": "key1",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\utils\\cache_test.go",
+      "method": "GET",
+      "path": "key1",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\verifier\\cache_test.go",
+      "method": "GET",
+      "path": "1.2.3.4",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\verifier\\cache_test.go",
+      "method": "GET",
+      "path": "1.2.3.4",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\verifier\\cache_test.go",
+      "method": "DELETE",
+      "path": "1.2.3.4",
+      "framework": "go_http"
+    },
+    {
+      "source": "internal\\verifier\\cache_test.go",
+      "method": "GET",
+      "path": "1.2.3.4",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\router.go",
+      "method": "ANY",
+      "path": "/api/v2/",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\router.go",
+      "method": "ANY",
+      "path": "/mcp/v1/",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\api\\v2\\handlers.go",
+      "method": "ANY",
+      "path": "/query",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\api\\v2\\handlers.go",
+      "method": "ANY",
+      "path": "/query/sync",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\api\\v2\\handlers.go",
+      "method": "ANY",
+      "path": "/quota",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\api\\v2\\handlers.go",
+      "method": "ANY",
+      "path": "/quota/{engine}",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\api\\v2\\handlers.go",
+      "method": "ANY",
+      "path": "/engines",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\api\\v2\\handlers.go",
+      "method": "ANY",
+      "path": "/health",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\api\\v2\\handlers.go",
+      "method": "ANY",
+      "path": "/icp/query",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\api\\v2\\handlers.go",
+      "method": "ANY",
+      "path": "/pdtools/subfinder",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\api\\v2\\handlers.go",
+      "method": "ANY",
+      "path": "/pdtools/naabu",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\api\\v2\\handlers.go",
+      "method": "ANY",
+      "path": "/pdtools/httpx",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\api\\v2\\handlers.go",
+      "method": "ANY",
+      "path": "/pdtools/nuclei",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\api\\v2\\handlers.go",
+      "method": "ANY",
+      "path": "/pdtools/workflow",
+      "framework": "go_http"
+    },
+    {
+      "source": "web\\api\\v2\\handlers.go",
+      "method": "ANY",
+      "path": "/pdtools/tools",
+      "framework": "go_http"
+    }
+  ],
+  "contract_issues": [
+    {
+      "type": "missing_backend_route",
+      "severity": "P0",
+      "frontend_file": "skills\\unimap-cyber-recon\\src\\auth-coordinator.ts",
+      "frontend_method": "GET",
+      "frontend_path": "${this.config.serverUrl}/api/v2/engines",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET ${this.config.serverUrl}/api/v2/engines but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P0",
+      "frontend_file": "skills\\unimap-cyber-recon\\src\\auth-coordinator.ts",
+      "frontend_method": "GET",
+      "frontend_path": "${this.config.serverUrl}/api/v2/engines",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET ${this.config.serverUrl}/api/v2/engines but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P0",
+      "frontend_file": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "frontend_method": "POST",
+      "frontend_path": "${this.serverUrl}/api/v2/query",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls POST ${this.serverUrl}/api/v2/query but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P0",
+      "frontend_file": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "frontend_method": "POST",
+      "frontend_path": "${this.serverUrl}/api/v2/icp/query",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls POST ${this.serverUrl}/api/v2/icp/query but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P0",
+      "frontend_file": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "frontend_method": "POST",
+      "frontend_path": "${this.serverUrl}/api/v2/pdtools/subfinder",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls POST ${this.serverUrl}/api/v2/pdtools/subfinder but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P0",
+      "frontend_file": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "frontend_method": "POST",
+      "frontend_path": "${this.serverUrl}/api/v2/pdtools/naabu",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls POST ${this.serverUrl}/api/v2/pdtools/naabu but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P0",
+      "frontend_file": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "frontend_method": "POST",
+      "frontend_path": "${this.serverUrl}/api/v2/pdtools/httpx",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls POST ${this.serverUrl}/api/v2/pdtools/httpx but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P0",
+      "frontend_file": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "frontend_method": "POST",
+      "frontend_path": "${this.serverUrl}/api/v2/pdtools/nuclei",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls POST ${this.serverUrl}/api/v2/pdtools/nuclei but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P0",
+      "frontend_file": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "frontend_method": "POST",
+      "frontend_path": "${this.serverUrl}/api/v2/pdtools/workflow",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls POST ${this.serverUrl}/api/v2/pdtools/workflow but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P0",
+      "frontend_file": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "frontend_method": "GET",
+      "frontend_path": "${this.serverUrl}/api/v2/pdtools/tools",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET ${this.serverUrl}/api/v2/pdtools/tools but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P0",
+      "frontend_file": "tools\\extension-screenshot\\src\\capture.js",
+      "frontend_method": "GET",
+      "frontend_path": "about:blank",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET about:blank but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P1",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "GET",
+      "frontend_path": "/api/screenshot/set-mode",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET /api/screenshot/set-mode but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P1",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "GET",
+      "frontend_path": "/api/screenshot/bridge/status",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET /api/screenshot/bridge/status but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P1",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "GET",
+      "frontend_path": "/api/cookies",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET /api/cookies but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P1",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "GET",
+      "frontend_path": "/api/cdp/status",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET /api/cdp/status but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P1",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "GET",
+      "frontend_path": "/api/cdp/connect",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET /api/cdp/connect but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P1",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "GET",
+      "frontend_path": "/api/cookies/import",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET /api/cookies/import but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P1",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "GET",
+      "frontend_path": "/api/cookies/verify",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET /api/cookies/verify but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P1",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "GET",
+      "frontend_path": "/api/cookies",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET /api/cookies but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P1",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "GET",
+      "frontend_path": "/api/cookies",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET /api/cookies but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P1",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "GET",
+      "frontend_path": "/api/cookies/login-status?query=",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET /api/cookies/login-status?query= but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P1",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "GET",
+      "frontend_path": "/api/query",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET /api/query but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P1",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "GET",
+      "frontend_path": "/api/screenshot/search-engine?engine=${encodeURIComponent(engine)}&query=${encodeURIComponent(query)}&query_id=${queryID}",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET /api/screenshot/search-engine?engine=${encodeURIComponent(engine)}&query=${encodeURIComponent(query)}&query_id=${queryID} but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P1",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "GET",
+      "frontend_path": "/api/screenshot/batch-urls",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls GET /api/screenshot/batch-urls but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P0",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "POST",
+      "frontend_path": " },\n\t\t\t\tbody: JSON.stringify({ mode })\n\t\t\t}).then(resp => resp.json())\n\t\t\t\t.then(data => {\n\t\t\t\t\tconsole.log(",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls POST  },\n\t\t\t\tbody: JSON.stringify({ mode })\n\t\t\t}).then(resp => resp.json())\n\t\t\t\t.then(data => {\n\t\t\t\t\tconsole.log( but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P0",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "POST",
+      "frontend_path": "),\n\t\t\t",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls POST ),\n\t\t\t but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    },
+    {
+      "type": "missing_backend_route",
+      "severity": "P0",
+      "frontend_file": "web\\static\\js\\main.js",
+      "frontend_method": "POST",
+      "frontend_path": " },\n\t\tbody: JSON.stringify({\n\t\t\turls: urls,\n\t\t\tbatch_id: batchID,\n\t\t\tconcurrency: 3  // 降低并发以减少内存占用\n\t\t})\n\t})\n\t.then(response => response.json())\n\t.then(data => {\n\t\tif (data.error) {\n\t\t\tstatusEl.textContent = `截图失败: ${data.error}`;\n\t\t\tshowMessage(data.error, ",
+      "backend_file": null,
+      "backend_method": null,
+      "backend_path": null,
+      "description": "Frontend calls POST  },\n\t\tbody: JSON.stringify({\n\t\t\turls: urls,\n\t\t\tbatch_id: batchID,\n\t\t\tconcurrency: 3  // 降低并发以减少内存占用\n\t\t})\n\t})\n\t.then(response => response.json())\n\t.then(data => {\n\t\tif (data.error) {\n\t\t\tstatusEl.textContent = `截图失败: ${data.error}`;\n\t\t\tshowMessage(data.error,  but no matching backend route found",
+      "suggestion": "Implement the backend endpoint or remove the frontend call"
+    }
+  ]
+}

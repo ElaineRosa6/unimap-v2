@@ -1,0 +1,33 @@
+# Target configuration for QA Security Audit
+github_url: "https://github.com/ElaineRosa6/unimap-v2"
+commit: "c304046"
+branch: "main"
+
+# Source configuration
+source_root: .
+entry_points:
+  - "cmd/"
+  - "web/server.go"
+  - "web/router.go"
+  - "web/api/v2/"
+
+# Build and test commands
+build_command: "go build ./..."
+test_command: "go test ./..."
+
+# Focus areas
+focus_areas:
+  - "Authentication module (internal/auth/) — API key encryption, token validation"
+  - "ICP client (internal/icp/) — SSRF risk in URL fetching"
+  - "PD tools (internal/pdtools/) — command injection in tool execution"
+  - "Proxy module (internal/proxy/) — proxy pool management and security"
+  - "Web server (web/) — HTTP handler security, CORS, rate limiting"
+  - "Engine adapters (internal/adapter/) — external API key handling"
+
+# Attack surface description
+attack_surface: |
+  Go-based cyber-space asset reconnaissance proxy (v2.0 rewrite).
+  Entry points: HTTP REST API endpoints (admin + user-facing), external engine API integrations.
+  External dependencies: Redis (optional), third-party security engines (Shodan, Fofa, Quake, Hunter, ZoomEye).
+  Authentication: API key-based auth with AES-256 encryption, admin credentials.
+  Tools: Integrates pdtools (nuclei, httpx, naabu, subfinder, dnsx, uncover) for active scanning.

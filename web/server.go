@@ -2,16 +2,11 @@ package web
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
-	"html/template"
 	"time"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/auth"
@@ -24,11 +19,10 @@ import (
 	"github.com/ElaineRosa6/unimap-v2/internal/skill"
 )
 
-// Server Web服务器
+// Server HTTP 服务器（纯 API 服务，无 Web UI）
 type Server struct {
 	port           int
 	httpServer     *http.Server
-	templates      *template.Template
 	config         *config.Config
 	configManager  *config.Manager
 	v2QueryService *service.V2QueryService
@@ -41,39 +35,8 @@ type Server struct {
 	startTime      time.Time
 }
 
-// NewServer 创建Web服务器
+// NewServer 创建 HTTP 服务器
 func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Server, error) {
-	webRoot, err := resolveWebRoot()
-	if err != nil {
-		return nil, err
-	}
-
-	funcMap := template.FuncMap{
-		"mul": func(a, b float64) float64 { return a * b },
-		"div": func(a, b float64) float64 {
-			if b == 0 { return 0 }
-			return a / b
-		},
-		"float": func(a int) float64 { return float64(a) },
-		"join":  func(elems []string, sep string) string { return strings.Join(elems, sep) },
-		"dict": func(values ...interface{}) map[string]interface{} {
-			d := make(map[string]interface{})
-			for i := 0; i < len(values)-1; i += 2 {
-				key, ok := values[i].(string)
-				if ok {
-					d[key] = values[i+1]
-				}
-			}
-			return d
-		},
-	}
-
-	tmpl := template.New("").Funcs(funcMap)
-	templates, err := tmpl.ParseGlob(filepath.Join(webRoot, "templates", "*.html"))
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse templates: %w", err)
-	}
-
 	// 初始化引擎注册表
 	engineRegistry := engine.NewEngineRegistry()
 	if cfg.Engines.Fofa.Enabled {
@@ -156,7 +119,6 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 
 	srv := &Server{
 		port:           port,
-		templates:      templates,
 		config:         cfg,
 		configManager:  cfgManager,
 		v2QueryService: v2QueryService,
@@ -170,60 +132,6 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 	}
 
 	return srv, nil
-}
-
-func resolveWebRoot() (string, error) {
-	if env := strings.TrimSpace(os.Getenv("UNIMAP_WEB_ROOT")); env != "" {
-		if isWebRoot(env) {
-			return env, nil
-		}
-		return "", fmt.Errorf("UNIMAP_WEB_ROOT=%s is not valid", env)
-	}
-
-	candidates := []string{".", "./web"}
-	for _, c := range candidates {
-		if isWebRoot(c) {
-			return c, nil
-		}
-	}
-
-	return ".", nil
-}
-
-func isWebRoot(dir string) bool {
-	tmplDir := filepath.Join(dir, "templates")
-	staticDir := filepath.Join(dir, "static")
-	if st, err := os.Stat(tmplDir); err != nil || !st.IsDir() {
-		return false
-	}
-	if st, err := os.Stat(staticDir); err != nil || !st.IsDir() {
-		return false
-	}
-	return true
-}
-
-func generateCSPNonce() string {
-	buf := make([]byte, 16)
-	if _, err := rand.Read(buf); err != nil {
-		return fmt.Sprintf("%d", time.Now().UnixNano())
-	}
-	return base64.RawURLEncoding.EncodeToString(buf)
-}
-
-type contextKey string
-
-const cspNonceKey contextKey = "csp_nonce"
-
-func securityMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		nonce := generateCSPNonce()
-		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy",
-			fmt.Sprintf("default-src 'self'; script-src 'self' 'nonce-%s'; style-src 'self' 'unsafe-inline'", nonce))
-		ctx := context.WithValue(r.Context(), cspNonceKey, nonce)
-		next.ServeHTTP(w, r.WithContext(ctx))
-	})
 }
 
 func corsMiddleware(allowedOrigins []string, allowedMethods []string, allowedHeaders []string, allowCredentials bool, maxAge int) func(http.Handler) http.Handler {
@@ -265,7 +173,7 @@ func corsMiddleware(allowedOrigins []string, allowedMethods []string, allowedHea
 
 func rateLimitMiddleware(requestsPerWindow int, windowSeconds int) func(http.Handler) http.Handler {
 	type clientInfo struct {
-		count    int
+		count      int
 		windowStart time.Time
 	}
 	clients := make(map[string]*clientInfo)
@@ -324,13 +232,12 @@ func rateLimitMiddleware(requestsPerWindow int, windowSeconds int) func(http.Han
 	}
 }
 
-// Start 启动Web服务器
+// Start 启动 HTTP 服务器
 func (s *Server) Start() error {
 	router := NewRouter(s)
 	mux := router.RegisterRoutes()
 
-	handler := securityMiddleware(mux)
-	handler = requestIDMiddleware(handler)
+	handler := requestIDMiddleware(mux)
 
 	if s.config != nil && s.config.Web.RateLimit.Enabled {
 		handler = rateLimitMiddleware(
@@ -362,7 +269,7 @@ func (s *Server) Start() error {
 		IdleTimeout:       120 * time.Second,
 	}
 
-	logger.Infof("Web server started at %s", addr)
+	logger.Infof("HTTP server started at %s", addr)
 	return s.httpServer.ListenAndServe()
 }
 

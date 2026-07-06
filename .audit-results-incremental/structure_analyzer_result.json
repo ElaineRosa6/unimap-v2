@@ -1,0 +1,1272 @@
+{
+  "project_root": "D:/Project/Go_project/unimap-v2",
+  "languages": {
+    "YAML": 5,
+    "Shell": 10,
+    "Go": 135,
+    "JSON": 4,
+    "TypeScript": 5,
+    "JavaScript": 5
+  },
+  "frameworks": [
+    {
+      "name": "Go Module",
+      "version": "N/A"
+    }
+  ],
+  "total_files": 196,
+  "file_type_distribution": {
+    "no_ext": 3,
+    ".example": 2,
+    ".yml": 2,
+    ".bat": 1,
+    ".sh": 10,
+    ".mod": 1,
+    ".sum": 1,
+    ".conf": 1,
+    ".md": 16,
+    ".yaml": 3,
+    ".exe": 1,
+    ".go": 135,
+    ".ps1": 6,
+    ".json": 4,
+    ".ts": 5,
+    ".js": 5
+  },
+  "config_files": [
+    ".\\docker-compose.yml",
+    ".\\Dockerfile",
+    ".\\go.mod",
+    ".\\go.sum",
+    ".\\nginx.conf",
+    "skills\\unimap-cyber-recon\\package.json",
+    "skills\\unimap-cyber-recon\\tsconfig.json"
+  ],
+  "structural_issues": [
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'cmd\\unimap-web' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'cmd\\unimap-web'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\adapter' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\adapter'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\annotator' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\annotator'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\appversion' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\appversion'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\auth' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\auth'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\config' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\config'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\engine' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\engine'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\error' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\error'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\executor' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\executor'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\grayrelease' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\grayrelease'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\icp' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\icp'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\logger' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\logger'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\metrics' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\metrics'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\model' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\model'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\pdtools' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\pdtools'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\plugin' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\plugin'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\plugin\\processors' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\plugin\\processors'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\processor' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\processor'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\proxy' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\proxy'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\requestid' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\requestid'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\router' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\router'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\service' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\service'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\skill' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\skill'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\utils' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\utils'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\utils\\circuitbreaker' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\utils\\circuitbreaker'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\utils\\codequality' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\utils\\codequality'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\utils\\degradation' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\utils\\degradation'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\utils\\memory' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\utils\\memory'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\utils\\objectpool' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\utils\\objectpool'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\utils\\resourcepool' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\utils\\resourcepool'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\utils\\workerpool' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\utils\\workerpool'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'internal\\verifier' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'internal\\verifier'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'skills\\unimap-cyber-recon\\src' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'skills\\unimap-cyber-recon\\src'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'tools\\extension-screenshot\\src' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'tools\\extension-screenshot\\src'"
+    },
+    {
+      "severity": "P2",
+      "category": "testing",
+      "issue": "Source directory 'web\\api\\v2' has no sibling or nested test directory",
+      "impact": "Code in this directory is likely untested",
+      "suggestion": "Add tests/ or __tests__/ alongside 'web\\api\\v2'"
+    },
+    {
+      "file": null,
+      "line": null,
+      "severity": "P2",
+      "category": "god_module",
+      "description": "Module 'logger' is imported by 20 files (threshold 20) — god-module / change-magnet",
+      "suggestion": "Split the module into cohesive submodules. A module imported everywhere has accumulated unrelated responsibilities and changes ripple across the codebase",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "module": "logger",
+      "importer_count": 20
+    },
+    {
+      "file": null,
+      "line": null,
+      "severity": "P2",
+      "category": "god_module",
+      "description": "Module 'model' is imported by 40 files (threshold 20) — god-module / change-magnet",
+      "suggestion": "Split the module into cohesive submodules. A module imported everywhere has accumulated unrelated responsibilities and changes ripple across the codebase",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "module": "model",
+      "importer_count": 40
+    },
+    {
+      "file": null,
+      "line": null,
+      "severity": "P2",
+      "category": "god_module",
+      "description": "Module 'sync' is imported by 41 files (threshold 20) — god-module / change-magnet",
+      "suggestion": "Split the module into cohesive submodules. A module imported everywhere has accumulated unrelated responsibilities and changes ripple across the codebase",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "module": "sync",
+      "importer_count": 41
+    },
+    {
+      "file": null,
+      "line": null,
+      "severity": "P2",
+      "category": "god_module",
+      "description": "Module 'testing' is imported by 42 files (threshold 20) — god-module / change-magnet",
+      "suggestion": "Split the module into cohesive submodules. A module imported everywhere has accumulated unrelated responsibilities and changes ripple across the codebase",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "module": "testing",
+      "importer_count": 42
+    }
+  ],
+  "has_frontend": false,
+  "has_backend": true,
+  "has_dockerfile": true,
+  "has_ci_cd": true,
+  "has_tests": true,
+  "test_dirs": [
+    "tests"
+  ],
+  "dependency_graph": {
+    "cmd\\unimap-web\\main.go": [
+      "config",
+      "flag",
+      "fmt",
+      "logger",
+      "os",
+      "signal",
+      "syscall",
+      "web"
+    ],
+    "internal\\adapter\\adapter.go": [
+      "model"
+    ],
+    "internal\\adapter\\fofa.go": [
+      "base64",
+      "fmt",
+      "json",
+      "logger",
+      "model",
+      "time",
+      "url",
+      "utils",
+      "v2"
+    ],
+    "internal\\adapter\\hunter.go": [
+      "base64",
+      "fmt",
+      "json",
+      "logger",
+      "model",
+      "strings",
+      "time",
+      "url",
+      "utils",
+      "v2"
+    ],
+    "internal\\adapter\\orchestrator.go": [
+      "context",
+      "fmt",
+      "logger",
+      "metrics",
+      "model",
+      "strings",
+      "sync",
+      "time",
+      "utils",
+      "workerpool"
+    ],
+    "internal\\adapter\\orchestrator_circuit_test.go": [
+      "context",
+      "fmt",
+      "model",
+      "sync",
+      "testing",
+      "time"
+    ],
+    "internal\\adapter\\orchestrator_test.go": [
+      "context",
+      "fmt",
+      "model",
+      "sync",
+      "testing"
+    ],
+    "internal\\adapter\\quake.go": [
+      "fmt",
+      "json",
+      "logger",
+      "model",
+      "strings",
+      "time",
+      "utils",
+      "v2"
+    ],
+    "internal\\adapter\\shodan.go": [
+      "fmt",
+      "json",
+      "model",
+      "time",
+      "url",
+      "utils",
+      "v2"
+    ],
+    "internal\\adapter\\zoomeye.go": [
+      "base64",
+      "fmt",
+      "json",
+      "logger",
+      "model",
+      "strconv",
+      "strings",
+      "time",
+      "utils",
+      "v2"
+    ],
+    "internal\\annotator\\engine.go": [
+      "model"
+    ],
+    "internal\\annotator\\engine_test.go": [
+      "annotator",
+      "assert",
+      "model",
+      "testing",
+      "time"
+    ],
+    "internal\\appversion\\appversion.go": [
+      "fmt"
+    ],
+    "internal\\auth\\api_key.go": [
+      "atomic",
+      "base64",
+      "error",
+      "errors",
+      "filepath",
+      "fmt",
+      "hex",
+      "hmac",
+      "json",
+      "logger",
+      "os",
+      "rand",
+      "sha256",
+      "sync",
+      "time"
+    ],
+    "internal\\auth\\api_key_test.go": [
+      "context",
+      "error",
+      "filepath",
+      "http",
+      "httptest",
+      "os",
+      "strings",
+      "testing",
+      "time"
+    ],
+    "internal\\auth\\browser_login.go": [
+      "chromedp",
+      "context",
+      "fmt",
+      "network",
+      "strings",
+      "time"
+    ],
+    "internal\\auth\\middleware.go": [
+      "context",
+      "http",
+      "json",
+      "strings"
+    ],
+    "internal\\auth\\permission.go": [
+      "error",
+      "sync"
+    ],
+    "internal\\auth\\permission_test.go": [
+      "testing"
+    ],
+    "internal\\auth\\v2_auth.go": [
+      "aes",
+      "base64",
+      "cipher",
+      "context",
+      "engine",
+      "fmt",
+      "io",
+      "rand",
+      "sync",
+      "time"
+    ],
+    "internal\\config\\config.go": [
+      "atomic",
+      "bcrypt",
+      "big",
+      "filepath",
+      "fmt",
+      "os",
+      "rand",
+      "strings",
+      "yaml.v3"
+    ],
+    "internal\\config\\config_coverage_test.go": [
+      "assert",
+      "filepath",
+      "os",
+      "testing"
+    ],
+    "internal\\config\\config_test.go": [
+      "assert",
+      "os",
+      "testing"
+    ],
+    "internal\\config\\cookies.go": [
+      "json",
+      "strings"
+    ],
+    "internal\\config\\defaults.go": [
+      "fmt",
+      "strings"
+    ],
+    "internal\\config\\env.go": [
+      "os",
+      "strings"
+    ],
+    "internal\\config\\hot_update.go": [
+      "fmt",
+      "logger",
+      "sync",
+      "time",
+      "yaml.v3"
+    ],
+    "internal\\config\\hot_update_test.go": [
+      "filepath",
+      "os",
+      "testing",
+      "time"
+    ],
+    "internal\\config\\validation.go": [
+      "fmt",
+      "strings"
+    ],
+    "internal\\config\\watcher.go": [
+      "fmt",
+      "hex",
+      "json",
+      "os",
+      "sha256",
+      "time"
+    ],
+    "internal\\engine\\adapter.go": [
+      "context",
+      "model",
+      "time"
+    ],
+    "internal\\engine\\errors.go": [
+      "errors"
+    ],
+    "internal\\engine\\fofa.go": [
+      "base64",
+      "context",
+      "fmt",
+      "http",
+      "model",
+      "time",
+      "url",
+      "v2"
+    ],
+    "internal\\engine\\hunter.go": [
+      "base64",
+      "context",
+      "fmt",
+      "http",
+      "model",
+      "time",
+      "v2"
+    ],
+    "internal\\engine\\quake.go": [
+      "context",
+      "fmt",
+      "http",
+      "model",
+      "time",
+      "v2"
+    ],
+    "internal\\engine\\registry_test.go": [
+      "assert",
+      "engine",
+      "testing"
+    ],
+    "internal\\engine\\shodan.go": [
+      "context",
+      "fmt",
+      "http",
+      "model",
+      "time",
+      "v2"
+    ],
+    "internal\\engine\\zoomeye.go": [
+      "context",
+      "fmt",
+      "http",
+      "model",
+      "time",
+      "v2"
+    ],
+    "internal\\error\\error.go": [
+      "fmt",
+      "runtime",
+      "strings"
+    ],
+    "internal\\executor\\executor.go": [
+      "context",
+      "engine",
+      "fmt",
+      "model",
+      "processor",
+      "sync",
+      "time"
+    ],
+    "internal\\executor\\mode.go": [
+      "time"
+    ],
+    "internal\\grayrelease\\gray_release.go": [
+      "fmt",
+      "sync",
+      "time"
+    ],
+    "internal\\grayrelease\\gray_release_test.go": [
+      "fmt",
+      "sync",
+      "testing",
+      "time"
+    ],
+    "internal\\icp\\client.go": [
+      "context",
+      "fmt",
+      "http",
+      "io",
+      "json",
+      "net",
+      "regexp",
+      "strings",
+      "time",
+      "url"
+    ],
+    "internal\\icp\\client_test.go": [
+      "context",
+      "http",
+      "httptest",
+      "json",
+      "testing"
+    ],
+    "internal\\logger\\alert_hook.go": [
+      "sync",
+      "time"
+    ],
+    "internal\\logger\\alert_hook_test.go": [
+      "sync",
+      "testing",
+      "time"
+    ],
+    "internal\\logger\\logger.go": [
+      "atomic",
+      "context",
+      "error",
+      "filepath",
+      "lumberjack",
+      "os",
+      "requestid",
+      "strings",
+      "sync",
+      "time",
+      "zap",
+      "zapcore"
+    ],
+    "internal\\logger\\logger_extra_test.go": [
+      "assert",
+      "bytes",
+      "context",
+      "filepath",
+      "os",
+      "testing",
+      "time",
+      "zap",
+      "zapcore"
+    ],
+    "internal\\logger\\logger_test.go": [
+      "assert",
+      "bytes",
+      "os",
+      "testing",
+      "zap",
+      "zapcore"
+    ],
+    "internal\\metrics\\metrics.go": [
+      "prometheus",
+      "runtime",
+      "strconv",
+      "time"
+    ],
+    "internal\\model\\unimap.go": [],
+    "internal\\model\\v2_asset.go": [
+      "time"
+    ],
+    "internal\\pdtools\\dnsx.go": [
+      "context",
+      "fmt",
+      "strings"
+    ],
+    "internal\\pdtools\\httpx.go": [
+      "context",
+      "exec",
+      "fmt",
+      "strings",
+      "time"
+    ],
+    "internal\\pdtools\\manager.go": [
+      "context",
+      "exec",
+      "fmt",
+      "strings",
+      "time"
+    ],
+    "internal\\pdtools\\manager_test.go": [
+      "context",
+      "testing"
+    ],
+    "internal\\pdtools\\naabu.go": [
+      "context",
+      "fmt",
+      "strings"
+    ],
+    "internal\\pdtools\\nuclei.go": [
+      "context",
+      "fmt",
+      "strings"
+    ],
+    "internal\\pdtools\\subfinder.go": [
+      "context",
+      "fmt",
+      "strings"
+    ],
+    "internal\\pdtools\\tools.go": [
+      "context",
+      "fmt",
+      "strings"
+    ],
+    "internal\\pdtools\\uncover.go": [
+      "context",
+      "fmt",
+      "strings"
+    ],
+    "internal\\pdtools\\validate.go": [
+      "fmt",
+      "regexp",
+      "strings"
+    ],
+    "internal\\pdtools\\workflow.go": [
+      "context",
+      "fmt",
+      "time"
+    ],
+    "internal\\plugin\\example_engine_plugin.go": [
+      "atomic",
+      "context",
+      "fmt",
+      "model"
+    ],
+    "internal\\plugin\\hooks.go": [
+      "fmt",
+      "sync"
+    ],
+    "internal\\plugin\\manager.go": [
+      "context",
+      "fmt",
+      "logger",
+      "model",
+      "sort",
+      "sync",
+      "time"
+    ],
+    "internal\\plugin\\plugin.go": [
+      "context",
+      "fmt",
+      "model",
+      "sync"
+    ],
+    "internal\\plugin\\plugin_extra_test.go": [
+      "context",
+      "model",
+      "testing"
+    ],
+    "internal\\plugin\\plugin_test.go": [
+      "context",
+      "model",
+      "testing"
+    ],
+    "internal\\plugin\\processors\\processors.go": [
+      "context",
+      "fmt",
+      "model",
+      "plugin",
+      "strings"
+    ],
+    "internal\\plugin\\processors\\validation.go": [
+      "context",
+      "fmt",
+      "model",
+      "net",
+      "plugin",
+      "regexp",
+      "strings"
+    ],
+    "internal\\processor\\processor.go": [
+      "model",
+      "sort",
+      "sync",
+      "time"
+    ],
+    "internal\\processor\\processor_test.go": [
+      "fmt",
+      "model",
+      "testing",
+      "time"
+    ],
+    "internal\\processor\\types.go": [
+      "model",
+      "time"
+    ],
+    "internal\\proxy\\manager.go": [
+      "fmt",
+      "http",
+      "sync",
+      "url"
+    ],
+    "internal\\proxy\\manager_test.go": [
+      "testing"
+    ],
+    "internal\\requestid\\requestid.go": [
+      "atomic",
+      "context",
+      "hex",
+      "rand",
+      "strings",
+      "time"
+    ],
+    "internal\\requestid\\requestid_test.go": [
+      "context",
+      "strings",
+      "testing"
+    ],
+    "internal\\router\\query.go": [
+      "annotator",
+      "auth",
+      "context",
+      "engine",
+      "fmt",
+      "model",
+      "sync",
+      "time",
+      "verifier"
+    ],
+    "internal\\service\\service_extra_test.go": [
+      "atomic",
+      "config",
+      "context",
+      "model",
+      "sync",
+      "testing"
+    ],
+    "internal\\service\\unified_service.go": [
+      "adapter",
+      "config",
+      "context",
+      "fmt",
+      "hex",
+      "logger",
+      "metrics",
+      "model",
+      "plugin",
+      "runtime",
+      "sha256",
+      "sort",
+      "strings",
+      "sync",
+      "time",
+      "utils"
+    ],
+    "internal\\service\\unified_service_test.go": [
+      "adapter",
+      "config",
+      "context",
+      "model",
+      "strings",
+      "testing",
+      "time"
+    ],
+    "internal\\service\\v2_query_service.go": [
+      "context",
+      "engine",
+      "fmt",
+      "model",
+      "strings",
+      "sync"
+    ],
+    "internal\\skill\\mcp_server.go": [
+      "context",
+      "fmt",
+      "http",
+      "json",
+      "mux",
+      "strings"
+    ],
+    "internal\\skill\\skill.go": [
+      "context",
+      "time"
+    ],
+    "internal\\utils\\cache.go": [
+      "context",
+      "fmt",
+      "hex",
+      "json",
+      "logger",
+      "md5",
+      "model",
+      "strings",
+      "sync",
+      "time",
+      "v9"
+    ],
+    "internal\\utils\\cache_strategy.go": [
+      "fmt",
+      "logger",
+      "strings",
+      "sync",
+      "time"
+    ],
+    "internal\\utils\\cache_strategy_extra_test.go": [
+      "strings",
+      "testing",
+      "time"
+    ],
+    "internal\\utils\\cache_strategy_test.go": [
+      "testing",
+      "time"
+    ],
+    "internal\\utils\\cache_test.go": [
+      "model",
+      "testing",
+      "time"
+    ],
+    "internal\\utils\\concurrent.go": [
+      "atomic",
+      "context",
+      "sync",
+      "time"
+    ],
+    "internal\\utils\\http_client.go": [
+      "bytes",
+      "errors",
+      "http",
+      "io",
+      "net",
+      "strings",
+      "sync",
+      "time",
+      "url"
+    ],
+    "internal\\utils\\http_client_test.go": [
+      "errors",
+      "http",
+      "testing",
+      "time"
+    ],
+    "internal\\utils\\object_pool.go": [
+      "model",
+      "sync"
+    ],
+    "internal\\utils\\object_pool_test.go": [
+      "model",
+      "sync",
+      "testing"
+    ],
+    "internal\\utils\\retry.go": [
+      "fmt",
+      "rand",
+      "strings",
+      "time"
+    ],
+    "internal\\utils\\retry_test.go": [
+      "errors",
+      "testing",
+      "time"
+    ],
+    "internal\\utils\\shutdown.go": [
+      "context",
+      "logger",
+      "os",
+      "signal",
+      "sync",
+      "syscall",
+      "time"
+    ],
+    "internal\\utils\\shutdown_test.go": [
+      "context",
+      "sync",
+      "testing",
+      "time"
+    ],
+    "internal\\utils\\shutdown_unix.go": [
+      "signal",
+      "syscall"
+    ],
+    "internal\\utils\\validation.go": [
+      "bluemonday",
+      "error",
+      "http",
+      "regexp",
+      "strconv",
+      "strings",
+      "url",
+      "utf8"
+    ],
+    "internal\\utils\\validation_extra_test.go": [
+      "strings",
+      "testing"
+    ],
+    "internal\\utils\\validation_test.go": [
+      "strings",
+      "testing"
+    ],
+    "internal\\utils\\circuitbreaker\\circuit_breaker.go": [
+      "logger",
+      "sync",
+      "time"
+    ],
+    "internal\\utils\\circuitbreaker\\circuit_breaker_test.go": [
+      "testing",
+      "time"
+    ],
+    "internal\\utils\\codequality\\codequality_test.go": [
+      "filepath",
+      "os",
+      "testing"
+    ],
+    "internal\\utils\\codequality\\complexity.go": [
+      "ast",
+      "filepath",
+      "logger",
+      "os",
+      "parser",
+      "strings",
+      "token"
+    ],
+    "internal\\utils\\codequality\\coverage.go": [
+      "exec",
+      "filepath",
+      "fmt",
+      "json",
+      "logger",
+      "os",
+      "strings"
+    ],
+    "internal\\utils\\degradation\\degradation.go": [
+      "logger",
+      "sync",
+      "time"
+    ],
+    "internal\\utils\\degradation\\degradation_test.go": [
+      "testing",
+      "time"
+    ],
+    "internal\\utils\\memory\\memory_monitor.go": [
+      "logger",
+      "runtime",
+      "sync",
+      "time"
+    ],
+    "internal\\utils\\memory\\memory_monitor_test.go": [
+      "testing",
+      "time"
+    ],
+    "internal\\utils\\objectpool\\errors.go": [
+      "errors"
+    ],
+    "internal\\utils\\objectpool\\object_pool.go": [
+      "logger",
+      "sync",
+      "time"
+    ],
+    "internal\\utils\\objectpool\\object_pool_test.go": [
+      "errors",
+      "fmt",
+      "testing",
+      "time"
+    ],
+    "internal\\utils\\resourcepool\\errors.go": [
+      "errors"
+    ],
+    "internal\\utils\\resourcepool\\http_pool.go": [
+      "fmt",
+      "http",
+      "sync",
+      "time"
+    ],
+    "internal\\utils\\resourcepool\\pool.go": [
+      "atomic",
+      "errors",
+      "sync",
+      "time"
+    ],
+    "internal\\utils\\resourcepool\\pool_test.go": [
+      "fmt",
+      "sync",
+      "testing",
+      "time"
+    ],
+    "internal\\utils\\resourcepool\\resourcepool_integration_test.go": [
+      "http",
+      "testing",
+      "time"
+    ],
+    "internal\\utils\\resourcepool\\utils.go": [
+      "hex",
+      "rand",
+      "time"
+    ],
+    "internal\\utils\\workerpool\\workerpool.go": [
+      "atomic",
+      "sync",
+      "time"
+    ],
+    "internal\\utils\\workerpool\\workerpool_test.go": [
+      "atomic",
+      "errors",
+      "testing",
+      "time"
+    ],
+    "internal\\verifier\\cache.go": [
+      "model",
+      "sync",
+      "time"
+    ],
+    "internal\\verifier\\cache_test.go": [
+      "assert",
+      "model",
+      "testing",
+      "time",
+      "verifier"
+    ],
+    "internal\\verifier\\port.go": [
+      "context",
+      "fmt",
+      "model",
+      "net",
+      "regexp",
+      "strings",
+      "sync",
+      "time",
+      "tls"
+    ],
+    "skills\\unimap-cyber-recon\\src\\auth-coordinator.ts": [
+      "axios"
+    ],
+    "skills\\unimap-cyber-recon\\src\\index.ts": [
+      "axios"
+    ],
+    "skills\\unimap-cyber-recon\\src\\query-decision.ts": [],
+    "skills\\unimap-cyber-recon\\src\\quota-manager.ts": [
+      "fs",
+      "path"
+    ],
+    "skills\\unimap-cyber-recon\\src\\types.ts": [],
+    "tests\\ai_accuracy_test.go": [
+      "bytes",
+      "fmt",
+      "http",
+      "httptest",
+      "io",
+      "json",
+      "os",
+      "testing"
+    ],
+    "tools\\extension-screenshot\\src\\api.js": [],
+    "tools\\extension-screenshot\\src\\background.js": [],
+    "tools\\extension-screenshot\\src\\capture.js": [],
+    "tools\\extension-screenshot\\src\\pairing.js": [],
+    "tools\\extension-screenshot\\src\\storage.js": [],
+    "web\\middleware_requestid.go": [
+      "http",
+      "requestid"
+    ],
+    "web\\middleware_requestid_test.go": [
+      "http",
+      "httptest",
+      "requestid",
+      "testing"
+    ],
+    "web\\router.go": [
+      "http",
+      "mux",
+      "v2"
+    ],
+    "web\\server.go": [
+      "auth",
+      "config",
+      "context",
+      "engine",
+      "fmt",
+      "http",
+      "icp",
+      "json",
+      "logger",
+      "pdtools",
+      "service",
+      "skill",
+      "strings",
+      "sync",
+      "time"
+    ],
+    "web\\skill_adapters.go": [
+      "context",
+      "engine",
+      "fmt",
+      "service"
+    ],
+    "web\\api\\v2\\handlers.go": [
+      "auth",
+      "engine",
+      "executor",
+      "http",
+      "icp",
+      "json",
+      "mux",
+      "pdtools",
+      "processor",
+      "service",
+      "time"
+    ],
+    "web\\api\\v2\\response.go": [
+      "engine",
+      "executor",
+      "processor"
+    ]
+  }
+}

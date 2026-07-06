@@ -31,19 +31,22 @@ Agent 在任务执行过程中发现的条目应遵循以下格式：
 
 ## 条目
 
-[UniMap 当前构建入口缺失]
-- Date: 2026-05-11
-- Context: Agent 在执行 UniMap v2 实现评估时发现
+[UniMap v2 构建入口缺失 - 未解决]
+- Date: 2026-05-11 (发现) / 2026-06-11 (验证仍存在)
+- Context: Agent 在执行 UniMap v2 实现审查时发现，截至 2026-06-11 仍未修复
 - Category: 构建方法
 - Instructions:
-  - 当前仓库的 `build.sh` 和 `Dockerfile` 都依赖 `./cmd/unimap-web`，但仓库没有 `cmd/` 目录和 `func main` 入口；后续构建修复应优先补齐或调整主程序入口。
+  - 仓库仍缺少 `cmd/` 目录和 `func main` 入口，`build.sh` 和 `Dockerfile` 依赖 `./cmd/unimap-web` 但对应文件不存在。
+  - 实现审查文档（.monkeycode/docs/unimap-v2-implementation-review.md）声称已修复，但实际未提交到仓库。
 
-[UniMap v2 与 v1 查询链路并存]
-- Date: 2026-05-11
-- Context: Agent 在执行 UniMap v2 实现评估时发现
+[UniMap v1/UQL 链路已废弃]
+- Date: 2026-05-14 (废弃) / 2026-05-11 (初始发现)
+- Context: Agent 在执行 v2 收敛推进时完成
 - Category: 代码结构
 - Instructions:
-  - 当前项目同时存在 `internal/engine/*` 的 v2 引擎接口和 `internal/adapter/*`、`internal/core/unimap/*`、`internal/plugin/*` 的 v1/UQL 链路；按 v2 文档推进时应优先收敛到 LLM 生成引擎原生查询、Go 执行查询的结构。
+  - v1/UQL 相关组件（parser.go, UQLNode, UQLAST, EnginePlugin.Translate, QueryRouter.Decide）已添加 DEPRECATED 注释。
+  - `V2QueryService` 完全不依赖 UQL 组件，支持 native queries map 和 single query with engines 两种格式。
+  - 迁移计划文档：`.monkeycode/docs/v1-v2-migration-plan.md`。
 
 [MCP Server 与 Skill 层桥接适配器]
 - Date: 2026-05-15
@@ -90,3 +93,32 @@ Agent 在任务执行过程中发现的条目应遵循以下格式：
   - 后续计划集成 Go 库：subfinder、naabu、httpx、nuclei、dnsx、uncover、tlsx、mapcidr、cdncheck
   - 集成计划文档：docs/PDTOOLS_INTEGRATION_PLAN.md
   - 优先级：subfinder > naabu > httpx > nuclei
+
+[UniMap v2 GitHub 仓库与认证]
+- Date: 2026-06-11
+- Context: Agent 在执行 git 操作时发现
+- Category: 环境配置
+- Instructions:
+  - 仓库地址：`https://github.com/ElaineRosa6/unimap-v2.git`（私有仓库）
+  - 使用 `gh auth` 进行认证，建议执行 `gh auth setup-git` 配置 Git 凭证
+  - 活跃分支：main、260509-refactor-unimap-v2-implementation、master
+
+[UniMap v2 v2 API 已接通]
+- Date: 2026-05-14
+- Context: Agent 在执行 v2 收敛推进时完成
+- Category: 代码结构
+- Instructions:
+  - v2 API handler 已实现并与真实 `QueryAppService` 集成
+  - 端点：`POST /api/v2/query`、`POST /api/v2/query/sync`
+  - 主路由中已正确注册 `/api/v2/*` 路由
+  - Skill 客户端已更新：`/api/v1/search` → `/api/v2/query`
+
+[UniMap v2 项目完成度]
+- Date: 2026-05-14
+- Context: Agent 在执行阶段性进度报告时评估
+- Category: 代码结构
+- Instructions:
+  - 当前完成度约 70%
+  - 已完成：v2 引擎适配器（5个）、数据模型、v2 查询服务、Web 服务器、截图系统、调度器、Tamper 检测、分布式节点
+  - 待完善：测试覆盖率、文档一致性、Shodan 引擎完善
+  - 阶段性报告：docs/PHASE_PROGRESS_REPORT.md

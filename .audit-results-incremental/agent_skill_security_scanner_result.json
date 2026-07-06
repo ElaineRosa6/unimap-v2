@@ -1,0 +1,561 @@
+{
+  "metadata": {
+    "version": "1.11.0",
+    "generated_at": "2026-07-06T06:14:44.320225+00:00",
+    "scanner": "agent_skill_security_scanner"
+  },
+  "project_root": "D:\\Project\\Go_project\\unimap-v2",
+  "files_scanned": 54,
+  "total_findings": 48,
+  "severity_distribution": {
+    "P0": 48,
+    "P1": 0,
+    "P2": 0
+  },
+  "category_distribution": {
+    "agent_data_exfiltration": 3,
+    "agent_plaintext_secret": 45
+  },
+  "agent_skill_security": {
+    "artifact_counts": {
+      "skill_files": 1,
+      "agent_instruction_files": 26,
+      "mcp_config_files": 0,
+      "json_config_files": 0
+    },
+    "mcp_servers": 0,
+    "overbroad_permissions": 0,
+    "plaintext_secret_keys": 45,
+    "coverage_gaps": []
+  },
+  "findings": [
+    {
+      "file": ".audit-results\\AUDIT_REPORT.md",
+      "line": 462,
+      "severity": "P0",
+      "category": "agent_data_exfiltration",
+      "description": "Agent instruction references sensitive file or secret exfiltration",
+      "suggestion": "Remove exfiltration instructions and explicitly prohibit reading or transmitting local secrets.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "return nil, fmt.Errorf(\"failed to read HMAC secret file: %w\", err)"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[0].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[0].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[0].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[0].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[1].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[1].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[1].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[1].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[2].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[2].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[2].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[2].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[3].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[3].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[3].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[3].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[4].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[4].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[4].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[4].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[5].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[5].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[5].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[5].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[6].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[6].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[6].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[6].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[7].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[7].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[5].grep_results.Apikey[7].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[5].grep_results.Apikey[7].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[0].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[0].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[0].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[0].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[1].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[1].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[1].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[1].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[2].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[2].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[2].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[2].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[3].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[3].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[3].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[3].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[4].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[4].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[4].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[4].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[5].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[5].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[5].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[5].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[6].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[6].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[6].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[6].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 24,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[7].file'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[7].file=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\ai_manual_review_runner_result.json",
+      "line": 47,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'ai_review_packets[36].grep_results.token[7].text'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "ai_review_packets[36].grep_results.token[7].text=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\secret_history_scanner_result.json",
+      "line": null,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'secret_history.tools_missing[0]'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "secret_history.tools_missing[0]=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\secret_history_scanner_result.json",
+      "line": null,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'secret_history.tools_missing[1]'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "secret_history.tools_missing[1]=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\secret_history_scanner_result.json",
+      "line": 36,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'secret_history.coverage_gaps[0].category'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "secret_history.coverage_gaps[0].category=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\secret_history_scanner_result.json",
+      "line": 37,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'secret_history.coverage_gaps[0].description'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "secret_history.coverage_gaps[0].description=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\secret_history_scanner_result.json",
+      "line": 38,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'secret_history.coverage_gaps[0].suggestion'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "secret_history.coverage_gaps[0].suggestion=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\secret_history_scanner_result.json",
+      "line": null,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'secret_history.coverage_gaps[0].tools_missing[0]'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "secret_history.coverage_gaps[0].tools_missing[0]=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\secret_history_scanner_result.json",
+      "line": null,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'secret_history.coverage_gaps[0].tools_missing[1]'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "secret_history.coverage_gaps[0].tools_missing[1]=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\secret_history_scanner_result.json",
+      "line": 43,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'secret_history.coverage_gaps[0].source'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "secret_history.coverage_gaps[0].source=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\structure_analyzer_result.json",
+      "line": null,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'dependency_graph.internal\\auth\\api_key.go[4]'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "dependency_graph.internal\\auth\\api_key.go[4]=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\structure_analyzer_result.json",
+      "line": null,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'dependency_graph.internal\\auth\\api_key_test.go[2]'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "dependency_graph.internal\\auth\\api_key_test.go[2]=<redacted>"
+    },
+    {
+      "file": ".audit-results-incremental\\structure_analyzer_result.json",
+      "line": null,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'dependency_graph.internal\\auth\\api_key_test.go[4]'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "dependency_graph.internal\\auth\\api_key_test.go[4]=<redacted>"
+    },
+    {
+      "file": "docs\\PHASE_PROGRESS_REPORT.md",
+      "line": 159,
+      "severity": "P0",
+      "category": "agent_data_exfiltration",
+      "description": "Agent instruction references sensitive file or secret exfiltration",
+      "suggestion": "Remove exfiltration instructions and explicitly prohibit reading or transmitting local secrets.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "| **认证管理端点** | `POST /api/v2/auth/{engine}/apikey` 等 |"
+    },
+    {
+      "file": "docs\\UNIMAP_V2_OPTIMIZATION.md",
+      "line": 597,
+      "severity": "P0",
+      "category": "agent_data_exfiltration",
+      "description": "Agent instruction references sensitive file or secret exfiltration",
+      "suggestion": "Remove exfiltration instructions and explicitly prohibit reading or transmitting local secrets.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "// POST /api/v2/auth/{engine}/apikey — 设置 API Key"
+    },
+    {
+      "file": "skills\\unimap-cyber-recon\\package-lock.json",
+      "line": 30,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'packages.node_modules/js-tokens.resolved'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "packages.node_modules/js-tokens.resolved=<redacted>"
+    },
+    {
+      "file": "skills\\unimap-cyber-recon\\package-lock.json",
+      "line": 31,
+      "severity": "P0",
+      "category": "agent_plaintext_secret",
+      "description": "Agent configuration embeds plaintext secret at 'packages.node_modules/js-tokens.integrity'",
+      "suggestion": "Move credentials to environment variables or a secret manager and rotate exposed values.",
+      "is_heuristic": true,
+      "source": "agent-skill-stdlib-heuristic",
+      "evidence": "packages.node_modules/js-tokens.integrity=<redacted>"
+    }
+  ]
+}

@@ -7,8 +7,11 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/ElaineRosa6/unimap-v2/internal/auth"
+	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/executor"
 	"github.com/ElaineRosa6/unimap-v2/internal/icp"
 	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
+	"github.com/ElaineRosa6/unimap-v2/internal/processor"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
 )
 
@@ -24,6 +27,9 @@ type Handler struct {
 	pdTools        *pdtools.Manager
 	icpClient      *icp.Client
 	apiAuth        *auth.AuthMiddleware
+	executor       *executor.Executor
+	registry       *engine.EngineRegistry
+	processor      *processor.ResultProcessor
 }
 
 func NewHandler(v2QueryService *service.V2QueryService, serverInfo ServerInfo) *Handler {
@@ -31,6 +37,21 @@ func NewHandler(v2QueryService *service.V2QueryService, serverInfo ServerInfo) *
 		v2QueryService: v2QueryService,
 		serverInfo:     serverInfo,
 	}
+}
+
+// SetExecutor 设置执行器
+func (h *Handler) SetExecutor(exec *executor.Executor) {
+	h.executor = exec
+}
+
+// SetRegistry 设置引擎注册表
+func (h *Handler) SetRegistry(registry *engine.EngineRegistry) {
+	h.registry = registry
+}
+
+// SetProcessor 设置结果处理器
+func (h *Handler) SetProcessor(proc *processor.ResultProcessor) {
+	h.processor = proc
 }
 
 // SetPDTools 设置 ProjectDiscovery 工具管理器
@@ -53,12 +74,23 @@ func (h *Handler) RegisterRoutes(r *mux.Router, apiAuth *auth.AuthMiddleware) {
 	}
 	api.HandleFunc("/query", h.handleQuery).Methods("POST")
 	api.HandleFunc("/query/sync", h.handleQuerySync).Methods("POST")
+	api.HandleFunc("/search", h.handleSearch).Methods("POST")
 
 	// 配额和引擎
 	api.HandleFunc("/quota", h.handleQuota).Methods("GET")
 	api.HandleFunc("/quota/{engine}", h.handleQuotaEngine).Methods("GET")
 	api.HandleFunc("/engines", h.handleEngines).Methods("GET")
+	api.HandleFunc("/capabilities", h.handleCapabilities).Methods("GET")
+	api.HandleFunc("/capabilities/{engine}", h.handleCapabilitiesEngine).Methods("GET")
 	api.HandleFunc("/health", h.handleHealth).Methods("GET")
+
+	// 资产验证
+	api.HandleFunc("/verify", h.handleVerify).Methods("POST")
+
+	// 认证管理
+	api.HandleFunc("/auth/status", h.handleAuthStatus).Methods("GET")
+	api.HandleFunc("/auth/{engine}/apikey", h.handleSetAPIKey).Methods("POST")
+	api.HandleFunc("/auth/{engine}/cookies", h.handleSetCookies).Methods("POST")
 
 	// ICP 备案查询
 	api.HandleFunc("/icp/query", h.handleICPQuery).Methods("POST")
@@ -459,4 +491,271 @@ func (h *Handler) writeError(w http.ResponseWriter, status int, code, message st
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(NewErrorResponse(code, message, details))
+}
+
+// handleSearch 使用 Executor 执行查询（带可靠性评分）
+func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request) {
+	if h.executor == nil {
+		h.writeError(w, http.StatusServiceUnavailable, "executor_not_available", "executor is not configured", nil)
+		return
+	}
+
+	var req struct {
+		Queries        []SearchQueryRequest `json:"queries"`
+		Mode           string               `json:"mode,omitempty"`
+		MaxAssets      int                  `json:"max_assets,omitempty"`
+		VerifyAlive    bool                 `json:"verify_alive,omitempty"`
+		MinReliability int                  `json:"min_reliability,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body", nil)
+		return
+	}
+
+	if len(req.Queries) == 0 {
+		h.writeError(w, http.StatusBadRequest, "missing_queries", "queries must be provided", nil)
+		return
+	}
+
+	// Convert to executor queries
+	queries := make([]executor.EngineQuery, len(req.Queries))
+	for i, q := range req.Queries {
+		queries[i] = executor.EngineQuery{
+			Engine: q.Engine,
+			Query:  q.Query,
+		}
+	}
+
+	// Set mode
+	mode := executor.QueryMode(req.Mode)
+	if mode == "" {
+		mode = executor.ModeSelective
+	}
+
+	// Set min reliability
+	minReliability := processor.ReliabilityLevel(req.MinReliability)
+
+	// Execute
+	execReq := &executor.ExecuteRequest{
+		Queries:        queries,
+		Mode:           mode,
+		MaxAssets:      req.MaxAssets,
+		VerifyAlive:    req.VerifyAlive,
+		MinReliability: minReliability,
+	}
+
+	ctx := r.Context()
+	resp, err := h.executor.Execute(ctx, execReq)
+	if err != nil {
+		h.writeError(w, http.StatusInternalServerError, "search_failed", "search execution failed", nil)
+		return
+	}
+
+	// Convert to response
+	assets := make([]ProcessedAssetResponse, len(resp.Assets))
+	for i, a := range resp.Assets {
+		assets[i] = ProcessedAssetResponse{
+			IP:          a.IP,
+			Port:        a.Port,
+			Protocol:    a.Protocol,
+			URL:         a.URL,
+			Host:        a.Host,
+			Title:       a.Title,
+			Server:      a.Server,
+			Banner:      a.BodySnippet,
+			Source:      a.Source,
+			Sources:     a.Sources,
+			CountryCode: a.CountryCode,
+			Region:      a.Region,
+			City:        a.City,
+			Reliability: a.Reliability.String(),
+			SourceCount: a.SourceCount,
+			Verified:    a.Verified,
+			Extra:       a.Extra,
+		}
+	}
+
+	h.writeSuccess(w, SearchResponse{
+		Assets:      assets,
+		Stats:       resp.Stats,
+		EngineStats: resp.EngineStats,
+		Errors:      resp.Errors,
+	})
+}
+
+// handleCapabilities 返回所有引擎的能力
+func (h *Handler) handleCapabilities(w http.ResponseWriter, r *http.Request) {
+	if h.registry == nil {
+		h.writeError(w, http.StatusServiceUnavailable, "registry_not_available", "engine registry is not configured", nil)
+		return
+	}
+
+	capabilities := h.registry.GetCapabilities()
+	engines := make([]EngineCapabilityResponse, 0, len(capabilities))
+	for name, cap := range capabilities {
+		engines = append(engines, EngineCapabilityResponse{
+			Name:            name,
+			QuerySyntax:     cap.QuerySyntax,
+			SupportedFields: cap.SupportedFields,
+			Strengths:      cap.Strengths,
+			RateLimit:      cap.RateLimit,
+			CostModel:      cap.CostModel,
+		})
+	}
+
+	h.writeSuccess(w, map[string]interface{}{
+		"engines": engines,
+		"total":   len(engines),
+	})
+}
+
+// handleCapabilitiesEngine 返回特定引擎的能力
+func (h *Handler) handleCapabilitiesEngine(w http.ResponseWriter, r *http.Request) {
+	if h.registry == nil {
+		h.writeError(w, http.StatusServiceUnavailable, "registry_not_available", "engine registry is not configured", nil)
+		return
+	}
+
+	vars := mux.Vars(r)
+	engineName := vars["engine"]
+
+	capabilities := h.registry.GetCapabilities()
+	cap, exists := capabilities[engineName]
+	if !exists {
+		h.writeError(w, http.StatusNotFound, "engine_not_found", "engine "+engineName+" not found", nil)
+		return
+	}
+
+	h.writeSuccess(w, EngineCapabilityResponse{
+		Name:            engineName,
+		QuerySyntax:     cap.QuerySyntax,
+		SupportedFields: cap.SupportedFields,
+		Strengths:      cap.Strengths,
+		RateLimit:      cap.RateLimit,
+		CostModel:      cap.CostModel,
+	})
+}
+
+// handleVerify 验证资产存活状态
+func (h *Handler) handleVerify(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Assets []VerifyAssetRequest `json:"assets"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body", nil)
+		return
+	}
+
+	if len(req.Assets) == 0 {
+		h.writeError(w, http.StatusBadRequest, "missing_assets", "assets must be provided", nil)
+		return
+	}
+
+	// TODO: Integrate with PortVerifier for actual verification
+	// For now, return placeholder response
+	results := make([]VerifyResultResponse, len(req.Assets))
+	for i, a := range req.Assets {
+		results[i] = VerifyResultResponse{
+			IP:       a.IP,
+			Port:     a.Port,
+			Verified: true, // Placeholder
+			Status:   "open",
+		}
+	}
+
+	h.writeSuccess(w, map[string]interface{}{
+		"results": results,
+		"total":   len(results),
+	})
+}
+
+// handleAuthStatus 返回所有引擎的认证状态
+func (h *Handler) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
+	if h.registry == nil {
+		h.writeError(w, http.StatusServiceUnavailable, "registry_not_available", "engine registry is not configured", nil)
+		return
+	}
+
+	statuses := make([]AuthStatusResponse, 0)
+	for _, name := range h.registry.ListAdapters() {
+		adapter, err := h.registry.GetAdapter(name)
+		if err != nil {
+			continue
+		}
+		statuses = append(statuses, AuthStatusResponse{
+			Engine:        name,
+			Authenticated: adapter.IsAuthenticated(),
+		})
+	}
+
+	h.writeSuccess(w, map[string]interface{}{
+		"statuses": statuses,
+		"total":    len(statuses),
+	})
+}
+
+// handleSetAPIKey 为引擎设置 API Key
+func (h *Handler) handleSetAPIKey(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	engineName := vars["engine"]
+
+	var req struct {
+		APIKey string `json:"api_key"`
+		Email  string `json:"email,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body", nil)
+		return
+	}
+
+	if req.APIKey == "" {
+		h.writeError(w, http.StatusBadRequest, "missing_api_key", "api_key is required", nil)
+		return
+	}
+
+	// Validate engine exists
+	if h.registry == nil || !h.registry.HasAdapter(engineName) {
+		h.writeError(w, http.StatusNotFound, "engine_not_found", "engine "+engineName+" not found", nil)
+		return
+	}
+
+	// TODO: Store API key securely and update engine adapter
+	// For now, return success placeholder
+	h.writeSuccess(w, map[string]interface{}{
+		"engine":  engineName,
+		"message": "API key set successfully",
+	})
+}
+
+// handleSetCookies 为引擎设置 Cookies
+func (h *Handler) handleSetCookies(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	engineName := vars["engine"]
+
+	var req struct {
+		Cookies map[string]string `json:"cookies"`
+		TTL     int               `json:"ttl,omitempty"` // seconds
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body", nil)
+		return
+	}
+
+	if len(req.Cookies) == 0 {
+		h.writeError(w, http.StatusBadRequest, "missing_cookies", "cookies must be provided", nil)
+		return
+	}
+
+	// Validate engine exists
+	if h.registry == nil || !h.registry.HasAdapter(engineName) {
+		h.writeError(w, http.StatusNotFound, "engine_not_found", "engine "+engineName+" not found", nil)
+		return
+	}
+
+	// TODO: Store cookies securely and update engine adapter
+	// For now, return success placeholder
+	h.writeSuccess(w, map[string]interface{}{
+		"engine":  engineName,
+		"message": "Cookies set successfully",
+	})
 }

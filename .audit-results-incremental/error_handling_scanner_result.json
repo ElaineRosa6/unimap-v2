@@ -1,0 +1,318 @@
+{
+  "project_root": "D:\\Project\\Go_project\\unimap-v2",
+  "files_scanned": 145,
+  "total_findings": 27,
+  "severity_distribution": {
+    "P0": 0,
+    "P1": 26,
+    "P2": 1
+  },
+  "category_distribution": {
+    "error_discarded_cross_module": 26,
+    "error_context_lost": 1
+  },
+  "error_handling": {
+    "error_swallowed": 0,
+    "error_context_lost": 1,
+    "error_discarded_cross_module": 26,
+    "unwrap_in_request_path": 0
+  },
+  "findings": [
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 61,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 82,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 111,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 134,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 152,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 185,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 205,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 334,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 551,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 575,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 594,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 602,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 616,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 623,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.Remove() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.Remove"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 634,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 651,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\config\\hot_update_test.go",
+      "line": 674,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.WriteFile() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.WriteFile"
+    },
+    {
+      "file": "internal\\engine\\fofa.go",
+      "line": 395,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to fmt.Sscanf() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "fmt.Sscanf"
+    },
+    {
+      "file": "internal\\engine\\fofa.go",
+      "line": 401,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to fmt.Sscanf() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "fmt.Sscanf"
+    },
+    {
+      "file": "internal\\logger\\logger.go",
+      "line": 273,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to os.MkdirAll() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "os.MkdirAll"
+    },
+    {
+      "file": "internal\\pdtools\\httpx.go",
+      "line": 209,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to fmt.Sscanf() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "fmt.Sscanf"
+    },
+    {
+      "file": "internal\\pdtools\\naabu.go",
+      "line": 152,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to fmt.Sscanf() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "fmt.Sscanf"
+    },
+    {
+      "file": "internal\\pdtools\\uncover.go",
+      "line": 103,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to fmt.Sscanf() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "fmt.Sscanf"
+    },
+    {
+      "file": "internal\\utils\\codequality\\coverage.go",
+      "line": 138,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to fmt.Sscanf() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "fmt.Sscanf"
+    },
+    {
+      "file": "internal\\utils\\codequality\\coverage.go",
+      "line": 142,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to fmt.Sscanf() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "fmt.Sscanf"
+    },
+    {
+      "file": "internal\\utils\\codequality\\coverage.go",
+      "line": 155,
+      "severity": "P1",
+      "category": "error_discarded_cross_module",
+      "description": "Call to fmt.Sscanf() discards the returned error — silent failure risk",
+      "suggestion": "Capture and check the error: `if err := ...; err != nil { return err }`",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic",
+      "function": "fmt.Sscanf"
+    },
+    {
+      "file": "tools\\extension-screenshot\\src\\capture.js",
+      "line": 123,
+      "severity": "P2",
+      "category": "error_context_lost",
+      "description": "catch 'err' throws a new error without wrapping the original",
+      "suggestion": "Use `throw new Error('msg', { cause: err })` (ES2022) or include the original in the message",
+      "is_heuristic": true,
+      "source": "stdlib-heuristic"
+    }
+  ]
+}

@@ -1,5 +1,11 @@
 package v2
 
+import (
+	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/executor"
+	"github.com/ElaineRosa6/unimap-v2/internal/processor"
+)
+
 type APIResponse struct {
 	Success bool        `json:"success"`
 	Data    interface{} `json:"data,omitempty"`
@@ -96,4 +102,69 @@ type HealthResponse struct {
 	Uptime     int64                  `json:"uptime"`
 	Components map[string]bool        `json:"components"`
 	Details    map[string]interface{} `json:"details,omitempty"`
+}
+
+// SearchQueryRequest represents a single engine query in search request
+type SearchQueryRequest struct {
+	Engine string `json:"engine"`
+	Query  string `json:"query"`
+}
+
+// SearchResponse represents the response from /search endpoint
+type SearchResponse struct {
+	Assets      []ProcessedAssetResponse          `json:"assets"`
+	Stats       *processor.ExecuteStats           `json:"stats"`
+	EngineStats map[string]*executor.EngineResultStats `json:"engine_stats"`
+	Errors      []string                          `json:"errors,omitempty"`
+}
+
+// ProcessedAssetResponse represents an asset with reliability information
+type ProcessedAssetResponse struct {
+	IP           string                 `json:"ip"`
+	Port         int                    `json:"port"`
+	Protocol     string                 `json:"protocol"`
+	URL          string                 `json:"url,omitempty"`
+	Host         string                 `json:"host,omitempty"`
+	Title        string                 `json:"title,omitempty"`
+	Server       string                 `json:"server,omitempty"`
+	Banner       string                 `json:"banner,omitempty"`
+	Source       string                 `json:"source"`
+	Sources      []string               `json:"sources"`
+	CountryCode  string                 `json:"country_code,omitempty"`
+	Region       string                 `json:"region,omitempty"`
+	City         string                 `json:"city,omitempty"`
+	Reliability  string                 `json:"reliability"`
+	SourceCount  int                    `json:"source_count"`
+	Verified     bool                   `json:"verified"`
+	Extra        map[string]interface{} `json:"extra,omitempty"`
+}
+
+// EngineCapabilityResponse represents engine capabilities
+type EngineCapabilityResponse struct {
+	Name            string                  `json:"name"`
+	QuerySyntax     engine.QuerySyntaxInfo  `json:"query_syntax"`
+	SupportedFields []string                `json:"supported_fields"`
+	Strengths      []string                `json:"strengths"`
+	RateLimit      engine.RateLimitConfig   `json:"rate_limit"`
+	CostModel      engine.CostModel         `json:"cost_model"`
+}
+
+// VerifyAssetRequest represents an asset to verify
+type VerifyAssetRequest struct {
+	IP   string `json:"ip"`
+	Port int    `json:"port"`
+}
+
+// VerifyResultResponse represents verification result for an asset
+type VerifyResultResponse struct {
+	IP       string `json:"ip"`
+	Port     int    `json:"port"`
+	Verified bool   `json:"verified"`
+	Status   string `json:"status"`
+}
+
+// AuthStatusResponse represents authentication status for an engine
+type AuthStatusResponse struct {
+	Engine        string `json:"engine"`
+	Authenticated bool   `json:"authenticated"`
 }

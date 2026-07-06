@@ -1,0 +1,3726 @@
+{
+  "project_root": "D:/Project/Go_project/unimap-v2",
+  "files_scanned": 145,
+  "total_findings": 412,
+  "severity_distribution": {
+    "P1": 41,
+    "P2": 371
+  },
+  "category_distribution": {
+    "concurrency": 32,
+    "type_safety": 283,
+    "code_quality": 41,
+    "error_handling": 9,
+    "resource_leak": 47
+  },
+  "findings": [
+    {
+      "file": "cmd\\unimap-web\\main.go",
+      "line": 42,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\adapter\\fofa.go",
+      "line": 104,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Results [][]interface{} `json:\"results\"`"
+    },
+    {
+      "file": "internal\\adapter\\fofa.go",
+      "line": 106,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Err     interface{}     `json:\"error\"`"
+    },
+    {
+      "file": "internal\\adapter\\fofa.go",
+      "line": 135,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "rawData := []interface{}{}"
+    },
+    {
+      "file": "internal\\adapter\\fofa.go",
+      "line": 142,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "data := map[string]interface{}{"
+    },
+    {
+      "file": "internal\\adapter\\fofa.go",
+      "line": 191,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "data, ok := item.(map[string]interface{})"
+    },
+    {
+      "file": "internal\\adapter\\hunter.go",
+      "line": 104,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Items []map[string]interface{} `json:\"arr\"`"
+    },
+    {
+      "file": "internal\\adapter\\hunter.go",
+      "line": 127,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "rawData := []interface{}{}"
+    },
+    {
+      "file": "internal\\adapter\\hunter.go",
+      "line": 162,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "data, ok := item.(map[string]interface{})"
+    },
+    {
+      "file": "internal\\adapter\\hunter.go",
+      "line": 209,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if web, ok := data[\"web\"].(map[string]interface{}); ok {"
+    },
+    {
+      "file": "internal\\adapter\\hunter.go",
+      "line": 232,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if loc, ok := data[\"location\"].(map[string]interface{}); ok {"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator.go",
+      "line": 292,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (o *EngineOrchestrator) GetCircuitBreakerStats() map[string]map[string]interface{} {"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator.go",
+      "line": 295,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "stats := make(map[string]map[string]interface{})"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator.go",
+      "line": 298,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "stats[name] = map[string]interface{}{"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator.go",
+      "line": 388,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "RawData:        []interface{}{}, // 空原始数据，表示来自缓存"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator.go",
+      "line": 499,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "return o.SearchEnginesWithContext(context.Background(), queries, pageSize)"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator.go",
+      "line": 542,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator.go",
+      "line": 628,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "RawData:        []interface{}{},"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator.go",
+      "line": 700,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "return o.SearchEnginesWithPaginationAndContext(context.Background(), queries, pageSize, maxPages)"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator.go",
+      "line": 741,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator_circuit_test.go",
+      "line": 115,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator_circuit_test.go",
+      "line": 311,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx, cancel := context.WithCancel(context.Background())"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator_circuit_test.go",
+      "line": 329,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func(i int) {"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator_circuit_test.go",
+      "line": 346,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func(i int) {"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator_test.go",
+      "line": 128,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func(i int) {"
+    },
+    {
+      "file": "internal\\adapter\\orchestrator_test.go",
+      "line": 144,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx, cancel := context.WithCancel(context.Background())"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 24,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func quakeIsSuccessCode(code interface{}) bool {"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 83,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "reqBody := map[string]interface{}{"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 103,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Code    interface{}   `json:\"code\"` // Can be int or string depending on version/error"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 105,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Data    []interface{} `json:\"data\"`"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 152,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "data, ok := item.(map[string]interface{})"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 169,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if service, ok := data[\"service\"].(map[string]interface{}); ok {"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 173,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if http, ok := service[\"http\"].(map[string]interface{}); ok {"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 186,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if location, ok := data[\"location\"].(map[string]interface{}); ok {"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 229,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "var raw map[string]interface{}"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 240,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "asMap := func(v interface{}) (map[string]interface{}, bool) {"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 240,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "asMap := func(v interface{}) (map[string]interface{}, bool) {"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 241,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "m, ok := v.(map[string]interface{})"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 244,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "asInt := func(v interface{}) (int, bool) {"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 284,
+      "severity": "P1",
+      "category": "error_handling",
+      "description": "Error return value ignored — potential silent failure",
+      "suggestion": "Check and handle the error: 'if err != nil { ... }'",
+      "code_snippet": "total, _ = asInt(queryLimit[\"total\"])"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 285,
+      "severity": "P1",
+      "category": "error_handling",
+      "description": "Error return value ignored — potential silent failure",
+      "suggestion": "Check and handle the error: 'if err != nil { ... }'",
+      "code_snippet": "used, _ = asInt(queryLimit[\"used\"])"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 286,
+      "severity": "P1",
+      "category": "error_handling",
+      "description": "Error return value ignored — potential silent failure",
+      "suggestion": "Check and handle the error: 'if err != nil { ... }'",
+      "code_snippet": "remain, _ = asInt(queryLimit[\"remain\"])"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 299,
+      "severity": "P1",
+      "category": "error_handling",
+      "description": "Error return value ignored — potential silent failure",
+      "suggestion": "Check and handle the error: 'if err != nil { ... }'",
+      "code_snippet": "total, _ = asInt(queryLimit[\"total\"])"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 300,
+      "severity": "P1",
+      "category": "error_handling",
+      "description": "Error return value ignored — potential silent failure",
+      "suggestion": "Check and handle the error: 'if err != nil { ... }'",
+      "code_snippet": "used, _ = asInt(queryLimit[\"used\"])"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 301,
+      "severity": "P1",
+      "category": "error_handling",
+      "description": "Error return value ignored — potential silent failure",
+      "suggestion": "Check and handle the error: 'if err != nil { ... }'",
+      "code_snippet": "remain, _ = asInt(queryLimit[\"remain\"])"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 326,
+      "severity": "P1",
+      "category": "error_handling",
+      "description": "Error return value ignored — potential silent failure",
+      "suggestion": "Check and handle the error: 'if err != nil { ... }'",
+      "code_snippet": "total, _ = asInt(queryLimit[\"total\"])"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 327,
+      "severity": "P1",
+      "category": "error_handling",
+      "description": "Error return value ignored — potential silent failure",
+      "suggestion": "Check and handle the error: 'if err != nil { ... }'",
+      "code_snippet": "used, _ = asInt(queryLimit[\"used\"])"
+    },
+    {
+      "file": "internal\\adapter\\quake.go",
+      "line": 328,
+      "severity": "P1",
+      "category": "error_handling",
+      "description": "Error return value ignored — potential silent failure",
+      "suggestion": "Check and handle the error: 'if err != nil { ... }'",
+      "code_snippet": "remain, _ = asInt(queryLimit[\"remain\"])"
+    },
+    {
+      "file": "internal\\adapter\\shodan.go",
+      "line": 122,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "rawData := []interface{}{}"
+    },
+    {
+      "file": "internal\\adapter\\shodan.go",
+      "line": 124,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "data := map[string]interface{}{"
+    },
+    {
+      "file": "internal\\adapter\\shodan.go",
+      "line": 178,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "data, ok := item.(map[string]interface{})"
+    },
+    {
+      "file": "internal\\adapter\\shodan.go",
+      "line": 202,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "} else if hostnames, ok := data[\"hostnames\"].([]interface{}); ok && len(hostnames) > 0 {"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 77,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "requestBody := map[string]interface{}{"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 110,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Data    []interface{} `json:\"data\"`"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 158,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "data, ok := item.(map[string]interface{})"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 187,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if portinfo, ok := data[\"portinfo\"].(map[string]interface{}); ok {"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 211,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if title, ok := data[\"title\"].([]interface{}); ok && len(title) > 0 {"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 243,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "asset.Extra = make(map[string]interface{})"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 257,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if geoinfo, ok := data[\"geoinfo\"].(map[string]interface{}); ok {"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 259,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if country, ok := geoinfo[\"country\"].(map[string]interface{}); ok {"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 301,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "asset.Extra = make(map[string]interface{})"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 308,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "asset.Extra = make(map[string]interface{})"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 313,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "asset.Extra = make(map[string]interface{})"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 320,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "asset.Extra = make(map[string]interface{})"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 327,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "asset.Extra = make(map[string]interface{})"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 334,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "asset.Extra = make(map[string]interface{})"
+    },
+    {
+      "file": "internal\\adapter\\zoomeye.go",
+      "line": 341,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "asset.Extra = make(map[string]interface{})"
+    },
+    {
+      "file": "internal\\auth\\middleware.go",
+      "line": 102,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "json.NewEncoder(w).Encode(map[string]interface{}{"
+    },
+    {
+      "file": "internal\\auth\\permission_test.go",
+      "line": 335,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\config\\config.go",
+      "line": 447,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (m *Manager) GetEngineConfig(name string) (interface{}, error) {"
+    },
+    {
+      "file": "internal\\config\\config.go",
+      "line": 641,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "configMap := make(map[string]interface{})"
+    },
+    {
+      "file": "internal\\config\\config.go",
+      "line": 642,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "configMap[\"web\"] = map[string]interface{}{"
+    },
+    {
+      "file": "internal\\config\\config.go",
+      "line": 659,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer f.Close()"
+    },
+    {
+      "file": "internal\\config\\defaults.go",
+      "line": 240,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "fmt.Print* in non-test non-main code — use a logging framework",
+      "suggestion": "Use zap/logrus/slog for structured logging; reserve fmt.Print* for CLI tools and main",
+      "code_snippet": "fmt.Printf(\"[config] WARNING: failed to save admin token to config file: %v\\n\", err)"
+    },
+    {
+      "file": "internal\\config\\defaults.go",
+      "line": 242,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "fmt.Print* in non-test non-main code — use a logging framework",
+      "suggestion": "Use zap/logrus/slog for structured logging; reserve fmt.Print* for CLI tools and main",
+      "code_snippet": "fmt.Printf(\"[config] Generated admin token saved to config file.\\n\")"
+    },
+    {
+      "file": "internal\\engine\\adapter.go",
+      "line": 143,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Config map[string]interface{} `yaml:\"config\"`"
+    },
+    {
+      "file": "internal\\engine\\fofa.go",
+      "line": 288,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Extra: map[string]interface{}{"
+    },
+    {
+      "file": "internal\\engine\\hunter.go",
+      "line": 323,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Extra: map[string]interface{}{"
+    },
+    {
+      "file": "internal\\engine\\quake.go",
+      "line": 176,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "searchReq := map[string]interface{}{"
+    },
+    {
+      "file": "internal\\engine\\quake.go",
+      "line": 251,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "searchReq := map[string]interface{}{"
+    },
+    {
+      "file": "internal\\engine\\quake.go",
+      "line": 335,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Extra: map[string]interface{}{"
+    },
+    {
+      "file": "internal\\engine\\shodan.go",
+      "line": 228,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Extra: map[string]interface{}{"
+    },
+    {
+      "file": "internal\\engine\\zoomeye.go",
+      "line": 313,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Extra: map[string]interface{}{"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 101,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func New(errType ErrorType, code int, message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 119,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func Wrap(err error, errType ErrorType, code int, message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 138,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func Network(code int, message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 143,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func API(code int, message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 148,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func Config(code int, message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 153,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func Runtime(code int, message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 158,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func Business(code int, message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 163,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func Validation(code int, message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 170,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func NetworkTimeout(message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 175,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func NetworkConnection(message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 180,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func APIUnauthorized(message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 185,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func APIForbidden(message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 190,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func APIRateLimit(message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 195,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func ConfigInvalid(message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 200,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func ConfigMissing(message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\error\\error.go",
+      "line": 205,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func BusinessNotFound(message string, args ...interface{}) *UnimapError {"
+    },
+    {
+      "file": "internal\\executor\\executor.go",
+      "line": 143,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func(idx int, query EngineQuery) {"
+    },
+    {
+      "file": "internal\\executor\\executor.go",
+      "line": 247,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func extractString(extra map[string]interface{}, keys ...string) string {"
+    },
+    {
+      "file": "internal\\grayrelease\\gray_release.go",
+      "line": 254,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (m *Manager) GetStatus() map[string]interface{} {"
+    },
+    {
+      "file": "internal\\grayrelease\\gray_release.go",
+      "line": 258,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "status := map[string]interface{}{"
+    },
+    {
+      "file": "internal\\grayrelease\\gray_release.go",
+      "line": 278,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "status[\"metrics\"].(map[string]interface{})[id] = map[string]interface{}{"
+    },
+    {
+      "file": "internal\\grayrelease\\gray_release.go",
+      "line": 278,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "status[\"metrics\"].(map[string]interface{})[id] = map[string]interface{}{"
+    },
+    {
+      "file": "internal\\grayrelease\\gray_release_test.go",
+      "line": 244,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func(id int) {"
+    },
+    {
+      "file": "internal\\grayrelease\\gray_release_test.go",
+      "line": 248,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func(id int) {"
+    },
+    {
+      "file": "internal\\grayrelease\\gray_release_test.go",
+      "line": 252,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\icp\\client_test.go",
+      "line": 92,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\icp\\client_test.go",
+      "line": 124,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer server.Close()"
+    },
+    {
+      "file": "internal\\icp\\client_test.go",
+      "line": 132,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\icp\\client_test.go",
+      "line": 165,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer server.Close()"
+    },
+    {
+      "file": "internal\\icp\\client_test.go",
+      "line": 174,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\icp\\client_test.go",
+      "line": 187,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer server.Close()"
+    },
+    {
+      "file": "internal\\icp\\client_test.go",
+      "line": 195,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\logger\\alert_hook_test.go",
+      "line": 118,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\logger\\logger.go",
+      "line": 339,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func Debugf(template string, args ...interface{}) {"
+    },
+    {
+      "file": "internal\\logger\\logger.go",
+      "line": 353,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func Infof(template string, args ...interface{}) {"
+    },
+    {
+      "file": "internal\\logger\\logger.go",
+      "line": 367,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func Warnf(template string, args ...interface{}) {"
+    },
+    {
+      "file": "internal\\logger\\logger.go",
+      "line": 381,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func Errorf(template string, args ...interface{}) {"
+    },
+    {
+      "file": "internal\\logger\\logger.go",
+      "line": 395,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func Fatalf(template string, args ...interface{}) {"
+    },
+    {
+      "file": "internal\\logger\\logger.go",
+      "line": 410,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func WithSugar(args ...interface{}) *zap.SugaredLogger {"
+    },
+    {
+      "file": "internal\\logger\\logger.go",
+      "line": 425,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func CtxDebugf(ctx context.Context, template string, args ...interface{}) {"
+    },
+    {
+      "file": "internal\\logger\\logger.go",
+      "line": 429,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func CtxInfof(ctx context.Context, template string, args ...interface{}) {"
+    },
+    {
+      "file": "internal\\logger\\logger.go",
+      "line": 433,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func CtxWarnf(ctx context.Context, template string, args ...interface{}) {"
+    },
+    {
+      "file": "internal\\logger\\logger.go",
+      "line": 437,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func CtxErrorf(ctx context.Context, template string, args ...interface{}) {"
+    },
+    {
+      "file": "internal\\logger\\logger_extra_test.go",
+      "line": 212,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\logger\\logger_extra_test.go",
+      "line": 250,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\logger\\logger_extra_test.go",
+      "line": 260,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "PerfInfof(context.Background(), \"test\", 10*time.Millisecond) // should not panic"
+    },
+    {
+      "file": "internal\\logger\\logger_extra_test.go",
+      "line": 268,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "PerfDebugf(context.Background(), \"test\", 10*time.Millisecond) // should not panic"
+    },
+    {
+      "file": "internal\\logger\\logger_extra_test.go",
+      "line": 371,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\logger\\logger_extra_test.go",
+      "line": 380,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "CtxErrorWithDetails(context.Background(), assert.AnError, \"test\") // should not panic"
+    },
+    {
+      "file": "internal\\model\\unimap.go",
+      "line": 30,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "RawData        []interface{}    `json:\"raw_data\"`"
+    },
+    {
+      "file": "internal\\model\\unimap.go",
+      "line": 58,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Extra       map[string]interface{} `json:\"extra\"`"
+    },
+    {
+      "file": "internal\\model\\v2_asset.go",
+      "line": 28,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Extra        map[string]interface{} `json:\"extra,omitempty\"`"
+    },
+    {
+      "file": "internal\\pdtools\\manager_test.go",
+      "line": 202,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\pdtools\\manager_test.go",
+      "line": 221,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\plugin\\example_engine_plugin.go",
+      "line": 20,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "config      map[string]interface{}"
+    },
+    {
+      "file": "internal\\plugin\\example_engine_plugin.go",
+      "line": 55,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (e *ExampleEnginePlugin) Initialize(config map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\plugin\\example_engine_plugin.go",
+      "line": 101,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "RawData:    make([]interface{}, 0),"
+    },
+    {
+      "file": "internal\\plugin\\hooks.go",
+      "line": 36,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "type HookFunc func(pluginName string, data map[string]interface{}) error"
+    },
+    {
+      "file": "internal\\plugin\\hooks.go",
+      "line": 68,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (r *HookRegistry) TriggerHook(hookType HookType, pluginName string, data map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\plugin\\manager.go",
+      "line": 26,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx, cancel := context.WithCancel(context.Background())"
+    },
+    {
+      "file": "internal\\plugin\\manager.go",
+      "line": 37,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (m *PluginManager) LoadPlugin(plugin Plugin, config map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\plugin\\manager.go",
+      "line": 180,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\plugin\\manager.go",
+      "line": 191,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "m.hooks.TriggerHook(HookHealthCheckFailed, name, map[string]interface{}{"
+    },
+    {
+      "file": "internal\\plugin\\plugin.go",
+      "line": 21,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Initialize(config map[string]interface{}) error  // 初始化"
+    },
+    {
+      "file": "internal\\plugin\\plugin.go",
+      "line": 82,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Details map[string]interface{}"
+    },
+    {
+      "file": "internal\\plugin\\plugin.go",
+      "line": 98,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Metadata map[string]interface{}"
+    },
+    {
+      "file": "internal\\plugin\\plugin_extra_test.go",
+      "line": 58,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "r.RegisterHook(HookBeforeLoad, func(name string, data map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\plugin\\plugin_extra_test.go",
+      "line": 80,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "r.RegisterHook(HookBeforeLoad, func(name string, data map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\plugin\\plugin_extra_test.go",
+      "line": 84,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "r.RegisterHook(HookBeforeLoad, func(name string, data map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\plugin\\plugin_extra_test.go",
+      "line": 100,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "r.RegisterHook(HookBeforeLoad, func(name string, data map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\plugin\\plugin_extra_test.go",
+      "line": 120,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "r.RegisterHook(HookBeforeLoad, func(name string, data map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\plugin\\plugin_extra_test.go",
+      "line": 140,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "r.RegisterHook(HookBeforeLoad, func(name string, data map[string]interface{}) error { return nil })"
+    },
+    {
+      "file": "internal\\plugin\\plugin_extra_test.go",
+      "line": 141,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "r.RegisterHook(HookAfterQuery, func(name string, data map[string]interface{}) error { return nil })"
+    },
+    {
+      "file": "internal\\plugin\\plugin_extra_test.go",
+      "line": 290,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if err := mgr.LoadPlugin(p, map[string]interface{}{}); err != nil {"
+    },
+    {
+      "file": "internal\\plugin\\plugin_extra_test.go",
+      "line": 323,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\plugin\\plugin_extra_test.go",
+      "line": 338,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\plugin\\plugin_extra_test.go",
+      "line": 393,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\plugin\\plugin_extra_test.go",
+      "line": 414,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (f *failingProcessor) Initialize(map[string]interface{}) error { return nil }"
+    },
+    {
+      "file": "internal\\plugin\\plugin_test.go",
+      "line": 27,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if err := plugin.Initialize(map[string]interface{}{\"key\": \"value\"}); err != nil {"
+    },
+    {
+      "file": "internal\\plugin\\plugin_test.go",
+      "line": 37,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\plugin\\plugin_test.go",
+      "line": 136,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if err := manager.LoadPlugin(plugin, map[string]interface{}{}); err != nil {"
+    },
+    {
+      "file": "internal\\plugin\\plugin_test.go",
+      "line": 171,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (t *testProcessor) Initialize(map[string]interface{}) error { return nil }"
+    },
+    {
+      "file": "internal\\plugin\\processors\\processors.go",
+      "line": 60,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (p *DeduplicationProcessor) Initialize(config map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\plugin\\processors\\processors.go",
+      "line": 231,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (p *DataCleaningProcessor) Initialize(config map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\plugin\\processors\\validation.go",
+      "line": 63,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (p *ValidationProcessor) Initialize(config map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\plugin\\processors\\validation.go",
+      "line": 241,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (p *EnrichmentProcessor) Initialize(config map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\plugin\\processors\\validation.go",
+      "line": 292,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "asset.Extra = make(map[string]interface{})"
+    },
+    {
+      "file": "internal\\proxy\\manager.go",
+      "line": 150,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (m *Manager) GetProxyInfo() map[string]interface{} {"
+    },
+    {
+      "file": "internal\\proxy\\manager.go",
+      "line": 154,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "info := map[string]interface{}{"
+    },
+    {
+      "file": "internal\\requestid\\requestid_test.go",
+      "line": 93,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\requestid\\requestid_test.go",
+      "line": 102,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\requestid\\requestid_test.go",
+      "line": 114,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\requestid\\requestid_test.go",
+      "line": 123,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\requestid\\requestid_test.go",
+      "line": 142,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\requestid\\requestid_test.go",
+      "line": 149,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\router\\query.go",
+      "line": 154,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func(choice EngineChoice) {"
+    },
+    {
+      "file": "internal\\service\\service_extra_test.go",
+      "line": 128,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\service\\service_extra_test.go",
+      "line": 244,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "err := svc.Export(context.Background(), tt.req)"
+    },
+    {
+      "file": "internal\\service\\service_extra_test.go",
+      "line": 274,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "err := svc.checkResourceLimits(context.Background())"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 222,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if err := s.pluginManager.GetHooks().TriggerHook(plugin.HookBeforeQuery, \"query\", map[string]interface{}{"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 238,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "s.pluginManager.GetHooks().TriggerHook(plugin.HookAfterQuery, \"query\", map[string]interface{}{"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 255,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if err := s.pluginManager.GetHooks().TriggerHook(plugin.HookBeforeQuery, \"query\", map[string]interface{}{"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 279,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "s.pluginManager.GetHooks().TriggerHook(plugin.HookQueryError, \"query\", map[string]interface{}{"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 343,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "s.pluginManager.GetHooks().TriggerHook(plugin.HookAfterQuery, \"query\", map[string]interface{}{"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 397,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "s.pluginManager.GetHooks().TriggerHook(plugin.HookAfterProcess, \"process\", map[string]interface{}{"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 450,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *UnifiedService) RegisterEngine(engine plugin.EnginePlugin, config map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 470,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *UnifiedService) RegisterProcessor(processor plugin.ProcessorPlugin, config map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 481,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *UnifiedService) RegisterExporter(exporter plugin.ExporterPlugin, config map[string]interface{}) error {"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 492,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *UnifiedService) ListEngines() []map[string]interface{} {"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 494,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "result := make([]map[string]interface{}, 0, len(engines))"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 497,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "result = append(result, map[string]interface{}{"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 511,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *UnifiedService) ListProcessors() []map[string]interface{} {"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 513,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "result := make([]map[string]interface{}, 0, len(processors))"
+    },
+    {
+      "file": "internal\\service\\unified_service.go",
+      "line": 516,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "result = append(result, map[string]interface{}{"
+    },
+    {
+      "file": "internal\\service\\unified_service_test.go",
+      "line": 190,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "_, err := svc.Query(context.Background(), tt.req)"
+    },
+    {
+      "file": "internal\\service\\unified_service_test.go",
+      "line": 219,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "err := svc.Export(context.Background(), tt.req)"
+    },
+    {
+      "file": "internal\\service\\v2_query_service.go",
+      "line": 44,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func(engineName, query string) {"
+    },
+    {
+      "file": "internal\\service\\v2_query_service.go",
+      "line": 153,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func extractStringFromExtra(extra map[string]interface{}, keys ...string) string {"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 44,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Arguments map[string]interface{} `json:\"arguments,omitempty\"`"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 50,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Data    interface{}             `json:\"data,omitempty\"`"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 53,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Meta    map[string]interface{} `json:\"meta,omitempty\"`"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 88,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Data:    map[string]interface{}{\"tools\": toolList},"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 89,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Meta: map[string]interface{}{"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 108,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Data: map[string]interface{}{"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 133,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 167,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx := context.Background()"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 192,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Data:    map[string]interface{}{\"schemas\": schemas},"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 208,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Data: map[string]interface{}{"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 214,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *MCPServer) executeSkill(ctx context.Context, name string, args map[string]interface{}) (interface{}, error) {"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 214,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *MCPServer) executeSkill(ctx context.Context, name string, args map[string]interface{}) (interface{}, error) {"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 224,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "properties := make(map[string]interface{})"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 228,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "properties[param.Name] = map[string]interface{}{"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 237,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "inputSchema := map[string]interface{}{"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 296,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "data, ok := result.Data.(map[string]interface{})"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 301,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "toolsData, ok := data[\"tools\"].([]interface{})"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 308,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if toolMap, ok := t.(map[string]interface{}); ok {"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 320,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (c *MCPClient) ExecuteTool(ctx context.Context, name string, args map[string]interface{}) (interface{}, error) {"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 320,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (c *MCPClient) ExecuteTool(ctx context.Context, name string, args map[string]interface{}) (interface{}, error) {"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 355,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func sGetString(m map[string]interface{}, key string) string {"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 362,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func sGetStringMap(m map[string]interface{}, key string) map[string]string {"
+    },
+    {
+      "file": "internal\\skill\\mcp_server.go",
+      "line": 366,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if v, ok := m[key].(map[string]interface{}); ok {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 12,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Execute(ctx context.Context, params map[string]interface{}) (interface{}, error)"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 12,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Execute(ctx context.Context, params map[string]interface{}) (interface{}, error)"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 29,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Default     interface{} `json:\"default,omitempty\"`"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 53,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ExecuteQuery(query string, engines []string, pageSize int) (interface{}, []string, map[string]int, error)"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 60,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "GetQuotaStatus(engine string) (map[string]interface{}, error)"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 82,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *QuerySkill) Execute(ctx context.Context, params map[string]interface{}) (interface{}, error) {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 82,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *QuerySkill) Execute(ctx context.Context, params map[string]interface{}) (interface{}, error) {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 103,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "return map[string]interface{}{"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 161,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *QuerySkill) consumeQuota(engines []string, assets interface{}) {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 171,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *QuerySkill) getStringSlice(params map[string]interface{}, key string) []string {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 175,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if v, ok := params[key].([]interface{}); ok {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 187,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *QuerySkill) getInt(params map[string]interface{}, key string, defaultVal int) int {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 197,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *QuerySkill) toAssetList(assets interface{}) []interface{} {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 197,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *QuerySkill) toAssetList(assets interface{}) []interface{} {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 198,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "if v, ok := assets.([]interface{}); ok {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 201,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "return []interface{}{}"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 211,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "GetAdapter(name string) (interface{}, error)"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 233,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *QuotaSkill) Execute(ctx context.Context, params map[string]interface{}) (interface{}, error) {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 233,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *QuotaSkill) Execute(ctx context.Context, params map[string]interface{}) (interface{}, error) {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 241,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "return map[string]interface{}{"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 248,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "statusMap := make(map[string]interface{})"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 256,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "return map[string]interface{}{"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 285,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *QuotaSkill) getString(params map[string]interface{}, key string, defaultVal string) string {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 314,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *EngineSkill) Execute(ctx context.Context, params map[string]interface{}) (interface{}, error) {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 314,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *EngineSkill) Execute(ctx context.Context, params map[string]interface{}) (interface{}, error) {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 326,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "infoMap := make(map[string]interface{})"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 334,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "return map[string]interface{}{"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 340,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *EngineSkill) getAdapterInfo(adapter interface{}) map[string]interface{} {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 340,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *EngineSkill) getAdapterInfo(adapter interface{}) map[string]interface{} {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 342,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "return map[string]interface{}{"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 362,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Meta() interface{}"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 365,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *EngineSkill) getMeta(adapter interface{}) MetaInfo {"
+    },
+    {
+      "file": "internal\\skill\\skill.go",
+      "line": 419,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (s *EngineSkill) getString(params map[string]interface{}, key string, defaultVal string) string {"
+    },
+    {
+      "file": "internal\\utils\\cache.go",
+      "line": 430,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx:    context.Background(),"
+    },
+    {
+      "file": "internal\\utils\\cache_test.go",
+      "line": 29,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer cache.Close()"
+    },
+    {
+      "file": "internal\\utils\\cache_test.go",
+      "line": 50,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer cache.Close()"
+    },
+    {
+      "file": "internal\\utils\\cache_test.go",
+      "line": 60,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer cache.Close()"
+    },
+    {
+      "file": "internal\\utils\\cache_test.go",
+      "line": 76,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer cache.Close()"
+    },
+    {
+      "file": "internal\\utils\\cache_test.go",
+      "line": 91,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer cache.Close()"
+    },
+    {
+      "file": "internal\\utils\\cache_test.go",
+      "line": 110,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer cache.Close()"
+    },
+    {
+      "file": "internal\\utils\\cache_test.go",
+      "line": 126,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer cache.Close()"
+    },
+    {
+      "file": "internal\\utils\\cache_test.go",
+      "line": 154,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer cache.Close()"
+    },
+    {
+      "file": "internal\\utils\\cache_test.go",
+      "line": 177,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer cache.Close()"
+    },
+    {
+      "file": "internal\\utils\\cache_test.go",
+      "line": 197,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer cache.Close()"
+    },
+    {
+      "file": "internal\\utils\\cache_test.go",
+      "line": 213,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer cache.Close()"
+    },
+    {
+      "file": "internal\\utils\\concurrent.go",
+      "line": 33,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx, cancel := context.WithCancel(context.Background())"
+    },
+    {
+      "file": "internal\\utils\\object_pool.go",
+      "line": 18,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "New: func() interface{} {"
+    },
+    {
+      "file": "internal\\utils\\object_pool.go",
+      "line": 21,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Extra:   make(map[string]interface{}),"
+    },
+    {
+      "file": "internal\\utils\\object_pool.go",
+      "line": 81,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "New: func() interface{} {"
+    },
+    {
+      "file": "internal\\utils\\object_pool.go",
+      "line": 112,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "New: func() interface{} {"
+    },
+    {
+      "file": "internal\\utils\\object_pool.go",
+      "line": 145,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "New: func() interface{} {"
+    },
+    {
+      "file": "internal\\utils\\object_pool.go",
+      "line": 146,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "return make(map[string]interface{})"
+    },
+    {
+      "file": "internal\\utils\\object_pool.go",
+      "line": 153,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (p *InterfaceMapPool) Get() map[string]interface{} {"
+    },
+    {
+      "file": "internal\\utils\\object_pool.go",
+      "line": 154,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "m := p.pool.Get().(map[string]interface{})"
+    },
+    {
+      "file": "internal\\utils\\object_pool.go",
+      "line": 163,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (p *InterfaceMapPool) Put(m map[string]interface{}) {"
+    },
+    {
+      "file": "internal\\utils\\object_pool_test.go",
+      "line": 89,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\utils\\object_pool_test.go",
+      "line": 162,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\utils\\shutdown.go",
+      "line": 34,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "ctx, cancel := context.WithCancel(context.Background())"
+    },
+    {
+      "file": "internal\\utils\\shutdown.go",
+      "line": 90,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func(h ShutdownHandler) {"
+    },
+    {
+      "file": "internal\\utils\\shutdown.go",
+      "line": 100,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\utils\\shutdown_test.go",
+      "line": 134,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\utils\\shutdown_test.go",
+      "line": 141,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\utils\\shutdown_test.go",
+      "line": 191,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\utils\\circuitbreaker\\circuit_breaker_test.go",
+      "line": 286,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\utils\\codequality\\complexity.go",
+      "line": 193,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (ca *ComplexityAnalyzer) GetSummary(metricsList []*ComplexityMetrics) map[string]interface{} {"
+    },
+    {
+      "file": "internal\\utils\\codequality\\complexity.go",
+      "line": 216,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "return map[string]interface{}{"
+    },
+    {
+      "file": "internal\\utils\\codequality\\coverage.go",
+      "line": 163,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (ca *CoverageAnalyzer) GetCoverageSummary(reports []*CoverageReport) map[string]interface{} {"
+    },
+    {
+      "file": "internal\\utils\\codequality\\coverage.go",
+      "line": 186,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "return map[string]interface{}{"
+    },
+    {
+      "file": "internal\\utils\\codequality\\coverage.go",
+      "line": 219,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "report := map[string]interface{}{"
+    },
+    {
+      "file": "internal\\utils\\memory\\memory_monitor.go",
+      "line": 83,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool.go",
+      "line": 13,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Acquire() (interface{}, error)"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool.go",
+      "line": 15,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Release(obj interface{})"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool.go",
+      "line": 40,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectFactory     func() (interface{}, error) // 对象工厂函数"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool.go",
+      "line": 41,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectValidator   func(interface{}) bool      // 对象验证函数"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool.go",
+      "line": 42,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectDestroyer   func(interface{})           // 对象销毁函数"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool.go",
+      "line": 48,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "pool           chan interface{}"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool.go",
+      "line": 68,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "config.ObjectFactory = func() (interface{}, error) {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool.go",
+      "line": 73,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "config.ObjectValidator = func(obj interface{}) bool {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool.go",
+      "line": 78,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "config.ObjectDestroyer = func(obj interface{}) {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool.go",
+      "line": 85,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "pool:          make(chan interface{}, config.MaxSize),"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool.go",
+      "line": 106,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (p *SimpleObjectPool) Acquire() (interface{}, error) {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool.go",
+      "line": 183,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (p *SimpleObjectPool) createNewObject() (interface{}, error) {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool.go",
+      "line": 199,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (p *SimpleObjectPool) Release(obj interface{}) {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 30,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectFactory: func() (interface{}, error) {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 51,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectFactory: func() (interface{}, error) {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 66,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectFactory: func() (interface{}, error) {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 91,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectFactory: func() (interface{}, error) {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 115,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectFactory: func() (interface{}, error) { return \"factory-obj\", nil },"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 135,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectFactory: func() (interface{}, error) { return \"obj\", nil },"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 136,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectDestroyer: func(obj interface{}) {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 150,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectFactory: func() (interface{}, error) { return \"obj\", nil },"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 164,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectFactory: func() (interface{}, error) { return \"obj\", nil },"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 165,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectDestroyer: func(obj interface{}) {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 194,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectFactory: func() (interface{}, error) {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 198,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectValidator: func(obj interface{}) bool {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 201,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectDestroyer: func(obj interface{}) {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 225,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectFactory: func() (interface{}, error) { return \"obj\", nil },"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 229,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "objs := make([]interface{}, 3)"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 255,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectFactory: func() (interface{}, error) {"
+    },
+    {
+      "file": "internal\\utils\\objectpool\\object_pool_test.go",
+      "line": 279,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "ObjectFactory: func() (interface{}, error) { return \"obj\", nil },"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool.go",
+      "line": 288,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (p *Pool) GetStats() map[string]interface{} {"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool.go",
+      "line": 292,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "return map[string]interface{}{"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool.go",
+      "line": 320,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool.go",
+      "line": 333,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool_test.go",
+      "line": 58,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool_test.go",
+      "line": 75,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool_test.go",
+      "line": 91,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool_test.go",
+      "line": 109,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool_test.go",
+      "line": 148,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool_test.go",
+      "line": 161,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool_test.go",
+      "line": 182,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool_test.go",
+      "line": 196,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool_test.go",
+      "line": 220,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool_test.go",
+      "line": 232,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\pool_test.go",
+      "line": 239,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 163,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer m.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 171,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer m.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 188,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer m.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 199,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer m.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 218,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 226,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 234,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 249,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 260,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 320,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 334,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 383,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 406,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 420,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 447,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 475,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 494,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 514,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\resourcepool_integration_test.go",
+      "line": 552,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer p.Close()"
+    },
+    {
+      "file": "internal\\utils\\resourcepool\\utils.go",
+      "line": 40,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "internal\\verifier\\port.go",
+      "line": 117,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func(idx int, a *model.Asset) {"
+    },
+    {
+      "file": "internal\\verifier\\port.go",
+      "line": 164,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer conn.Close()"
+    },
+    {
+      "file": "skills\\unimap-cyber-recon\\src\\index.ts",
+      "line": 48,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "TypeScript 'as' type assertion — unsafe cast without validation",
+      "suggestion": "Use type guards (typeof/instanceof) or schema validation instead",
+      "code_snippet": "const result = resp.data as SearchResult"
+    },
+    {
+      "file": "skills\\unimap-cyber-recon\\src\\quota-manager.ts",
+      "line": 45,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "TypeScript 'as' type assertion — unsafe cast without validation",
+      "suggestion": "Use type guards (typeof/instanceof) or schema validation instead",
+      "code_snippet": "return JSON.parse(raw) as QuotaConfig"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 53,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "payload := map[string]interface{}{"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 77,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "var result map[string]interface{}"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 159,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "payload := map[string]interface{}{"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 182,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "var result map[string]interface{}"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 188,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "assets, ok := result[\"assets\"].([]interface{})"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 196,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "asset := a.(map[string]interface{})"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 216,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "payload := map[string]interface{}{"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 239,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "var result map[string]interface{}"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 245,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "engines, ok := result[\"engines\"].([]interface{})"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 320,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "payload := map[string]interface{}{"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 348,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "json.NewEncoder(w).Encode(map[string]interface{}{"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 358,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "json.NewEncoder(w).Encode(map[string]interface{}{"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 368,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer server.Close()"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 381,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "var result map[string]interface{}"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 397,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "json.NewEncoder(w).Encode(map[string]interface{}{"
+    },
+    {
+      "file": "tests\\ai_accuracy_test.go",
+      "line": 403,
+      "severity": "P2",
+      "category": "resource_leak",
+      "description": "defer Close() in loop — resource not released until function returns",
+      "suggestion": "Move the body into a separate function or close explicitly in loop",
+      "code_snippet": "defer server.Close()"
+    },
+    {
+      "file": "web\\server.go",
+      "line": 118,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "shutdownCtx, shutdownCancel := context.WithCancel(context.Background())"
+    },
+    {
+      "file": "web\\server.go",
+      "line": 182,
+      "severity": "P1",
+      "category": "concurrency",
+      "description": "Goroutine launched without WaitGroup or Context — leak risk",
+      "suggestion": "Use sync.WaitGroup or context.Context for goroutine lifecycle management",
+      "code_snippet": "go func() {"
+    },
+    {
+      "file": "web\\server.go",
+      "line": 221,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "json.NewEncoder(w).Encode(map[string]interface{}{"
+    },
+    {
+      "file": "web\\server.go",
+      "line": 309,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "json.NewEncoder(w).Encode(map[string]interface{}{"
+    },
+    {
+      "file": "web\\server.go",
+      "line": 340,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "json.NewEncoder(w).Encode(map[string]interface{}{"
+    },
+    {
+      "file": "web\\server.go",
+      "line": 351,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func writeJSON(w http.ResponseWriter, status int, v interface{}) {"
+    },
+    {
+      "file": "web\\skill_adapters.go",
+      "line": 15,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (a *queryServiceAdapter) ExecuteQuery(query string, engines []string, pageSize int) (interface{}, []string, map[string]int, error) {"
+    },
+    {
+      "file": "web\\skill_adapters.go",
+      "line": 20,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "resp, err := a.svc.ExecuteNativeQuery(context.Background(), queries, pageSize)"
+    },
+    {
+      "file": "web\\skill_adapters.go",
+      "line": 62,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (a *quotaManagerAdapter) GetQuotaStatus(engineName string) (map[string]interface{}, error) {"
+    },
+    {
+      "file": "web\\skill_adapters.go",
+      "line": 68,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "return map[string]interface{}{"
+    },
+    {
+      "file": "web\\skill_adapters.go",
+      "line": 73,
+      "severity": "P2",
+      "category": "code_quality",
+      "description": "context.TODO/Background() — placeholder context, no timeout or cancellation",
+      "suggestion": "Use context.WithTimeout / context.WithCancel for request-scoped deadlines",
+      "code_snippet": "quota, err := adapter.GetQuota(context.Background())"
+    },
+    {
+      "file": "web\\skill_adapters.go",
+      "line": 77,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "return map[string]interface{}{"
+    },
+    {
+      "file": "web\\skill_adapters.go",
+      "line": 93,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (a *engineRegistryAdapter) GetAdapter(name string) (interface{}, error) {"
+    },
+    {
+      "file": "web\\api\\v2\\handlers.go",
+      "line": 206,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "h.writeSuccess(w, map[string]interface{}{"
+    },
+    {
+      "file": "web\\api\\v2\\handlers.go",
+      "line": 236,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "h.writeSuccess(w, map[string]interface{}{"
+    },
+    {
+      "file": "web\\api\\v2\\handlers.go",
+      "line": 247,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Details:    map[string]interface{}{},"
+    },
+    {
+      "file": "web\\api\\v2\\handlers.go",
+      "line": 467,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "h.writeSuccess(w, map[string]interface{}{"
+    },
+    {
+      "file": "web\\api\\v2\\handlers.go",
+      "line": 479,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "h.writeSuccess(w, map[string]interface{}{"
+    },
+    {
+      "file": "web\\api\\v2\\handlers.go",
+      "line": 484,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (h *Handler) writeSuccess(w http.ResponseWriter, data interface{}) {"
+    },
+    {
+      "file": "web\\api\\v2\\handlers.go",
+      "line": 490,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func (h *Handler) writeError(w http.ResponseWriter, status int, code, message string, details interface{}) {"
+    },
+    {
+      "file": "web\\api\\v2\\handlers.go",
+      "line": 606,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "h.writeSuccess(w, map[string]interface{}{"
+    },
+    {
+      "file": "web\\api\\v2\\handlers.go",
+      "line": 666,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "h.writeSuccess(w, map[string]interface{}{"
+    },
+    {
+      "file": "web\\api\\v2\\handlers.go",
+      "line": 691,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "h.writeSuccess(w, map[string]interface{}{"
+    },
+    {
+      "file": "web\\api\\v2\\handlers.go",
+      "line": 724,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "h.writeSuccess(w, map[string]interface{}{"
+    },
+    {
+      "file": "web\\api\\v2\\handlers.go",
+      "line": 757,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "h.writeSuccess(w, map[string]interface{}{"
+    },
+    {
+      "file": "web\\api\\v2\\response.go",
+      "line": 11,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Data    interface{} `json:\"data,omitempty\"`"
+    },
+    {
+      "file": "web\\api\\v2\\response.go",
+      "line": 19,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Details interface{} `json:\"details,omitempty\"`"
+    },
+    {
+      "file": "web\\api\\v2\\response.go",
+      "line": 30,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func NewSuccessResponse(data interface{}) APIResponse {"
+    },
+    {
+      "file": "web\\api\\v2\\response.go",
+      "line": 37,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func NewSuccessResponseWithMeta(data interface{}, meta *APIMeta) APIResponse {"
+    },
+    {
+      "file": "web\\api\\v2\\response.go",
+      "line": 45,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "func NewErrorResponse(code, message string, details interface{}) APIResponse {"
+    },
+    {
+      "file": "web\\api\\v2\\response.go",
+      "line": 87,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Extra        map[string]interface{} `json:\"extra,omitempty\"`"
+    },
+    {
+      "file": "web\\api\\v2\\response.go",
+      "line": 104,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Details    map[string]interface{} `json:\"details,omitempty\"`"
+    },
+    {
+      "file": "web\\api\\v2\\response.go",
+      "line": 139,
+      "severity": "P2",
+      "category": "type_safety",
+      "description": "interface{} (or 'any') without type guard — dynamic type assertion required",
+      "suggestion": "Use a named interface or type parameter; add type switch guard before using",
+      "code_snippet": "Extra        map[string]interface{} `json:\"extra,omitempty\"`"
+    }
+  ]
+}
