@@ -51,9 +51,10 @@ func (r *Router) RegisterRoutes() http.Handler {
 	v2Handler.RegisterRoutes(v2Mux, r.server.apiAuth)
 	mainMux.Handle("/api/v2/", v2Mux)
 
-	// 挂载 MCP Server 路由
-	if r.server.mcpServer != nil {
-		mainMux.Handle("/mcp/v1/", r.server.mcpServer.Handler())
+	// 挂载 Skill API 路由（/skill/v1/ 为主，/mcp/v1/ 向后兼容）
+	if r.server.skillAPI != nil {
+		mainMux.Handle("/skill/v1/", r.server.skillAPI.Handler())
+		mainMux.Handle("/mcp/v1/", r.server.skillAPI.Handler())
 	}
 
 	return mainMux

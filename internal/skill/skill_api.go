@@ -10,23 +10,33 @@ import (
 	"github.com/gorilla/mux"
 )
 
-type MCPServer struct {
-	registry  *SkillRegistry
-	mux       *mux.Router
-	skills    map[string]Skill
+// SkillAPIServer exposes skills over a custom REST API.
+// This is NOT wire-compatible with the standard MCP protocol (stdio/SSE);
+// the name "Skill API" honestly describes what it is.
+type SkillAPIServer struct {
+	registry *SkillRegistry
+	mux      *mux.Router
+	skills   map[string]Skill
 }
 
-func NewMCPServer(registry *SkillRegistry) *MCPServer {
-	return &MCPServer{
+func NewSkillAPIServer(registry *SkillRegistry) *SkillAPIServer {
+	return &SkillAPIServer{
 		registry: registry,
 		mux:      mux.NewRouter(),
 		skills:   make(map[string]Skill),
 	}
 }
 
-func (s *MCPServer) RegisterRoutes() {
-	s.mux.HandleFunc("/mcp/v1/tools", s.listTools).Methods("GET")
-	s.mux.HandleFunc("/mcp/v1/tools", s.listTools).Methods("POST")
+func (s *SkillAPIServer) RegisterRoutes() {
+	// Primary: /skill/v1/
+	s.mux.HandleFunc("/skill/v1/tools", s.listTools).Methods("GET", "POST")
+	s.mux.HandleFunc("/skill/v1/tools/{name}", s.getTool).Methods("GET")
+	s.mux.HandleFunc("/skill/v1/execute", s.executeTool).Methods("POST")
+	s.mux.HandleFunc("/skill/v1/call", s.callTool).Methods("POST")
+	s.mux.HandleFunc("/skill/v1/schema", s.getSchema).Methods("GET")
+	s.mux.HandleFunc("/skill/v1/schema/{name}", s.getToolSchema).Methods("GET")
+	// Legacy: /mcp/v1/ (backward compat)
+	s.mux.HandleFunc("/mcp/v1/tools", s.listTools).Methods("GET", "POST")
 	s.mux.HandleFunc("/mcp/v1/tools/{name}", s.getTool).Methods("GET")
 	s.mux.HandleFunc("/mcp/v1/execute", s.executeTool).Methods("POST")
 	s.mux.HandleFunc("/mcp/v1/call", s.callTool).Methods("POST")
@@ -34,56 +44,56 @@ func (s *MCPServer) RegisterRoutes() {
 	s.mux.HandleFunc("/mcp/v1/schema/{name}", s.getToolSchema).Methods("GET")
 }
 
-func (s *MCPServer) Handler() http.Handler {
+func (s *SkillAPIServer) Handler() http.Handler {
 	return s.mux
 }
 
-type MCPRequest struct {
+type SkillAPIRequest struct {
 	Name      string                 `json:"name"`
 	Method    string                 `json:"method"`
 	Arguments map[string]interface{} `json:"arguments,omitempty"`
 	ID        string                 `json:"id,omitempty"`
 }
 
-type MCPResponse struct {
+type SkillAPIResponse struct {
 	Success bool                   `json:"success"`
-	Data    interface{}             `json:"data,omitempty"`
-	Error   *MCPError              `json:"error,omitempty"`
+	Data    interface{}            `json:"data,omitempty"`
+	Error   *SkillAPIError         `json:"error,omitempty"`
 	ID      string                 `json:"id,omitempty"`
 	Meta    map[string]interface{} `json:"meta,omitempty"`
 }
 
-type MCPError struct {
+type SkillAPIError struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 }
 
 type ToolInfo struct {
-	Name        string               `json:"name"`
-	Description string               `json:"description"`
-	InputSchema json.RawMessage      `json:"inputSchema"`
-	Annotations map[string]string    `json:"annotations,omitempty"`
+	Name        string            `json:"name"`
+	Description string            `json:"description"`
+	InputSchema json.RawMessage   `json:"inputSchema"`
+	Annotations map[string]string `json:"annotations,omitempty"`
 }
 
-func (s *MCPServer) listTools(w http.ResponseWriter, r *http.Request) {
+func (s *SkillAPIServer) listTools(w http.ResponseWriter, r *http.Request) {
 	tools := s.registry.ListEnabled()
 	toolList := make([]ToolInfo, len(tools))
 
-	for i, skill := range tools {
-		schema := skill.GetSchema()
+	for i, sk := range tools {
+		schema := sk.GetSchema()
 		inputSchema := s.buildInputSchema(schema)
 
 		toolList[i] = ToolInfo{
-			Name:        skill.Name(),
-			Description: skill.Description(),
+			Name:        sk.Name(),
+			Description: sk.Description(),
 			InputSchema: inputSchema,
 			Annotations: map[string]string{
-				"version": skill.Version(),
+				"version": sk.Version(),
 			},
 		}
 	}
 
-	s.writeResponse(w, MCPResponse{
+	s.writeResponse(w, SkillAPIResponse{
 		Success: true,
 		Data:    map[string]interface{}{"tools": toolList},
 		Meta: map[string]interface{}{
@@ -92,34 +102,34 @@ func (s *MCPServer) listTools(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *MCPServer) getTool(w http.ResponseWriter, r *http.Request) {
+func (s *SkillAPIServer) getTool(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	name := vars["name"]
 
-	skill, err := s.registry.Get(name)
+	sk, err := s.registry.Get(name)
 	if err != nil {
 		s.writeError(w, http.StatusNotFound, "TOOL_NOT_FOUND", err.Error())
 		return
 	}
 
-	schema := skill.GetSchema()
-	s.writeResponse(w, MCPResponse{
+	schema := sk.GetSchema()
+	s.writeResponse(w, SkillAPIResponse{
 		Success: true,
 		Data: map[string]interface{}{
 			"tool": ToolInfo{
-				Name:        skill.Name(),
-				Description: skill.Description(),
+				Name:        sk.Name(),
+				Description: sk.Description(),
 				InputSchema: s.buildInputSchema(schema),
 				Annotations: map[string]string{
-					"version": skill.Version(),
+					"version": sk.Version(),
 				},
 			},
 		},
 	})
 }
 
-func (s *MCPServer) executeTool(w http.ResponseWriter, r *http.Request) {
-	var req MCPRequest
+func (s *SkillAPIServer) executeTool(w http.ResponseWriter, r *http.Request) {
+	var req SkillAPIRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, http.StatusBadRequest, "INVALID_REQUEST", "invalid JSON body")
 		return
@@ -134,9 +144,9 @@ func (s *MCPServer) executeTool(w http.ResponseWriter, r *http.Request) {
 	result, err := s.executeSkill(ctx, req.Name, req.Arguments)
 
 	if err != nil {
-		s.writeResponse(w, MCPResponse{
+		s.writeResponse(w, SkillAPIResponse{
 			Success: false,
-			Error: &MCPError{
+			Error: &SkillAPIError{
 				Code:    "EXECUTION_ERROR",
 				Message: err.Error(),
 			},
@@ -145,15 +155,15 @@ func (s *MCPServer) executeTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeResponse(w, MCPResponse{
+	s.writeResponse(w, SkillAPIResponse{
 		Success: true,
 		Data:    result,
 		ID:      req.ID,
 	})
 }
 
-func (s *MCPServer) callTool(w http.ResponseWriter, r *http.Request) {
-	var req MCPRequest
+func (s *SkillAPIServer) callTool(w http.ResponseWriter, r *http.Request) {
+	var req SkillAPIRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeError(w, http.StatusBadRequest, "INVALID_REQUEST", "invalid JSON body")
 		return
@@ -172,55 +182,55 @@ func (s *MCPServer) callTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.writeResponse(w, MCPResponse{
+	s.writeResponse(w, SkillAPIResponse{
 		Success: true,
 		Data:    result,
 		ID:      req.ID,
 	})
 }
 
-func (s *MCPServer) getSchema(w http.ResponseWriter, r *http.Request) {
+func (s *SkillAPIServer) getSchema(w http.ResponseWriter, r *http.Request) {
 	skills := s.registry.ListEnabled()
 	schemas := make([]SkillSchema, len(skills))
 
-	for i, skill := range skills {
-		schemas[i] = skill.GetSchema()
+	for i, sk := range skills {
+		schemas[i] = sk.GetSchema()
 	}
 
-	s.writeResponse(w, MCPResponse{
+	s.writeResponse(w, SkillAPIResponse{
 		Success: true,
 		Data:    map[string]interface{}{"schemas": schemas},
 	})
 }
 
-func (s *MCPServer) getToolSchema(w http.ResponseWriter, r *http.Request) {
+func (s *SkillAPIServer) getToolSchema(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	name := vars["name"]
 
-	skill, err := s.registry.Get(name)
+	sk, err := s.registry.Get(name)
 	if err != nil {
 		s.writeError(w, http.StatusNotFound, "TOOL_NOT_FOUND", err.Error())
 		return
 	}
 
-	s.writeResponse(w, MCPResponse{
+	s.writeResponse(w, SkillAPIResponse{
 		Success: true,
 		Data: map[string]interface{}{
-			"schema": skill.GetSchema(),
+			"schema": sk.GetSchema(),
 		},
 	})
 }
 
-func (s *MCPServer) executeSkill(ctx context.Context, name string, args map[string]interface{}) (interface{}, error) {
-	skill, err := s.registry.Get(name)
+func (s *SkillAPIServer) executeSkill(ctx context.Context, name string, args map[string]interface{}) (interface{}, error) {
+	sk, err := s.registry.Get(name)
 	if err != nil {
 		return nil, err
 	}
 
-	return skill.Execute(ctx, args)
+	return sk.Execute(ctx, args)
 }
 
-func (s *MCPServer) buildInputSchema(schema SkillSchema) json.RawMessage {
+func (s *SkillAPIServer) buildInputSchema(schema SkillSchema) json.RawMessage {
 	properties := make(map[string]interface{})
 	required := make([]string, 0)
 
@@ -247,44 +257,45 @@ func (s *MCPServer) buildInputSchema(schema SkillSchema) json.RawMessage {
 	return data
 }
 
-func (s *MCPServer) writeResponse(w http.ResponseWriter, resp MCPResponse) {
+func (s *SkillAPIServer) writeResponse(w http.ResponseWriter, resp SkillAPIResponse) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(resp)
 }
 
-func (s *MCPServer) writeError(w http.ResponseWriter, status int, code, message string) {
+func (s *SkillAPIServer) writeError(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(MCPResponse{
+	json.NewEncoder(w).Encode(SkillAPIResponse{
 		Success: false,
-		Error: &MCPError{
+		Error: &SkillAPIError{
 			Code:    code,
 			Message: message,
 		},
 	})
 }
 
-type MCPClient struct {
+// SkillAPIClient is an HTTP client for the Skill API.
+type SkillAPIClient struct {
 	baseURL string
 	client  *http.Client
 }
 
-func NewMCPClient(baseURL string) *MCPClient {
-	return &MCPClient{
+func NewSkillAPIClient(baseURL string) *SkillAPIClient {
+	return &SkillAPIClient{
 		baseURL: strings.TrimSuffix(baseURL, "/"),
 		client:  &http.Client{},
 	}
 }
 
-func (c *MCPClient) ListTools() ([]ToolInfo, error) {
-	resp, err := c.client.Get(c.baseURL + "/mcp/v1/tools")
+func (c *SkillAPIClient) ListTools() ([]ToolInfo, error) {
+	resp, err := c.client.Get(c.baseURL + "/skill/v1/tools")
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
 
-	var result MCPResponse
+	var result SkillAPIResponse
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return nil, err
 	}
@@ -317,8 +328,8 @@ func (c *MCPClient) ListTools() ([]ToolInfo, error) {
 	return tools, nil
 }
 
-func (c *MCPClient) ExecuteTool(ctx context.Context, name string, args map[string]interface{}) (interface{}, error) {
-	reqBody := MCPRequest{
+func (c *SkillAPIClient) ExecuteTool(ctx context.Context, name string, args map[string]interface{}) (interface{}, error) {
+	reqBody := SkillAPIRequest{
 		Name:      name,
 		Arguments: args,
 	}
@@ -328,7 +339,7 @@ func (c *MCPClient) ExecuteTool(ctx context.Context, name string, args map[strin
 		return nil, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", c.baseURL+"/mcp/v1/execute", strings.NewReader(string(data)))
+	req, err := http.NewRequestWithContext(ctx, "POST", c.baseURL+"/skill/v1/execute", strings.NewReader(string(data)))
 	if err != nil {
 		return nil, err
 	}
@@ -340,7 +351,7 @@ func (c *MCPClient) ExecuteTool(ctx context.Context, name string, args map[strin
 	}
 	defer resp.Body.Close()
 
-	var result MCPResponse
+	var result SkillAPIResponse
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return nil, err
 	}

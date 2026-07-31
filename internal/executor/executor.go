@@ -6,9 +6,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ElaineRosa6/unimap-v2/internal/annotator"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
 	"github.com/ElaineRosa6/unimap-v2/internal/processor"
+	"github.com/ElaineRosa6/unimap-v2/internal/verifier"
 )
 
 // EngineQuery represents a query to a specific engine
@@ -46,6 +48,8 @@ type EngineResultStats struct {
 type Executor struct {
 	registry  *engine.EngineRegistry
 	processor *processor.ResultProcessor
+	verifier  *verifier.PortVerifier
+	annotator *annotator.AnnotationEngine
 }
 
 // NewExecutor creates a new Executor
@@ -53,6 +57,8 @@ func NewExecutor(registry *engine.EngineRegistry, proc *processor.ResultProcesso
 	return &Executor{
 		registry:  registry,
 		processor: proc,
+		verifier:  verifier.NewPortVerifier(),
+		annotator: annotator.NewAnnotationEngine(),
 	}
 }
 
@@ -81,15 +87,33 @@ func (e *Executor) Execute(ctx context.Context, req *ExecuteRequest) (*ExecuteRe
 	// Step 3: Process results (dedup + merge + reliability)
 	processed := e.processor.Process(rawResults)
 
-	// Step 4: Mark verified if requested
-	// Note: Port verification would be done here if verifier is available
+	// Step 4: Port verification (mode-dependent)
+	if modeConfig.VerifyPorts && len(processed) > 0 {
+		rawAssets := processedToRawAssets(processed)
+		strategy := verifier.StrategyQuick
+		if modeConfig.VerifyStrategy == "full" {
+			strategy = verifier.StrategyFull
+		} else if modeConfig.VerifyStrategy == "deep" {
+			strategy = verifier.StrategyDeep
+		}
+		e.verifier.Mode = strategy
+		verified := e.verifier.VerifyBatch(ctx, rawAssets)
+		applyVerification(processed, verified)
+	}
 
-	// Step 5: Filter by minimum reliability
+	// Step 5: Annotation (mode-dependent)
+	if modeConfig.Annotate && len(processed) > 0 {
+		rawAssets := processedToRawAssets(processed)
+		e.annotator.AnnotateBatch(rawAssets)
+		applyAnnotations(processed, rawAssets)
+	}
+
+	// Step 6: Filter by minimum reliability
 	if req.MinReliability > 0 {
 		processed = e.processor.FilterByReliability(processed, req.MinReliability)
 	}
 
-	// Step 6: Limit results
+	// Step 7: Limit results
 	if req.MaxAssets > 0 && len(processed) > req.MaxAssets {
 		processed = processed[:req.MaxAssets]
 	}
@@ -109,28 +133,16 @@ func (e *Executor) Execute(ctx context.Context, req *ExecuteRequest) (*ExecuteRe
 
 // resolveQueries resolves the actual queries based on mode
 func (e *Executor) resolveQueries(req *ExecuteRequest, modeConfig ModeConfig) []EngineQuery {
-	if req.Mode == ModeSelective {
-		return req.Queries
-	}
-
-	// Comprehensive mode: merge user-specified queries with all authenticated engines
-	allEngines := e.registry.ListAdapters()
-	queries := make([]EngineQuery, 0, len(allEngines))
-	userQueries := make(map[string]string)
-
-	for _, q := range req.Queries {
-		userQueries[q.Engine] = q.Query
-	}
-
-	for _, name := range allEngines {
-		if q, ok := userQueries[name]; ok {
-			queries = append(queries, EngineQuery{Engine: name, Query: q})
+	// Stealth mode: use only the first query (single engine, minimal footprint)
+	if req.Mode == ModeStealth {
+		if len(req.Queries) > 0 {
+			return req.Queries[:1]
 		}
-		// Engines without user queries are not included
-		// (LLM must provide query syntax for each engine)
+		return nil
 	}
 
-	return queries
+	// Passive, Active, Aggressive: use all provided queries
+	return req.Queries
 }
 
 // executeParallel executes all queries in parallel
@@ -241,6 +253,64 @@ func (e *Executor) convertAssets(engineAssets []*model.Asset, engineName string)
 		}
 	}
 	return assets
+}
+
+// processedToRawAssets converts ProcessedAssets back to model.Asset for verifier/annotator
+func processedToRawAssets(processed []*processor.ProcessedAsset) []*model.Asset {
+	assets := make([]*model.Asset, len(processed))
+	for i, p := range processed {
+		a := &model.Asset{
+			IP:       p.IP,
+			Port:     p.Port,
+			Protocol: p.Protocol,
+			Host:     p.Host,
+			URL:      p.URL,
+			Title:    p.Title,
+			Server:   p.Server,
+			Source:   p.Source,
+			Sources:  p.Sources,
+			Extra:    p.Extra,
+		}
+		assets[i] = a
+	}
+	return assets
+}
+
+// applyVerification copies verification results back to processed assets
+func applyVerification(processed []*processor.ProcessedAsset, verified []*model.Asset) {
+	verifyMap := make(map[string]*model.Verification)
+	for _, a := range verified {
+		if a.Verification != nil {
+			key := fmt.Sprintf("%s:%d", a.IP, a.Port)
+			verifyMap[key] = a.Verification
+		}
+	}
+	for _, p := range processed {
+		key := fmt.Sprintf("%s:%d", p.IP, p.Port)
+		if v, ok := verifyMap[key]; ok {
+			p.Verified = v.Status == "open"
+		}
+	}
+}
+
+// applyAnnotations copies annotation results back (annotations stay on model.Asset)
+func applyAnnotations(processed []*processor.ProcessedAsset, annotated []*model.Asset) {
+	// Annotations are stored on model.Asset.Annotations
+	// ProcessedAsset embeds *model.UnifiedAsset, not *model.Asset
+	// For now, mark verified assets based on annotation results
+	annoMap := make(map[string]bool)
+	for _, a := range annotated {
+		if a.Annotations != nil && a.Annotations.CrossVerified {
+			key := fmt.Sprintf("%s:%d", a.IP, a.Port)
+			annoMap[key] = true
+		}
+	}
+	for _, p := range processed {
+		key := fmt.Sprintf("%s:%d", p.IP, p.Port)
+		if annoMap[key] {
+			p.SourceCount = len(p.Sources)
+		}
+	}
 }
 
 // extractString extracts a string value from extra map

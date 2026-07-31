@@ -27,7 +27,7 @@ type Server struct {
 	configManager  *config.Manager
 	v2QueryService *service.V2QueryService
 	apiAuth        *auth.AuthMiddleware
-	mcpServer      *skill.MCPServer
+	skillAPI       *skill.SkillAPIServer
 	pdTools        *pdtools.Manager
 	icpClient      *icp.Client
 	shutdownCtx    context.Context
@@ -104,7 +104,7 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 		pdTools.SetProxy(proxyURL)
 	}
 
-	// 初始化 MCP Server
+	// 初始化 Skill API Server
 	skillRegistry := skill.NewSkillRegistry()
 	querySvcAdapter := &queryServiceAdapter{svc: v2QueryService}
 	quotaMgrAdapter := &quotaManagerAdapter{registry: engineRegistry}
@@ -112,8 +112,8 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 	skillRegistry.Register(skill.NewQuerySkill(querySvcAdapter, quotaMgrAdapter))
 	skillRegistry.Register(skill.NewQuotaSkill(quotaMgrAdapter, engineRegAdapter))
 	skillRegistry.Register(skill.NewEngineSkill(engineRegAdapter))
-	mcpServer := skill.NewMCPServer(skillRegistry)
-	mcpServer.RegisterRoutes()
+	skillAPI := skill.NewSkillAPIServer(skillRegistry)
+	skillAPI.RegisterRoutes()
 
 	shutdownCtx, shutdownCancel := context.WithCancel(context.Background())
 
@@ -122,7 +122,7 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 		config:         cfg,
 		configManager:  cfgManager,
 		v2QueryService: v2QueryService,
-		mcpServer:      mcpServer,
+		skillAPI:       skillAPI,
 		pdTools:        pdTools,
 		icpClient:      icpClient,
 		apiAuth:        auth.NewAuthMiddleware(auth.NewAPIKeyManager("./data/api_keys.json")),
