@@ -22,8 +22,8 @@ FROM alpine:3.21
 # 设置工作目录
 WORKDIR /app
 
-# 安装依赖（HTTPS + chromedp 截图需要 Chromium）
-RUN apk add --no-cache ca-certificates chromium ttf-freefont
+# 安装 CA 证书（HTTPS 请求需要）
+RUN apk add --no-cache ca-certificates
 
 # 复制构建结果
 COPY --from=builder /app/unimap-web /app/
@@ -44,11 +44,11 @@ RUN chown -R unimap:unimap /app
 USER unimap:unimap
 
 # 暴露端口
-EXPOSE 8448
+EXPOSE 8449
 
 # 健康检查
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:8448/health || exit 1
+  CMD wget --no-verbose --tries=1 --spider http://localhost:8449/health || exit 1
 
 # 启动应用
 CMD ["./unimap-web"]

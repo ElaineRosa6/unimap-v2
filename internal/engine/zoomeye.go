@@ -378,3 +378,10 @@ func (z *ZoomEyeAdapter) IsAuthenticated() bool {
 func (z *ZoomEyeAdapter) GetAuthMode() AuthMode {
 	return z.authMode
 }
+
+// SetProxy configures an HTTP proxy for the ZoomEye adapter's client.
+func (z *ZoomEyeAdapter) SetProxy(proxyURL string) {
+	if proxyURL != "" {
+		z.client.SetProxy(proxyURL)
+	}
+}

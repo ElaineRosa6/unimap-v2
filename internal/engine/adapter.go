@@ -76,6 +76,10 @@ type EngineAdapter interface {
 
 	// IsAuthenticated checks if the engine is currently authenticated
 	IsAuthenticated() bool
+
+	// SetProxy configures an HTTP proxy for the adapter's underlying client.
+	// An empty proxyURL is a no-op, leaving the client unchanged.
+	SetProxy(proxyURL string)
 }
 
 // SearchOptions contains search execution options
@@ -218,4 +222,12 @@ func (r *EngineRegistry) GetQuotaStatus(ctx context.Context) map[string]*QuotaSt
 		}
 	}
 	return status
+}
+
+// SetProxyAll configures the given proxy on every registered adapter.
+// An empty proxyURL is forwarded as-is; each adapter treats "" as a no-op.
+func (r *EngineRegistry) SetProxyAll(proxyURL string) {
+	for _, adapter := range r.adapters {
+		adapter.SetProxy(proxyURL)
+	}
 }

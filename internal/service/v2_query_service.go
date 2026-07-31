@@ -147,6 +147,16 @@ func (s *V2QueryService) ExecuteNativeQuery(ctx context.Context, queries map[str
 				}
 			}
 
+			// Quota check: skip engines with exhausted quota
+			if quota, err := adapter.GetQuota(ctx); err == nil && quota != nil {
+				if quota.HasAPIKey && quota.APIKeyBalance <= 0 {
+					mu.Lock()
+					errors = append(errors, fmt.Sprintf("engine %s quota exhausted", engineName))
+					mu.Unlock()
+					return
+				}
+			}
+
 			opts := engine.SearchOptions{PageSize: pageSize, Page: 1}
 			result, err := adapter.Search(ctx, query, opts)
 			if err != nil {

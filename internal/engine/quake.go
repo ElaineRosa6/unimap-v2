@@ -406,3 +406,10 @@ func (q *QuakeAdapter) IsAuthenticated() bool {
 func (q *QuakeAdapter) GetAuthMode() AuthMode {
 	return q.authMode
 }
+
+// SetProxy configures an HTTP proxy for the Quake adapter's client.
+func (q *QuakeAdapter) SetProxy(proxyURL string) {
+	if proxyURL != "" {
+		q.client.SetProxy(proxyURL)
+	}
+}

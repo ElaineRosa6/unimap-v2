@@ -392,3 +392,10 @@ func (h *HunterAdapter) IsAuthenticated() bool {
 func (h *HunterAdapter) GetAuthMode() AuthMode {
 	return h.authMode
 }
+
+// SetProxy configures an HTTP proxy for the Hunter adapter's client.
+func (h *HunterAdapter) SetProxy(proxyURL string) {
+	if proxyURL != "" {
+		h.client.SetProxy(proxyURL)
+	}
+}

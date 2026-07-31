@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 
+	"github.com/ElaineRosa6/unimap-v2/internal/auth"
 	"github.com/gorilla/mux"
 	v2 "github.com/ElaineRosa6/unimap-v2/web/api/v2"
 )
@@ -52,9 +53,14 @@ func (r *Router) RegisterRoutes() http.Handler {
 	mainMux.Handle("/api/v2/", v2Mux)
 
 	// 挂载 Skill API 路由（/skill/v1/ 为主，/mcp/v1/ 向后兼容）
+	// Skill API 使用与 v2 API 相同的 API Key 认证
 	if r.server.skillAPI != nil {
-		mainMux.Handle("/skill/v1/", r.server.skillAPI.Handler())
-		mainMux.Handle("/mcp/v1/", r.server.skillAPI.Handler())
+		var skillHandler http.Handler = r.server.skillAPI.Handler()
+		if r.server.apiAuth != nil {
+			skillHandler = r.server.apiAuth.RequireAPIKey(string(auth.PermissionAPIExecute))(skillHandler)
+		}
+		mainMux.Handle("/skill/v1/", skillHandler)
+		mainMux.Handle("/mcp/v1/", skillHandler)
 	}
 
 	return mainMux

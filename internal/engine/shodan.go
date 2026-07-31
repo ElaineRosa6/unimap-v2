@@ -303,3 +303,10 @@ func (s *ShodanAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 func (s *ShodanAdapter) IsAuthenticated() bool {
 	return s.authed
 }
+
+// SetProxy configures an HTTP proxy for the Shodan adapter's client.
+func (s *ShodanAdapter) SetProxy(proxyURL string) {
+	if proxyURL != "" {
+		s.client.SetProxy(proxyURL)
+	}
+}

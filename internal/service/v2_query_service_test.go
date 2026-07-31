@@ -52,6 +52,8 @@ func (m *mockAdapter) GetQuota(ctx context.Context) (*engine.QuotaStatus, error)
 	return &engine.QuotaStatus{Engine: m.name}, nil
 }
 
+func (m *mockAdapter) SetProxy(proxyURL string) {}
+
 func (m *mockAdapter) IsAuthenticated() bool { return true }
 
 func (m *mockAdapter) calls() int { return int(atomic.LoadInt32(&m.searchCalls)) }

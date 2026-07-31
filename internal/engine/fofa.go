@@ -401,3 +401,10 @@ func extractPortFromURL(url string) int {
 	fmt.Sscanf(url, "%*[^:]:%d", &port)
 	return port
 }
+
+// SetProxy configures an HTTP proxy for the FOFA adapter's client.
+func (f *FofaAdapter) SetProxy(proxyURL string) {
+	if proxyURL != "" {
+		f.client.SetProxy(proxyURL)
+	}
+}

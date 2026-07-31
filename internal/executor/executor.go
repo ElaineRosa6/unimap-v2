@@ -3,12 +3,14 @@ package executor
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/annotator"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
 	"github.com/ElaineRosa6/unimap-v2/internal/processor"
 	"github.com/ElaineRosa6/unimap-v2/internal/verifier"
 )
@@ -50,6 +52,7 @@ type Executor struct {
 	processor *processor.ResultProcessor
 	verifier  *verifier.PortVerifier
 	annotator *annotator.AnnotationEngine
+	pdTools   *pdtools.Manager // optional; nil when not configured
 }
 
 // NewExecutor creates a new Executor
@@ -60,6 +63,11 @@ func NewExecutor(registry *engine.EngineRegistry, proc *processor.ResultProcesso
 		verifier:  verifier.NewPortVerifier(),
 		annotator: annotator.NewAnnotationEngine(),
 	}
+}
+
+// SetPDTools attaches an optional PDTools manager for aggressive-mode enrichment.
+func (e *Executor) SetPDTools(mgr *pdtools.Manager) {
+	e.pdTools = mgr
 }
 
 // Execute executes queries across multiple engines
@@ -106,6 +114,11 @@ func (e *Executor) Execute(ctx context.Context, req *ExecuteRequest) (*ExecuteRe
 		rawAssets := processedToRawAssets(processed)
 		e.annotator.AnnotateBatch(rawAssets)
 		applyAnnotations(processed, rawAssets)
+	}
+
+	// Step 5.5: PDTools enrichment (aggressive mode only)
+	if modeConfig.UsePDTools && e.pdTools != nil && len(processed) > 0 {
+		e.enrichWithPDTools(ctx, processed)
 	}
 
 	// Step 6: Filter by minimum reliability
@@ -354,4 +367,64 @@ func (e *Executor) collectErrors(results []*processor.EngineRawResult) []string 
 		}
 	}
 	return errors
+}
+
+// enrichWithPDTools runs PDTools (e.g. subfinder) against asset hosts to
+// discover additional subdomains and attach them as extra metadata.
+func (e *Executor) enrichWithPDTools(ctx context.Context, assets []*processor.ProcessedAsset) {
+	// Collect unique domains/IPs from assets for PDTools enrichment.
+	targets := make(map[string]bool)
+	for _, a := range assets {
+		if a.Host != "" {
+			targets[a.Host] = true
+		}
+		if a.IP != "" {
+			targets[a.IP] = true
+		}
+	}
+
+	// Run subfinder on domains if available.
+	if !e.pdTools.IsToolAvailable(pdtools.ToolSubfinder) {
+		return
+	}
+
+	processed := 0
+	for target := range targets {
+		// Only run on domains, not bare IPs.
+		if !strings.Contains(target, ".") {
+			continue
+		}
+
+		result, err := e.pdTools.RunTool(ctx, pdtools.ToolSubfinder, []string{"-d", target, "-silent"})
+		if err != nil {
+			continue
+		}
+
+		// Parse output lines inline (pdtools.parseOutputLines is unexported).
+		var subdomains []string
+		for _, line := range strings.Split(strings.TrimSpace(result.RawOutput), "\n") {
+			line = strings.TrimSpace(line)
+			if line != "" && !strings.HasPrefix(line, "[") {
+				subdomains = append(subdomains, line)
+			}
+		}
+
+		// Attach discovered subdomains to the first matching asset.
+		for _, a := range assets {
+			if a.Host == target {
+				if a.Extra == nil {
+					a.Extra = make(map[string]interface{})
+				}
+				a.Extra["subdomains"] = subdomains
+				a.Extra["subdomain_count"] = len(subdomains)
+				break
+			}
+		}
+
+		// Only process first 3 targets to avoid timeout.
+		processed++
+		if processed >= 3 {
+			break
+		}
+	}
 }
