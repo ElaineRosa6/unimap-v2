@@ -1,6 +1,6 @@
 # UniMap v2
 
-> AI Agent 网络空间资产侦察 Skill — 轻量引擎执行 + ProjectDiscovery 工具链 + MCP 协议
+> AI Agent 网络空间资产侦察 Skill — 轻量引擎执行 + ProjectDiscovery 工具链 + Skill API
 
 ## 核心价值
 
@@ -20,9 +20,9 @@
 | API 查询 | 支持 | 支持 |
 | Cookie 查询 | 不支持 | 支持（FOFA/Hunter/ZoomEye/Quake） |
 | 配额追踪 | 不支持 | 支持 |
-| AI Agent 集成 | CLI 工具 | MCP Server + Skill API |
+| AI Agent 集成 | CLI 工具 | Skill API（REST） |
 | PDTools 工具链 | 不支持 | subfinder/naabu/httpx/nuclei/dnsx |
-| 工作流编排 | 不支持 | passive/active/aggressive/stealth 模式 |
+| 工作流编排 | 不支持 | passive/active/aggressive/stealth 四种工作流模式 |
 
 ## 工作原理
 
