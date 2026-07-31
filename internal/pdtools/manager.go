@@ -37,10 +37,10 @@ const (
 type ScanScenario string
 
 const (
-	ScenarioSRC       ScanScenario = "src"        // SRC 安全应急响应中心
-	ScenarioRedteam   ScanScenario = "redteam"    // 红队行动
-	ScenarioPentest   ScanScenario = "pentest"    // 渗透测试
-	ScenarioBugbounty ScanScenario = "bugbounty"  // Bug Bounty
+	ScenarioSRC       ScanScenario = "src"       // SRC 安全应急响应中心
+	ScenarioRedteam   ScanScenario = "redteam"   // 红队行动
+	ScenarioPentest   ScanScenario = "pentest"   // 渗透测试
+	ScenarioBugbounty ScanScenario = "bugbounty" // Bug Bounty
 )
 
 // ToolConfig 工具配置
@@ -66,37 +66,37 @@ type ToolsConfig struct {
 
 // ToolResult 工具执行结果
 type ToolResult struct {
-	Tool      ToolType  `json:"tool"`
-	Target    string    `json:"target"`
-	Output    []string  `json:"output"`
-	RawOutput string    `json:"raw_output"`
-	Error     string    `json:"error,omitempty"`
-	Duration  int64     `json:"duration_ms"`
+	Tool      ToolType `json:"tool"`
+	Target    string   `json:"target"`
+	Output    []string `json:"output"`
+	RawOutput string   `json:"raw_output"`
+	Error     string   `json:"error,omitempty"`
+	Duration  int64    `json:"duration_ms"`
 }
 
 // ReconResult 侦察结果
 type ReconResult struct {
-	ScanID     string            `json:"scan_id"`
-	Target     string            `json:"target"`
-	Timestamp  time.Time         `json:"timestamp"`
-	Mode       ScanMode          `json:"mode"`
-	Scenario   ScanScenario      `json:"scenario"`
-	Summary    ReconSummary      `json:"summary"`
-	Results    map[string]string `json:"results"` // 文件路径
-	Findings   []Finding         `json:"findings"`
+	ScanID    string            `json:"scan_id"`
+	Target    string            `json:"target"`
+	Timestamp time.Time         `json:"timestamp"`
+	Mode      ScanMode          `json:"mode"`
+	Scenario  ScanScenario      `json:"scenario"`
+	Summary   ReconSummary      `json:"summary"`
+	Results   map[string]string `json:"results"` // 文件路径
+	Findings  []Finding         `json:"findings"`
 }
 
 // ReconSummary 侦察摘要
 type ReconSummary struct {
-	TotalSubdomains   int `json:"total_subdomains"`
+	TotalSubdomains    int `json:"total_subdomains"`
 	ResolvedSubdomains int `json:"resolved_subdomains"`
-	RealIPs           int `json:"real_ips"`
-	OpenPorts         int `json:"open_ports"`
-	AliveWeb          int `json:"alive_web"`
-	CriticalVulns     int `json:"critical_vulns"`
-	HighVulns         int `json:"high_vulns"`
-	MediumVulns       int `json:"medium_vulns"`
-	LowVulns          int `json:"low_vulns"`
+	RealIPs            int `json:"real_ips"`
+	OpenPorts          int `json:"open_ports"`
+	AliveWeb           int `json:"alive_web"`
+	CriticalVulns      int `json:"critical_vulns"`
+	HighVulns          int `json:"high_vulns"`
+	MediumVulns        int `json:"medium_vulns"`
+	LowVulns           int `json:"low_vulns"`
 }
 
 // Finding 发现
@@ -110,7 +110,7 @@ type Finding struct {
 
 // Manager ProjectDiscovery 工具管理器
 type Manager struct {
-	config ToolsConfig
+	config    ToolsConfig
 	proxyArgs []string
 }
 

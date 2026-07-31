@@ -106,43 +106,34 @@ func (p *ResultProcessor) collectAssets(results []*EngineRawResult) map[AssetKey
 	return assetMap
 }
 
-// mergeAssetInfo merges additional information from source into target
+// mergeAssetInfo merges additional information from source into target.
+// Fields are merged only when the target value is empty and the source
+// value is present. This table-driven form avoids a long chain of
+// identical if-statements and keeps the merge policy explicit.
 func (p *ResultProcessor) mergeAssetInfo(target, source *model.UnifiedAsset) {
-	if target.Host == "" && source.Host != "" {
-		target.Host = source.Host
+	fields := []struct {
+		get func(*model.UnifiedAsset) string
+		set func(*model.UnifiedAsset, string)
+	}{
+		{func(a *model.UnifiedAsset) string { return a.Host }, func(a *model.UnifiedAsset, v string) { a.Host = v }},
+		{func(a *model.UnifiedAsset) string { return a.URL }, func(a *model.UnifiedAsset, v string) { a.URL = v }},
+		{func(a *model.UnifiedAsset) string { return a.Title }, func(a *model.UnifiedAsset, v string) { a.Title = v }},
+		{func(a *model.UnifiedAsset) string { return a.BodySnippet }, func(a *model.UnifiedAsset, v string) { a.BodySnippet = v }},
+		{func(a *model.UnifiedAsset) string { return a.Server }, func(a *model.UnifiedAsset, v string) { a.Server = v }},
+		{func(a *model.UnifiedAsset) string { return a.CountryCode }, func(a *model.UnifiedAsset, v string) { a.CountryCode = v }},
+		{func(a *model.UnifiedAsset) string { return a.Region }, func(a *model.UnifiedAsset, v string) { a.Region = v }},
+		{func(a *model.UnifiedAsset) string { return a.City }, func(a *model.UnifiedAsset, v string) { a.City = v }},
+		{func(a *model.UnifiedAsset) string { return a.ASN }, func(a *model.UnifiedAsset, v string) { a.ASN = v }},
+		{func(a *model.UnifiedAsset) string { return a.Org }, func(a *model.UnifiedAsset, v string) { a.Org = v }},
+		{func(a *model.UnifiedAsset) string { return a.ISP }, func(a *model.UnifiedAsset, v string) { a.ISP = v }},
+		{func(a *model.UnifiedAsset) string { return a.Protocol }, func(a *model.UnifiedAsset, v string) { a.Protocol = v }},
 	}
-	if target.URL == "" && source.URL != "" {
-		target.URL = source.URL
-	}
-	if target.Title == "" && source.Title != "" {
-		target.Title = source.Title
-	}
-	if target.BodySnippet == "" && source.BodySnippet != "" {
-		target.BodySnippet = source.BodySnippet
-	}
-	if target.Server == "" && source.Server != "" {
-		target.Server = source.Server
-	}
-	if target.CountryCode == "" && source.CountryCode != "" {
-		target.CountryCode = source.CountryCode
-	}
-	if target.Region == "" && source.Region != "" {
-		target.Region = source.Region
-	}
-	if target.City == "" && source.City != "" {
-		target.City = source.City
-	}
-	if target.ASN == "" && source.ASN != "" {
-		target.ASN = source.ASN
-	}
-	if target.Org == "" && source.Org != "" {
-		target.Org = source.Org
-	}
-	if target.ISP == "" && source.ISP != "" {
-		target.ISP = source.ISP
-	}
-	if target.Protocol == "" && source.Protocol != "" {
-		target.Protocol = source.Protocol
+
+	for _, f := range fields {
+		tv, sv := f.get(target), f.get(source)
+		if tv == "" && sv != "" {
+			f.set(target, sv)
+		}
 	}
 }
 

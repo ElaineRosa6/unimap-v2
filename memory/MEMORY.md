@@ -8,3 +8,4 @@
 
 - [Project Identity](project_identity.md) — UniMap v2 is AI-driven, fundamentally different from unimap-icp-hunter
 - [Optimization Plan](project_optimization.md) — 7-phase plan: safety fix -> engine unification -> UQL -> AI routing -> reliability -> orchestrator -> API
+- [Audit Closure 2026-07-23](audit_closure_20260723.md) — 全量复核：测试通过，路由存在且受 API key 保护，`/api/v2` 授权粒度已按 `api:read`/`api:execute`/`api:write` 闭合

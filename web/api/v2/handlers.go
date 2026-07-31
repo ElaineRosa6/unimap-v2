@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/gorilla/mux"
 	"github.com/ElaineRosa6/unimap-v2/internal/auth"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/executor"
@@ -13,6 +12,7 @@ import (
 	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
 	"github.com/ElaineRosa6/unimap-v2/internal/processor"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
+	"github.com/gorilla/mux"
 )
 
 // ServerInfo defines the interface for server information
@@ -68,40 +68,49 @@ func (h *Handler) RegisterRoutes(r *mux.Router, apiAuth *auth.AuthMiddleware) {
 	h.apiAuth = apiAuth
 	api := r.PathPrefix("/api/v2").Subrouter()
 
-	// 查询相关
+	readAPI := api
+	executeAPI := api
+	writeAPI := api
 	if apiAuth != nil {
-		api.Use(apiAuth.RequireAPIKey(""))
+		readAPI = api.PathPrefix("").Subrouter()
+		readAPI.Use(apiAuth.RequireAPIKey(string(auth.PermissionAPIRead)))
+		executeAPI = api.PathPrefix("").Subrouter()
+		executeAPI.Use(apiAuth.RequireAPIKey(string(auth.PermissionAPIExecute)))
+		writeAPI = api.PathPrefix("").Subrouter()
+		writeAPI.Use(apiAuth.RequireAPIKey(string(auth.PermissionAPIWrite)))
 	}
-	api.HandleFunc("/query", h.handleQuery).Methods("POST")
-	api.HandleFunc("/query/sync", h.handleQuerySync).Methods("POST")
-	api.HandleFunc("/search", h.handleSearch).Methods("POST")
+
+	// 查询相关
+	executeAPI.HandleFunc("/query", h.handleQuery).Methods("POST")
+	executeAPI.HandleFunc("/query/sync", h.handleQuerySync).Methods("POST")
+	executeAPI.HandleFunc("/search", h.handleSearch).Methods("POST")
 
 	// 配额和引擎
-	api.HandleFunc("/quota", h.handleQuota).Methods("GET")
-	api.HandleFunc("/quota/{engine}", h.handleQuotaEngine).Methods("GET")
-	api.HandleFunc("/engines", h.handleEngines).Methods("GET")
-	api.HandleFunc("/capabilities", h.handleCapabilities).Methods("GET")
-	api.HandleFunc("/capabilities/{engine}", h.handleCapabilitiesEngine).Methods("GET")
-	api.HandleFunc("/health", h.handleHealth).Methods("GET")
+	readAPI.HandleFunc("/quota", h.handleQuota).Methods("GET")
+	readAPI.HandleFunc("/quota/{engine}", h.handleQuotaEngine).Methods("GET")
+	readAPI.HandleFunc("/engines", h.handleEngines).Methods("GET")
+	readAPI.HandleFunc("/capabilities", h.handleCapabilities).Methods("GET")
+	readAPI.HandleFunc("/capabilities/{engine}", h.handleCapabilitiesEngine).Methods("GET")
+	readAPI.HandleFunc("/health", h.handleHealth).Methods("GET")
 
 	// 资产验证
-	api.HandleFunc("/verify", h.handleVerify).Methods("POST")
+	executeAPI.HandleFunc("/verify", h.handleVerify).Methods("POST")
 
 	// 认证管理
-	api.HandleFunc("/auth/status", h.handleAuthStatus).Methods("GET")
-	api.HandleFunc("/auth/{engine}/apikey", h.handleSetAPIKey).Methods("POST")
-	api.HandleFunc("/auth/{engine}/cookies", h.handleSetCookies).Methods("POST")
+	readAPI.HandleFunc("/auth/status", h.handleAuthStatus).Methods("GET")
+	writeAPI.HandleFunc("/auth/{engine}/apikey", h.handleSetAPIKey).Methods("POST")
+	writeAPI.HandleFunc("/auth/{engine}/cookies", h.handleSetCookies).Methods("POST")
 
 	// ICP 备案查询
-	api.HandleFunc("/icp/query", h.handleICPQuery).Methods("POST")
+	executeAPI.HandleFunc("/icp/query", h.handleICPQuery).Methods("POST")
 
 	// ProjectDiscovery 工具
-	api.HandleFunc("/pdtools/subfinder", h.handleSubfinder).Methods("POST")
-	api.HandleFunc("/pdtools/naabu", h.handleNaabu).Methods("POST")
-	api.HandleFunc("/pdtools/httpx", h.handleHttpx).Methods("POST")
-	api.HandleFunc("/pdtools/nuclei", h.handleNuclei).Methods("POST")
-	api.HandleFunc("/pdtools/workflow", h.handleWorkflow).Methods("POST")
-	api.HandleFunc("/pdtools/tools", h.handleListTools).Methods("GET")
+	executeAPI.HandleFunc("/pdtools/subfinder", h.handleSubfinder).Methods("POST")
+	executeAPI.HandleFunc("/pdtools/naabu", h.handleNaabu).Methods("POST")
+	executeAPI.HandleFunc("/pdtools/httpx", h.handleHttpx).Methods("POST")
+	executeAPI.HandleFunc("/pdtools/nuclei", h.handleNuclei).Methods("POST")
+	executeAPI.HandleFunc("/pdtools/workflow", h.handleWorkflow).Methods("POST")
+	readAPI.HandleFunc("/pdtools/tools", h.handleListTools).Methods("GET")
 }
 
 func (h *Handler) handleQuery(w http.ResponseWriter, r *http.Request) {
@@ -328,10 +337,10 @@ func (h *Handler) handleNaabu(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		Target    string `json:"target"`
-		Ports     string `json:"ports"`
-		TopPorts  int    `json:"top_ports"`
-		Rate      int    `json:"rate"`
+		Target   string `json:"target"`
+		Ports    string `json:"ports"`
+		TopPorts int    `json:"top_ports"`
+		Rate     int    `json:"rate"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body", nil)
@@ -597,9 +606,9 @@ func (h *Handler) handleCapabilities(w http.ResponseWriter, r *http.Request) {
 			Name:            name,
 			QuerySyntax:     cap.QuerySyntax,
 			SupportedFields: cap.SupportedFields,
-			Strengths:      cap.Strengths,
-			RateLimit:      cap.RateLimit,
-			CostModel:      cap.CostModel,
+			Strengths:       cap.Strengths,
+			RateLimit:       cap.RateLimit,
+			CostModel:       cap.CostModel,
 		})
 	}
 
@@ -630,9 +639,9 @@ func (h *Handler) handleCapabilitiesEngine(w http.ResponseWriter, r *http.Reques
 		Name:            engineName,
 		QuerySyntax:     cap.QuerySyntax,
 		SupportedFields: cap.SupportedFields,
-		Strengths:      cap.Strengths,
-		RateLimit:      cap.RateLimit,
-		CostModel:      cap.CostModel,
+		Strengths:       cap.Strengths,
+		RateLimit:       cap.RateLimit,
+		CostModel:       cap.CostModel,
 	})
 }
 
