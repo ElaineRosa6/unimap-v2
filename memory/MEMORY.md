@@ -25,6 +25,9 @@
   - stealth: 单引擎、无验证、最小足迹
 - PortVerifier 和 AnnotationEngine 已接入 executor 管线
 - `/api/v2/verify` 已接入 PortVerifier，返回真实端口状态、置信度、响应时间和服务指纹
+- 引擎凭据写入接口已接通 AES-256-GCM 加密存储，并热替换运行中适配器
+- Cookie 支持 TTL 生命周期管理；FOFA 浏览器 Cookie 模式已接通
+- 查询结果支持权限受限 JSON 快照、保留天数与最大记录数控制
 - MCP Server 重命名为 Skill API（`/skill/v1/` 主路由，`/mcp/v1/` 向后兼容）
 - Skill API 路由加 API Key 鉴权
 - PDTools 安装检测（`CheckInstallation`）+ 按模式工具可用性查询
@@ -37,8 +40,7 @@
 - `.gitignore` 清理（.gocache/.mimocode/.monkeycode/.audit-results 不再追踪）
 - `go test -race ./...` 37 包全绿，`go vet` 通过
 
-### 延后项
-- 结果持久化（SQLite/文件）— 内存缓存当前满足 Skill API 场景
+### 外部验证项
 - 真实引擎 API 集成测试（需要真实 API Key）
 - Cookie 认证真实验证（需要真实浏览器 Cookie）
 
