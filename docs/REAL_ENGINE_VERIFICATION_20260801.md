@@ -25,9 +25,13 @@ go test -tags=integration -run '^(TestRealEngineAPIIntegrations|TestRealEngineCo
 
 # 2026-08-02：更新 FOFA Key 后单引擎复验
 go test -tags=integration -run '^TestRealEngineAPIIntegrations/fofa$' -v ./tests
+
+# 2026-08-02：使用高命中查询验证非空资产
+$env:UNIMAP_TEST_FOFA_QUERY='port="80"'
+go test -tags=integration -run '^TestRealEngineAPIIntegrations/fofa$' -count=1 -v ./tests
 ```
 
-首次前两个命令退出码为 `0`；首次全矩阵命令退出码为 `1`，原因是远端账号/会话状态被测试按失败记录。2026-08-02 更新 FOFA Key 后单引擎复验退出码为 `0`，字面输出为 `verified engine=fofa total=0 assets=0 quota_balance=0`。
+首次前两个命令退出码为 `0`；首次全矩阵命令退出码为 `1`，原因是远端账号/会话状态被测试按失败记录。2026-08-02 更新 FOFA Key 后单引擎复验退出码为 `0`，使用 `ip="127.0.0.1"` 的认证探针输出 `total=0 assets=0`；随后使用 `port="80"` 实际复验，字面输出为 `verified engine=fofa total=557213034 assets=1 quota_balance=0`，退出码为 `0`。
 
 Quake 使用 V1 Web 服务与已登录的可见 Chrome 完成 Extension Bridge 复验：
 
@@ -47,7 +51,7 @@ collected_assets=10 collected_total=10 browser_error_count=0
 
 | 引擎 | 凭据通道 | 真实配额/认证 | 真实查询 | 结论 |
 |---|---|---|---|---|
-| FOFA | 第三方 API Key，无 Email | 成功，余额 `0` | 成功，`total=0 assets=0` | **完整通过**；零结果不等于认证失败 |
+| FOFA | 第三方 API Key，无 Email | 成功，余额 `0` | 成功，`port="80"` 返回 `total=557213034 assets=1` | **非空资产完整通过** |
 | Hunter | API Key | 成功，最终复验余额 `496` | 成功，`total=0 assets=0` | **完整通过** |
 | Quake | 已登录 Chrome + Extension Bridge | Bridge 在线，`live_clients=1` | 成功，1 组、10 条资产、0 个浏览器错误 | **浏览器通道完整通过**；未导出 Cookie |
 | Shodan | API Key | API info 成功，余额 `0` | HTTP 403 | **预期受限**：用户确认当前账户无会员/搜索权限 |
