@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -167,16 +168,16 @@ func (h *HunterAdapter) searchWithAPIKey(ctx context.Context, query string, opts
 				IsRisk         string `json:"is_risk"`
 				IsRiskProtocol string `json:"is_risk_protocol"`
 			} `json:"arr"`
-			ConsumeQuota int    `json:"consume_quota"`
-			RestQuota    int    `json:"rest_quota"`
-			SyntaxPrompt string `json:"syntax_prompt"`
+			ConsumeQuota json.RawMessage `json:"consume_quota"`
+			RestQuota    json.RawMessage `json:"rest_quota"`
+			SyntaxPrompt string          `json:"syntax_prompt"`
 		} `json:"data"`
 	}
 
 	httpReq := h.client.R().
 		SetContext(ctx).
 		SetQueryParam("search", queryBase64).
-		SetQueryParam("api_key", h.apiKey).
+		SetQueryParam("api-key", h.apiKey).
 		SetQueryParam("page", fmt.Sprintf("%d", opts.Page)).
 		SetQueryParam("page_size", fmt.Sprintf("%d", opts.PageSize)).
 		SetQueryParam("is_web", "3").
@@ -240,9 +241,9 @@ func (h *HunterAdapter) searchWithCookie(ctx context.Context, query string, opts
 				IsRisk         string `json:"is_risk"`
 				IsRiskProtocol string `json:"is_risk_protocol"`
 			} `json:"arr"`
-			ConsumeQuota int    `json:"consume_quota"`
-			RestQuota    int    `json:"rest_quota"`
-			SyntaxPrompt string `json:"syntax_prompt"`
+			ConsumeQuota json.RawMessage `json:"consume_quota"`
+			RestQuota    json.RawMessage `json:"rest_quota"`
+			SyntaxPrompt string          `json:"syntax_prompt"`
 		} `json:"data"`
 	}
 

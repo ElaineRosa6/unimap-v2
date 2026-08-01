@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
@@ -19,6 +20,22 @@ type QuakeAdapter struct {
 	authed   bool
 	authMode AuthMode
 	cookies  []CookieConfig
+}
+
+func quakeSuccessCode(code any) bool {
+	switch value := code.(type) {
+	case nil:
+		return true
+	case float64:
+		return value == 0 || value == 200
+	case int:
+		return value == 0 || value == 200
+	case string:
+		value = strings.TrimSpace(value)
+		return value == "0" || value == "200" || strings.EqualFold(value, "success")
+	default:
+		return false
+	}
 }
 
 // NewQuakeAdapter creates a new Quake adapter
@@ -142,7 +159,7 @@ func (q *QuakeAdapter) searchWithAPIKey(ctx context.Context, query string, opts 
 	}
 
 	var resp struct {
-		Code    int    `json:"code"`
+		Code    any    `json:"code"`
 		Message string `json:"message"`
 		Data    []struct {
 			IP        string `json:"ip"`
@@ -182,17 +199,17 @@ func (q *QuakeAdapter) searchWithAPIKey(ctx context.Context, query string, opts 
 		SetContext(ctx).
 		SetBody(searchReq).
 		SetResult(&resp).
-		Post(q.baseURL + "/v3/search/service")
+		Post(q.baseURL + "/v3/search/quake_service")
 
 	if err != nil {
 		return nil, fmt.Errorf("quake api request failed: %w", err)
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("quake api returned status %d", httpResp.StatusCode())
+		return nil, fmt.Errorf("quake api returned status %d: %s", httpResp.StatusCode(), SanitizeBody(httpResp.String()))
 	}
 
-	if resp.Code != 0 {
+	if !quakeSuccessCode(resp.Code) {
 		return nil, fmt.Errorf("quake api error: %s", resp.Message)
 	}
 
@@ -220,7 +237,7 @@ func (q *QuakeAdapter) searchWithCookie(ctx context.Context, query string, opts 
 	}
 
 	var resp struct {
-		Code    int    `json:"code"`
+		Code    any    `json:"code"`
 		Message string `json:"message"`
 		Data    []struct {
 			IP        string `json:"ip"`
@@ -257,17 +274,17 @@ func (q *QuakeAdapter) searchWithCookie(ctx context.Context, query string, opts 
 		SetContext(ctx).
 		SetBody(searchReq).
 		SetResult(&resp).
-		Post(q.baseURL + "/api/v3/search/service")
+		Post(q.baseURL + "/api/v3/search/quake_service")
 
 	if err != nil {
 		return nil, fmt.Errorf("quake web api request failed: %w", err)
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("quake web api returned status %d", httpResp.StatusCode())
+		return nil, fmt.Errorf("quake web api returned status %d: %s", httpResp.StatusCode(), SanitizeBody(httpResp.String()))
 	}
 
-	if resp.Code != 0 {
+	if !quakeSuccessCode(resp.Code) {
 		return nil, fmt.Errorf("quake web api error: %s", resp.Message)
 	}
 

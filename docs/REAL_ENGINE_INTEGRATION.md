@@ -26,6 +26,8 @@ go test -tags=integration -run '^TestRealFofaBrowserCookieIntegration$' -v ./tes
 
 凭据读取顺序为：`UNIMAP_TEST_*` 环境变量、标准引擎环境变量（如 `FOFA_API_KEY`）、`UNIMAP_TEST_CONFIG` 指定的私有 YAML、默认私有文件 `configs/config.yaml`。所有来源均只在进程内读取，不回显具体值。
 
+2026-08-01 的 V1 凭据五引擎真实结果见 [`REAL_ENGINE_VERIFICATION_20260801.md`](REAL_ENGINE_VERIFICATION_20260801.md)。
+
 ### V1 私有配置复用记录
 
 2026-08-01 使用相邻 V1 工作区中被 Git 忽略的 `configs/config.yaml` 作为 `UNIMAP_TEST_CONFIG` 执行验证：

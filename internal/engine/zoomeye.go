@@ -2,9 +2,11 @@ package engine
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
@@ -20,6 +22,30 @@ type ZoomEyeAdapter struct {
 	authed   bool
 	authMode AuthMode
 	cookies  []CookieConfig
+}
+
+type zoomEyeV2Item struct {
+	IP           string          `json:"ip"`
+	Port         json.RawMessage `json:"port"`
+	Service      string          `json:"service"`
+	Banner       string          `json:"banner"`
+	Title        string          `json:"title"`
+	Server       string          `json:"server"`
+	Hostname     string          `json:"hostname"`
+	Domain       string          `json:"domain"`
+	Country      string          `json:"country"`
+	CountryName  string          `json:"country.name"`
+	CountryCode  string          `json:"country.code"`
+	ProvinceName string          `json:"province.name"`
+	City         string          `json:"city"`
+	CityName     string          `json:"city.name"`
+	Org          string          `json:"org"`
+	OrgName      string          `json:"organization.name"`
+	ISP          string          `json:"isp"`
+	ISPName      string          `json:"isp.name"`
+	LastSeen     string          `json:"last_seen"`
+	URL          string          `json:"url"`
+	PortInfo     map[string]any  `json:"portinfo"`
 }
 
 // NewZoomEyeAdapter creates a new ZoomEye adapter
@@ -143,52 +169,36 @@ func (z *ZoomEyeAdapter) searchWithAPIKey(ctx context.Context, query string, opt
 	}
 
 	var resp struct {
-		Total   int `json:"total"`
-		Matches []struct {
-			Geoinfo struct {
-				Country struct {
-					Names struct {
-						EN string `json:"en"`
-						ZH string `json:"zh-CN"`
-					} `json:"names"`
-				} `json:"country"`
-				City string  `json:"city"`
-				Lon  float64 `json:"lon"`
-				Lat  float64 `json:"lat"`
-			} `json:"geoinfo"`
-			IP       string `json:"ip"`
-			Portinfo struct {
-				Port     int      `json:"port"`
-				Protocol string   `json:"protocol"`
-				Service  string   `json:"service"`
-				Banner   string   `json:"banner"`
-				Title    string   `json:"title"`
-				HTTP     string   `json:"http"`
-				Hostname string   `json:"hostname"`
-				Vuln     []string `json:"vuln"`
-			} `json:"portinfo"`
-			Timestamp string `json:"timestamp"`
-		} `json:"matches"`
+		Code    int             `json:"code"`
+		Error   string          `json:"error"`
+		Message string          `json:"message"`
+		Total   int             `json:"total"`
+		Data    []zoomEyeV2Item `json:"data"`
 	}
 
 	httpReq := z.client.R().
 		SetContext(ctx).
-		SetQueryParam("query", query).
-		SetQueryParam("page", fmt.Sprintf("%d", opts.Page)).
-		SetQueryParam("page_size", fmt.Sprintf("%d", opts.PageSize)).
-		SetQueryParam("type", "host").
+		SetHeader("Content-Type", "application/json").
+		SetBody(map[string]any{
+			"qbase64":  base64.RawURLEncoding.EncodeToString([]byte(query)),
+			"page":     opts.Page,
+			"pagesize": maxAssets,
+		}).
 		SetResult(&resp)
 
-	httpResp, err := httpReq.Get(z.baseURL + "/host/search")
+	httpResp, err := httpReq.Post(z.baseURL + "/v2/search")
 	if err != nil {
 		return nil, fmt.Errorf("zoomeye api request failed: %w", err)
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("zoomeye api returned status %d", httpResp.StatusCode())
+		return nil, fmt.Errorf("zoomeye api returned status %d: %s", httpResp.StatusCode(), SanitizeBody(httpResp.String()))
+	}
+	if resp.Code != 60000 {
+		return nil, fmt.Errorf("zoomeye api error %d (%s): %s", resp.Code, resp.Error, SanitizeBody(resp.Message))
 	}
 
-	assets := z.parseResults(resp.Matches)
+	assets := parseZoomEyeV2Results(resp.Data)
 
 	return &SearchResult{
 		Assets: assets,
@@ -202,6 +212,97 @@ func (z *ZoomEyeAdapter) searchWithAPIKey(ctx context.Context, query string, opt
 			"zoomeye": float64(len(assets)) * z.meta.CostModel.CostPerAsset,
 		},
 	}, nil
+}
+
+func parseZoomEyeV2Results(items []zoomEyeV2Item) []*model.Asset {
+	assets := make([]*model.Asset, 0, len(items))
+	for _, item := range items {
+		if item.IP == "" && item.URL == "" && item.Hostname == "" && item.Domain == "" {
+			continue
+		}
+		port := zoomEyePort(item.Port, item.PortInfo)
+		service := item.Service
+		if service == "" {
+			service, _ = item.PortInfo["service"].(string)
+		}
+		if service == "" {
+			service, _ = item.PortInfo["protocol"].(string)
+		}
+		title := item.Title
+		if title == "" {
+			title, _ = item.PortInfo["title"].(string)
+		}
+		banner := item.Banner
+		if banner == "" {
+			banner, _ = item.PortInfo["banner"].(string)
+		}
+		country := item.CountryCode
+		if country == "" {
+			country = item.CountryName
+		}
+		if country == "" {
+			country = item.Country
+		}
+		org := item.OrgName
+		if org == "" {
+			org = item.Org
+		}
+		isp := item.ISPName
+		if isp == "" {
+			isp = item.ISP
+		}
+		assets = append(assets, &model.Asset{
+			ID:       fmt.Sprintf("zoomeye_%s_%d", item.IP, port),
+			IP:       item.IP,
+			Port:     port,
+			Protocol: service,
+			Host:     firstNonEmpty(item.Hostname, item.Domain),
+			URL:      item.URL,
+			Title:    title,
+			Server:   item.Server,
+			Banner:   banner,
+			Source:   "zoomeye",
+			Sources:  []string{"zoomeye"},
+			Extra: map[string]any{
+				"domain":    item.Domain,
+				"country":   country,
+				"province":  item.ProvinceName,
+				"city":      firstNonEmpty(item.CityName, item.City),
+				"org":       org,
+				"isp":       isp,
+				"last_seen": item.LastSeen,
+			},
+		})
+	}
+	return assets
+}
+
+func zoomEyePort(raw json.RawMessage, portInfo map[string]any) int {
+	var port int
+	if len(raw) > 0 && json.Unmarshal(raw, &port) == nil {
+		return port
+	}
+	var text string
+	if len(raw) > 0 && json.Unmarshal(raw, &text) == nil {
+		port, _ = strconv.Atoi(text)
+		return port
+	}
+	if value, ok := portInfo["port"].(float64); ok {
+		return int(value)
+	}
+	if value, ok := portInfo["port"].(string); ok {
+		port, _ = strconv.Atoi(value)
+	}
+	return port
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 // searchWithCookie 使用 Cookie 查询（网页版 API）
