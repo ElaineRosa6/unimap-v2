@@ -1,6 +1,6 @@
 # V1 凭据复用：五引擎真实网络验证记录
 
-验证日期：2026-08-01（Asia/Shanghai）
+验证日期：2026-08-01—2026-08-02（Asia/Shanghai）
 
 ## 输入与网络
 
@@ -9,7 +9,7 @@
 - 出站代理：系统 WinINET 代理 `http://127.0.0.1:7897`，测试进程通过 `HTTP_PROXY` / `HTTPS_PROXY` 显式使用。
 - 代理连通性：TCP 成功；经代理访问外部 HTTPS 根端点得到 HTTP 404，证明 CONNECT/HTTPS 通道可用。
 
-V1 可用材料：FOFA/Hunter/Shodan/ZoomEye API Key，Hunter/Quake Cookie。Quake 没有 API Key，FOFA 没有 Email（其 API 为第三方兼容端点，不要求 Email）。
+V1 可用材料：FOFA/Hunter/Shodan/ZoomEye API Key，以及已登录 Quake 的 Chrome Extension 会话。Quake 没有 API Key；FOFA 第三方兼容端点不要求 Email，官方端点仍要求 Email。
 
 ## 验证命令
 
@@ -22,19 +22,36 @@ $env:UNIMAP_TEST_CONFIG='D:\Project\Go_project\unimap\configs\config.yaml'
 go test -tags=integration -run '^TestRealEngineQuotaIntegrations$' -v ./tests
 go test -tags=integration -run '^TestRealEngineAPIIntegrations/hunter$' -v ./tests
 go test -tags=integration -run '^(TestRealEngineAPIIntegrations|TestRealEngineCookieIntegrations)$' -v ./tests
+
+# 2026-08-02：更新 FOFA Key 后单引擎复验
+go test -tags=integration -run '^TestRealEngineAPIIntegrations/fofa$' -v ./tests
 ```
 
-前两个命令退出码为 `0`；全矩阵命令退出码为 `1`，原因是远端账号/会话状态被测试按失败记录。
+首次前两个命令退出码为 `0`；首次全矩阵命令退出码为 `1`，原因是远端账号/会话状态被测试按失败记录。2026-08-02 更新 FOFA Key 后单引擎复验退出码为 `0`，字面输出为 `verified engine=fofa total=0 assets=0 quota_balance=0`。
+
+Quake 使用 V1 Web 服务与已登录的可见 Chrome 完成 Extension Bridge 复验：
+
+```text
+GET /api/v1/screenshot/bridge/status
+ready=true bridge_connected=true extension_online=true live_clients=1
+
+POST /api/v1/query
+query=port="80" engines=quake browser_query=true browser_action=capture
+browser_query=true browser_action=capture collected_groups=1
+collected_assets=10 collected_total=10 browser_error_count=0
+```
+
+该请求的外层 HTTP 状态为 `502`，原因仅为 V1 普通 API 查询通道未注册 Quake adapter；同一响应中的独立 Browser/Bridge 通道已返回 10 条结构化资产且没有浏览器错误，因此 Quake 登录会话与真实网络采集判定通过。验证过程未导出或回显浏览器 Cookie。
 
 ## 权威结果矩阵
 
 | 引擎 | 凭据通道 | 真实配额/认证 | 真实查询 | 结论 |
 |---|---|---|---|---|
-| FOFA | 第三方 API Key，无 Email | 配额端点成功，余额 `0` | HTTP 400：API Key 不存在或已过期 | 端点与无 Email 流程已验证；V1 Key 需轮换 |
+| FOFA | 第三方 API Key，无 Email | 成功，余额 `0` | 成功，`total=0 assets=0` | **完整通过**；零结果不等于认证失败 |
 | Hunter | API Key | 成功，最终复验余额 `496` | 成功，`total=0 assets=0` | **完整通过** |
-| Quake | Cookie | 本地 Cookie 认证构造成功 | HTTP 401，跳转 `/quake/login` | V1 Cookie 登录态已过期；需刷新 Cookie 或提供 API Key |
-| Shodan | API Key | API info 成功，余额 `0` | HTTP 403 | Key 有效但当前账户无搜索额度/权限 |
-| ZoomEye | API Key | 成功，余额 `3000` | HTTP 402 `credits_insufficient` | 账号总配额可读，但搜索资源积分不足 |
+| Quake | 已登录 Chrome + Extension Bridge | Bridge 在线，`live_clients=1` | 成功，1 组、10 条资产、0 个浏览器错误 | **浏览器通道完整通过**；未导出 Cookie |
+| Shodan | API Key | API info 成功，余额 `0` | HTTP 403 | **预期受限**：用户确认当前账户无会员/搜索权限 |
+| ZoomEye | API Key | 成功，余额 `3000` | HTTP 402 `credits_insufficient` | **预期受限**：用户确认当前账户无会员，搜索资源积分不足 |
 
 补充结果：Hunter Cookie 请求返回“令牌缺失”，因此以已完整通过的 Hunter API 通道作为该引擎验收通道。
 
@@ -47,11 +64,11 @@ go test -tags=integration -run '^(TestRealEngineAPIIntegrations|TestRealEngineCo
 5. ZoomEye 搜索由旧的 `GET /host/search` 对齐当前 `POST /v2/search`，使用无填充 Base64URL 查询体，并兼容新响应字段。
 6. 所有包含 Key 的请求错误继续输出 `[REDACTED]`。
 
-## 完全绿色所需账号动作
+## 当前验收结论
 
-- FOFA：轮换第三方 API Key。
-- Quake：刷新登录 Cookie，或配置 API Key。
-- Shodan：补充搜索额度/会员权限。
-- ZoomEye：补充可用于搜索的 resource credits。
+- FOFA、Hunter 的 API 通道已通过。
+- Quake 的已登录浏览器/Extension Bridge 通道已通过。
+- Shodan、ZoomEye 已完成真实认证与远端错误语义验证；搜索受限与用户声明的非会员账户状态一致。
+- 若后续购买 Shodan/ZoomEye 会员或搜索额度，可重复上述集成测试，把两项从“预期受限”升级为“完整搜索通过”；这不影响当前版本对无会员账号的错误处理验收。
 
-上述动作完成后，直接重复“验证命令”即可生成最终全绿记录。
+五引擎均已获得真实网络证据，本轮无需继续提供账号材料。
