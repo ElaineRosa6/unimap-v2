@@ -6,6 +6,67 @@
 > C:\Users\ljw\.claude\projects\D--Project-Go-project-unimap-v2\memory
 > ```
 
+## 当前状态（2026-08-01）
+
+### 项目概况
+- 模块：`github.com/ElaineRosa6/unimap-v2`，Go 1.25.7
+- 定位：AI Agent 网络空间资产侦察 Skill（API 查询 + PDTools + Skill API）
+- 入口：`cmd/unimap-web`（主服务 :8449）+ `cmd/unimap-cli`（CLI 工具）
+- 代码量：~18,000 行 Go（不含测试），37 个包
+- 分支：`audit-remediation/merge-asset-info-refactor`，10 个提交
+
+### 已完成
+- 引擎适配器从 `internal/adapter` 迁移到 `internal/engine`，旧目录已删除
+- `unified_service.go` 已删除，由 `v2_query_service.go` 替代（含查询缓存 + 配额检查）
+- 4 种工作流模式接通 executor：passive/active/aggressive/stealth
+  - passive: 仅引擎查询
+  - active: 引擎查询 + 快速端口验证 + 风险标注
+  - aggressive: 全量验证 + 标注 + PDTools (subfinder)
+  - stealth: 单引擎、无验证、最小足迹
+- PortVerifier 和 AnnotationEngine 已接入 executor 管线
+- MCP Server 重命名为 Skill API（`/skill/v1/` 主路由，`/mcp/v1/` 向后兼容）
+- Skill API 路由加 API Key 鉴权
+- PDTools 安装检测（`CheckInstallation`）+ 按模式工具可用性查询
+- 引擎适配器新增 `SetProxy` 接口，`Registry.SetProxyAll` 批量设置
+- 结构化错误码（`internal/error/codes.go`，15 种 ErrorCode + HTTP 映射）
+- E2E 管线测试（mock FOFA server，passive/active/service 三条路径）
+- CLI 入口（`cmd/unimap-cli`：engines/tools/quota 子命令 + 直接查询）
+- TS skill 包已删除（与 Go 服务断开）
+- Dockerfile 更新（端口 8449，移除 Chromium，非 root，health check）
+- `.gitignore` 清理（.gocache/.mimocode/.monkeycode/.audit-results 不再追踪）
+- `go test -race ./...` 37 包全绿，`go vet` 通过
+
+### 延后项
+- 结果持久化（SQLite/文件）— 内存缓存当前满足 Skill API 场景
+- 真实引擎 API 集成测试（需要真实 API Key）
+- Cookie 认证真实验证（需要真实浏览器 Cookie）
+
+### 架构
+```
+cmd/unimap-web/          主服务入口 (:8449)
+cmd/unimap-cli/          CLI 工具
+internal/
+  engine/                引擎适配器 (fofa/hunter/quake/shodan/zoomeye)
+  executor/              工作流执行器 (4 种模式)
+  processor/             结果去重/合并/可靠性分级
+  verifier/              端口验证 (TCP connect + 协议探测)
+  annotator/             风险标注 (时间/置信度/风险/关联)
+  pdtools/               ProjectDiscovery 工具链 (9 种工具)
+  skill/                 Skill API Server (REST)
+  service/               V2 查询服务 (缓存 + 配额检查)
+  auth/                  RBAC 认证 (read/execute/write)
+  proxy/                 代理池
+  icp/                   ICP 备案查询
+  metrics/               Prometheus 指标 (628 行)
+  config/logger/utils/   基础设施
+web/
+  api/v2/                HTTP API handlers (20 条路由)
+  server.go              HTTP 服务器 (CORS/限流/鉴权)
+  router.go              路由注册
+```
+
+## 历史记忆
+
 - [Project Identity](project_identity.md) — UniMap v2 is AI-driven, fundamentally different from unimap-icp-hunter
 - [Optimization Plan](project_optimization.md) — 7-phase plan: safety fix -> engine unification -> UQL -> AI routing -> reliability -> orchestrator -> API
-- [Audit Closure 2026-07-23](audit_closure_20260723.md) — 全量复核：测试通过，路由存在且受 API key 保护，`/api/v2` 授权粒度已按 `api:read`/`api:execute`/`api:write` 闭合
+- [Audit Closure 2026-07-23](audit_closure_20260723.md) — 全量复核：测试通过，路由存在且受 API key 保护

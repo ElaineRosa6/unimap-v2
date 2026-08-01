@@ -43,7 +43,7 @@ UniMap v2 是 AI Agent 的网络空间资产侦察 Skill，专注于：
 
 ### 1. Engine Layer (搜索引擎适配层)
 
-路径：`internal/adapter/`
+路径：`internal/engine/`（2026-08-01 从 adapter/ 迁移）
 
 职责：
 - 接收 AI Agent 生成的原生引擎查询
@@ -175,7 +175,7 @@ unimap-v2/
 ├── cmd/
 │   └── unimap-web/              # Web 服务入口
 ├── internal/
-│   ├── adapter/                 # 搜索引擎适配层（主实现）
+│   ├── engine/                  # 搜索引擎适配层（原 adapter/，已迁移）
 │   ├── annotator/               # 资产标注
 │   ├── auth/                    # 认证管理
 │   ├── config/                  # 配置管理（拆分为 config/defaults/validation/env）
@@ -188,7 +188,7 @@ unimap-v2/
 │   ├── plugin/                  # 插件系统
 │   ├── proxy/                   # 代理管理
 │   ├── service/                 # 服务层（UnifiedService）
-│   ├── skill/                   # MCP Server
+│   ├── skill/                   # Skill API Server（原 MCP Server，已重命名）
 │   └── utils/                   # 工具函数（缓存/熔断器/工作池等）
 ├── web/
 │   ├── api/v2/                  # v2 API handlers

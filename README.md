@@ -8,7 +8,7 @@
 
 | 场景 | 问题 | UniMap v2 解决方案 |
 |------|------|----------------|
-| AI Agent 集成 | 搜索引擎没有 Skill 接口 | 统一 API + MCP Server |
+| AI Agent 集成 | 搜索引擎没有 Skill 接口 | 统一 Skill API（REST） |
 | 多引擎管理 | 每个引擎 API 不同 | 统一查询接口 + 结果归一化 |
 | API Key 管理 | 每个引擎单独配置 | Cookie/API Key 统一认证管理 |
 | 工具链整合 | subfinder/naabu/httpx 各自独立 | PDTools 统一调用 + 工作流编排 |
@@ -86,6 +86,13 @@ engines:
 # 3. 构建运行
 go build -o unimap ./cmd/unimap-web
 ./unimap
+
+# 4. CLI 工具（可选）
+go build -o unimap-cli ./cmd/unimap-cli
+./unimap-cli engines                    # 查看引擎状态
+./unimap-cli tools                      # 检查 PDTools 安装
+./unimap-cli quota                      # 查看配额
+./unimap-cli -q 'title="login"' -e fofa --format json  # 直接查询
 ```
 
 ## Skill 工具
@@ -130,14 +137,32 @@ proxy:
 两个项目是**分层互补**，不是替代关系：
 
 - **unimap v1**：人操作平台 — Web UI、截图、巡检、调度、Bridge/CDP 浏览器自动化
-- **unimap v2（本项目）**：AI Agent 工具 — MCP 协议、PDTools 工具链、轻量引擎执行、工作流编排
+- **unimap v2（本项目）**：AI Agent 工具 — Skill API、PDTools 工具链、轻量引擎执行、工作流编排（passive/active/aggressive/stealth）
 
 共享统一资产模型（`UnifiedAsset`），独立演进。详见 [架构设计](docs/ARCHITECTURE.md)。
+
+## 当前状态（2026-08-01）
+
+| 能力 | 状态 |
+|---|---|
+| 5 引擎 API 查询（API Key + Cookie 双模认证） | ✅ |
+| 4 种工作流模式（passive/active/aggressive/stealth） | ✅ |
+| 端口验证 + 风险标注（executor 管线已接通） | ✅ |
+| PDTools 工具链（aggressive 模式调 subfinder） | ✅ |
+| Skill API（/skill/v1/，API Key 鉴权） | ✅ |
+| 配额检查（额度耗尽自动跳过） | ✅ |
+| 代理支持（SetProxy 接口 + 5 引擎实现） | ✅ |
+| 结构化错误码（15 种 ErrorCode） | ✅ |
+| E2E 管线测试（mock FOFA，3 条路径） | ✅ |
+| CLI 工具（engines/tools/quota/直接查询） | ✅ |
+| Prometheus 指标（628 行，HTTP/引擎/缓存/调度） | ✅ |
+| Docker 生产化（health check，非 root，alpine） | ✅ |
+| 结果持久化 | ⏳ 延后（内存缓存当前够用） |
 
 ## 文档
 
 - [架构设计](docs/ARCHITECTURE.md)
-- [Skill API 文档](skills/unimap-cyber-recon/SKILL.md)
+- Skill API 端点：`/skill/v1/tools`、`/skill/v1/execute`（需 API Key 鉴权）
 
 ## 许可证
 
