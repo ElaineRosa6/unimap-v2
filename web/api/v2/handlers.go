@@ -44,11 +44,10 @@ type Handler struct {
 	pdTools        *pdtools.Manager
 	icpClient      *icp.Client
 	apiAuth        *auth.AuthMiddleware
-	executor       *executor.Executor
 	registry       *engine.EngineRegistry
-	processor      *processor.ResultProcessor
 	verifier       assetVerifier
 	credentials    credentialManager
+	asyncQueries   *service.AsyncQueryManager
 }
 
 func NewHandler(v2QueryService *service.V2QueryService, serverInfo ServerInfo) *Handler {
@@ -56,6 +55,7 @@ func NewHandler(v2QueryService *service.V2QueryService, serverInfo ServerInfo) *
 		v2QueryService: v2QueryService,
 		serverInfo:     serverInfo,
 		verifier:       verifier.NewPortVerifier(),
+		asyncQueries:   service.NewAsyncQueryManager(v2QueryService),
 	}
 }
 
@@ -69,19 +69,9 @@ func (h *Handler) SetCredentialManager(manager credentialManager) {
 	h.credentials = manager
 }
 
-// SetExecutor 设置执行器
-func (h *Handler) SetExecutor(exec *executor.Executor) {
-	h.executor = exec
-}
-
 // SetRegistry 设置引擎注册表
 func (h *Handler) SetRegistry(registry *engine.EngineRegistry) {
 	h.registry = registry
-}
-
-// SetProcessor 设置结果处理器
-func (h *Handler) SetProcessor(proc *processor.ResultProcessor) {
-	h.processor = proc
 }
 
 // SetPDTools 设置 ProjectDiscovery 工具管理器
@@ -114,6 +104,8 @@ func (h *Handler) RegisterRoutes(r *mux.Router, apiAuth *auth.AuthMiddleware) {
 	executeAPI.HandleFunc("/query", h.handleQuery).Methods("POST")
 	executeAPI.HandleFunc("/query/sync", h.handleQuerySync).Methods("POST")
 	executeAPI.HandleFunc("/search", h.handleSearch).Methods("POST")
+	executeAPI.HandleFunc("/query/async", h.handleAsyncQuery).Methods("POST")
+	executeAPI.HandleFunc("/query/tasks/{id}", h.handleQueryTask).Methods("GET", "DELETE")
 
 	// 配额和引擎
 	readAPI.HandleFunc("/quota", h.handleQuota).Methods("GET")
@@ -122,6 +114,7 @@ func (h *Handler) RegisterRoutes(r *mux.Router, apiAuth *auth.AuthMiddleware) {
 	readAPI.HandleFunc("/capabilities", h.handleCapabilities).Methods("GET")
 	readAPI.HandleFunc("/capabilities/{engine}", h.handleCapabilitiesEngine).Methods("GET")
 	readAPI.HandleFunc("/health", h.handleHealth).Methods("GET")
+	readAPI.HandleFunc("/route/preview", h.handleRoutePreview).Methods("GET", "POST")
 
 	// 资产验证
 	executeAPI.HandleFunc("/verify", h.handleVerify).Methods("POST")
@@ -177,22 +170,29 @@ func (h *Handler) handleQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	assets := make([]AssetResponse, len(response.Assets))
-	for i, asset := range response.Assets {
+	assets := make([]AssetResponse, len(response.ProcessedAssets))
+	for i, processed := range response.ProcessedAssets {
+		asset := processed.UnifiedAsset
 		assets[i] = AssetResponse{
-			IP:          asset.IP,
-			Port:        asset.Port,
-			Protocol:    asset.Protocol,
-			URL:         asset.URL,
-			Host:        asset.Host,
-			Title:       asset.Title,
-			Server:      asset.Server,
-			Banner:      asset.BodySnippet,
-			Source:      asset.Source,
-			CountryCode: asset.CountryCode,
-			Region:      asset.Region,
-			City:        asset.City,
-			Extra:       asset.Extra,
+			IP:           asset.IP,
+			Port:         asset.Port,
+			Protocol:     asset.Protocol,
+			URL:          asset.URL,
+			Host:         asset.Host,
+			Title:        asset.Title,
+			Server:       asset.Server,
+			Banner:       asset.BodySnippet,
+			Source:       asset.Source,
+			CountryCode:  asset.CountryCode,
+			Region:       asset.Region,
+			City:         asset.City,
+			Extra:        asset.Extra,
+			Reliability:  processed.Reliability.String(),
+			SourceCount:  processed.SourceCount,
+			Sources:      processed.Sources,
+			Verified:     processed.Verified,
+			Verification: processed.Verification,
+			Annotations:  processed.Annotations,
 		}
 	}
 
@@ -215,6 +215,104 @@ func (h *Handler) handleQuery(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleQuerySync(w http.ResponseWriter, r *http.Request) {
 	h.handleQuery(w, r)
+}
+
+func (h *Handler) handleRoutePreview(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Query       string            `json:"query"`
+		Queries     map[string]string `json:"queries"`
+		Engines     []string          `json:"engines"`
+		Mode        string            `json:"mode"`
+		PageSize    int               `json:"page_size"`
+		MaxAssets   int               `json:"max_assets"`
+		VerifyAlive bool              `json:"verify_alive"`
+	}
+	if r.Method == http.MethodPost {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			h.writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body", nil)
+			return
+		}
+	} else {
+		req.Query = r.URL.Query().Get("query")
+		req.Mode = r.URL.Query().Get("mode")
+		if raw := r.URL.Query().Get("engines"); raw != "" {
+			req.Engines = strings.Split(raw, ",")
+		}
+	}
+	if len(req.Queries) == 0 && req.Query != "" {
+		req.Queries = make(map[string]string, len(req.Engines))
+		for _, name := range req.Engines {
+			name = strings.TrimSpace(name)
+			if name != "" {
+				req.Queries[name] = req.Query
+			}
+		}
+	}
+	if len(req.Queries) == 0 {
+		h.writeError(w, http.StatusBadRequest, "missing_queries", "queries must be provided", nil)
+		return
+	}
+	plan := h.v2QueryService.Preview(service.QueryRequest{
+		Queries: req.Queries, Mode: executor.QueryMode(req.Mode), PageSize: req.PageSize,
+		MaxAssets: req.MaxAssets, VerifyAlive: req.VerifyAlive,
+	})
+	h.writeSuccess(w, plan)
+}
+
+func (h *Handler) handleAsyncQuery(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Query          string            `json:"query"`
+		Queries        map[string]string `json:"queries"`
+		Engines        []string          `json:"engines"`
+		Mode           string            `json:"mode"`
+		PageSize       int               `json:"page_size"`
+		MaxAssets      int               `json:"max_assets"`
+		VerifyAlive    bool              `json:"verify_alive"`
+		MinReliability int               `json:"min_reliability"`
+		TimeoutSeconds int               `json:"timeout_seconds"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body", nil)
+		return
+	}
+	if len(req.Queries) == 0 && req.Query != "" {
+		req.Queries = make(map[string]string, len(req.Engines))
+		for _, name := range req.Engines {
+			name = strings.TrimSpace(name)
+			if name != "" {
+				req.Queries[name] = req.Query
+			}
+		}
+	}
+	task, err := h.asyncQueries.Start(service.QueryRequest{
+		Queries: req.Queries, Mode: executor.QueryMode(req.Mode), PageSize: req.PageSize,
+		MaxAssets: req.MaxAssets, VerifyAlive: req.VerifyAlive,
+		MinReliability: processor.ReliabilityLevel(req.MinReliability),
+	}, time.Duration(req.TimeoutSeconds)*time.Second)
+	if err != nil {
+		h.writeError(w, http.StatusBadRequest, "invalid_request", err.Error(), nil)
+		return
+	}
+	w.Header().Set("Location", "/api/v2/query/tasks/"+task.ID)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(NewSuccessResponse(task))
+}
+
+func (h *Handler) handleQueryTask(w http.ResponseWriter, r *http.Request) {
+	id := mux.Vars(r)["id"]
+	var task *service.QueryTask
+	var ok bool
+	if r.Method == http.MethodDelete {
+		task, ok = h.asyncQueries.Cancel(id)
+	} else {
+		task, ok = h.asyncQueries.Get(id)
+	}
+	if !ok {
+		h.writeError(w, http.StatusNotFound, "task_not_found", "query task not found", nil)
+		return
+	}
+	h.writeSuccess(w, task)
 }
 
 func (h *Handler) handleQuota(w http.ResponseWriter, r *http.Request) {
@@ -534,11 +632,6 @@ func (h *Handler) writeError(w http.ResponseWriter, status int, code, message st
 
 // handleSearch 使用 Executor 执行查询（带可靠性评分）
 func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request) {
-	if h.executor == nil {
-		h.writeError(w, http.StatusServiceUnavailable, "executor_not_available", "executor is not configured", nil)
-		return
-	}
-
 	var req struct {
 		Queries        []SearchQueryRequest `json:"queries"`
 		Mode           string               `json:"mode,omitempty"`
@@ -556,68 +649,67 @@ func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Convert to executor queries
-	queries := make([]executor.EngineQuery, len(req.Queries))
-	for i, q := range req.Queries {
-		queries[i] = executor.EngineQuery{
-			Engine: q.Engine,
-			Query:  q.Query,
-		}
+	queries := make(map[string]string, len(req.Queries))
+	for _, q := range req.Queries {
+		queries[q.Engine] = q.Query
 	}
 
 	// Set mode
 	mode := executor.QueryMode(req.Mode)
 	if mode == "" {
-		mode = executor.ModeSelective
+		mode = executor.ModePassive
 	}
 
 	// Set min reliability
 	minReliability := processor.ReliabilityLevel(req.MinReliability)
 
 	// Execute
-	execReq := &executor.ExecuteRequest{
+	execReq := service.QueryRequest{
 		Queries:        queries,
 		Mode:           mode,
+		PageSize:       req.MaxAssets,
 		MaxAssets:      req.MaxAssets,
 		VerifyAlive:    req.VerifyAlive,
 		MinReliability: minReliability,
 	}
 
 	ctx := r.Context()
-	resp, err := h.executor.Execute(ctx, execReq)
+	resp, err := h.v2QueryService.Execute(ctx, execReq)
 	if err != nil {
 		h.writeError(w, http.StatusInternalServerError, "search_failed", "search execution failed", nil)
 		return
 	}
 
 	// Convert to response
-	assets := make([]ProcessedAssetResponse, len(resp.Assets))
-	for i, a := range resp.Assets {
+	assets := make([]ProcessedAssetResponse, len(resp.ProcessedAssets))
+	for i, a := range resp.ProcessedAssets {
 		assets[i] = ProcessedAssetResponse{
-			IP:          a.IP,
-			Port:        a.Port,
-			Protocol:    a.Protocol,
-			URL:         a.URL,
-			Host:        a.Host,
-			Title:       a.Title,
-			Server:      a.Server,
-			Banner:      a.BodySnippet,
-			Source:      a.Source,
-			Sources:     a.Sources,
-			CountryCode: a.CountryCode,
-			Region:      a.Region,
-			City:        a.City,
-			Reliability: a.Reliability.String(),
-			SourceCount: a.SourceCount,
-			Verified:    a.Verified,
-			Extra:       a.Extra,
+			IP:           a.IP,
+			Port:         a.Port,
+			Protocol:     a.Protocol,
+			URL:          a.URL,
+			Host:         a.Host,
+			Title:        a.Title,
+			Server:       a.Server,
+			Banner:       a.BodySnippet,
+			Source:       a.Source,
+			Sources:      a.Sources,
+			CountryCode:  a.CountryCode,
+			Region:       a.Region,
+			City:         a.City,
+			Reliability:  a.Reliability.String(),
+			SourceCount:  a.SourceCount,
+			Verified:     a.Verified,
+			Verification: a.Verification,
+			Annotations:  a.Annotations,
+			Extra:        a.Extra,
 		}
 	}
 
 	h.writeSuccess(w, SearchResponse{
 		Assets:      assets,
 		Stats:       resp.Stats,
-		EngineStats: resp.EngineStats,
+		EngineStats: resp.DetailedEngineStats,
 		Errors:      resp.Errors,
 	})
 }

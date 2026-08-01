@@ -2,19 +2,21 @@ package config
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 )
 
 func TestNewManager(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	path := filepath.Join(t.TempDir(), "test.yaml")
+	mgr := NewManager(path)
 	assert.NotNil(t, mgr)
-	assert.Equal(t, "test.yaml", mgr.path)
+	assert.Equal(t, path, mgr.path)
 }
 
 func TestResolveEnv(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 
 	// Test $VAR format
 	os.Setenv("TEST_VAR", "test_value")
@@ -41,7 +43,7 @@ func TestResolveEnv(t *testing.T) {
 }
 
 func TestApplyDefaults(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 
 	mgr.applyDefaults(&cfg)
@@ -106,7 +108,7 @@ func TestApplyDefaults(t *testing.T) {
 }
 
 func TestValidate(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 
 	// Test valid configuration
 	var validCfg Config
@@ -138,7 +140,7 @@ func TestValidate(t *testing.T) {
 }
 
 func TestGetEngineConfig(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	mgr.config.Store(&cfg)
@@ -171,7 +173,7 @@ func TestGetEngineConfig(t *testing.T) {
 }
 
 func TestIsValid(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 
 	// Test invalid config
 	assert.False(t, mgr.IsValid())
@@ -221,7 +223,7 @@ func TestSave(t *testing.T) {
 }
 
 func TestResolveEnvWithComplexValues(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 
 	// Set up test environment variables
 	os.Setenv("API_KEY", "secret123")
@@ -269,7 +271,7 @@ func TestClone_PreservesCredentialAndPersistenceSettings(t *testing.T) {
 }
 
 func TestClone_DeepCopySlices(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Engines.Quake.Cookies = []Cookie{{Name: "session", Value: "abc", Domain: "example.com"}}
@@ -289,7 +291,7 @@ func TestClone_DeepCopySlices(t *testing.T) {
 }
 
 func TestClone_DeepCopyMaps(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Distributed.NodeAuthTokens = map[string]string{"node1": "token1", "node2": "token2"}
@@ -305,7 +307,7 @@ func TestClone_DeepCopyMaps(t *testing.T) {
 }
 
 func TestClone_DeepCopyPointers(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	fb := true

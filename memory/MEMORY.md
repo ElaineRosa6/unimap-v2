@@ -6,7 +6,7 @@
 > C:\Users\ljw\.claude\projects\D--Project-Go-project-unimap-v2\memory
 > ```
 
-## 当前状态（2026-08-01）
+## 当前状态（2026-08-02）
 
 ### 项目概况
 - 模块：`github.com/ElaineRosa6/unimap-v2`，Go 1.25.7
@@ -39,10 +39,16 @@
 - Dockerfile 更新（端口 8449，移除 Chromium，非 root，health check）
 - `.gitignore` 清理（.gocache/.mimocode/.monkeycode/.audit-results 不再追踪）
 - `go test -race ./...` 37 包全绿，`go vet` 通过
+- 当前功能分支已 fast-forward 合入本地 `main`（未推送远端）
+- API、Skill 与 CLI 已统一进入 `V2QueryService -> Executor` 管线，旧 `internal/router` 已删除
+- 异步查询、路由预览、OpenAPI 3.1、Apache-2.0 与 Docker 发布验收脚本已补齐
+- 测试配置使用 `t.TempDir()`，已删除会被测试反复污染的 `internal/config/test.yaml`
+- Docker 真实验收通过：镜像内 UID 100、health=healthy、只读根文件系统、加密凭据与结果快照重启恢复
 
-### 外部验证项
-- 真实引擎 API 集成测试（需要真实 API Key）
-- Cookie 认证真实验证（需要真实浏览器 Cookie）
+### 真实引擎结论
+- FOFA、Hunter：API 非空资产完整通过
+- Quake：V1 浏览器/Extension 通道完整通过；按架构边界继续由 V1 管理浏览器会话
+- Shodan、ZoomEye：认证通过，搜索因当前账户权限/额度预期受限
 
 ### 架构
 ```

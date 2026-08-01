@@ -1,0 +1,220 @@
+openapi: 3.1.0
+info:
+  title: UniMap v2 API
+  version: 2.0.0
+  description: |
+    Unified engine execution, Skill/MCP, verification and ProjectDiscovery API.
+    API keys carry api:read, api:execute, api:write, or admin permissions.
+servers:
+  - url: http://localhost:8449
+security:
+  - bearerAuth: []
+  - apiKeyAuth: []
+tags:
+  - name: Query
+  - name: Engines
+  - name: Credentials
+  - name: Tools
+  - name: Skill
+paths:
+  /api/v2/query:
+    post:
+      tags: [Query]
+      summary: Execute native engine queries through the unified pipeline
+      description: Requires api:execute.
+      requestBody: {$ref: '#/components/requestBodies/Query'}
+      responses: {'200': {$ref: '#/components/responses/QuerySuccess'}, '400': {$ref: '#/components/responses/Error'}, '401': {$ref: '#/components/responses/Error'}}
+  /api/v2/query/sync:
+    post:
+      tags: [Query]
+      summary: Synchronous compatibility alias
+      requestBody: {$ref: '#/components/requestBodies/Query'}
+      responses: {'200': {$ref: '#/components/responses/QuerySuccess'}, '400': {$ref: '#/components/responses/Error'}}
+  /api/v2/search:
+    post:
+      tags: [Query]
+      summary: Execute passive, active, aggressive, or stealth workflow
+      requestBody: {$ref: '#/components/requestBodies/Search'}
+      responses: {'200': {$ref: '#/components/responses/QuerySuccess'}, '400': {$ref: '#/components/responses/Error'}}
+  /api/v2/query/async:
+    post:
+      tags: [Query]
+      summary: Start an asynchronous query
+      requestBody: {$ref: '#/components/requestBodies/Query'}
+      responses: {'202': {description: Accepted query task, content: {application/json: {schema: {$ref: '#/components/schemas/Task'}}}}, '400': {$ref: '#/components/responses/Error'}}
+  /api/v2/query/tasks/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+    get:
+      tags: [Query]
+      summary: Read task status, result, and progress events
+      responses: {'200': {description: Task state, content: {application/json: {schema: {$ref: '#/components/schemas/Task'}}}}, '404': {$ref: '#/components/responses/Error'}}
+    delete:
+      tags: [Query]
+      summary: Cancel a queued or running task
+      responses: {'200': {description: Canceled or terminal task}, '404': {$ref: '#/components/responses/Error'}}
+  /api/v2/route/preview:
+    get:
+      tags: [Query]
+      summary: Preview engines, authentication channels, and workflow without remote calls
+      parameters:
+        - {name: query, in: query, schema: {type: string}}
+        - {name: engines, in: query, schema: {type: string}, example: fofa,hunter}
+        - {name: mode, in: query, schema: {$ref: '#/components/schemas/Mode'}}
+      responses: {'200': {description: Route plan}, '400': {$ref: '#/components/responses/Error'}}
+    post:
+      tags: [Query]
+      summary: Preview a structured query request
+      requestBody: {$ref: '#/components/requestBodies/Query'}
+      responses: {'200': {description: Route plan}, '400': {$ref: '#/components/responses/Error'}}
+  /api/v2/verify:
+    post:
+      tags: [Query]
+      summary: Verify TCP ports and service fingerprints
+      responses: {'200': {description: Verification results}, '400': {$ref: '#/components/responses/Error'}}
+  /api/v2/engines:
+    get: {$ref: '#/components/pathItems/ReadEndpoint'}
+  /api/v2/capabilities:
+    get: {$ref: '#/components/pathItems/ReadEndpoint'}
+  /api/v2/capabilities/{engine}:
+    parameters: [{$ref: '#/components/parameters/Engine'}]
+    get: {$ref: '#/components/pathItems/ReadEndpoint'}
+  /api/v2/quota:
+    get: {$ref: '#/components/pathItems/ReadEndpoint'}
+  /api/v2/quota/{engine}:
+    parameters: [{$ref: '#/components/parameters/Engine'}]
+    get: {$ref: '#/components/pathItems/ReadEndpoint'}
+  /api/v2/health:
+    get: {$ref: '#/components/pathItems/ReadEndpoint'}
+  /api/v2/auth/status:
+    get: {$ref: '#/components/pathItems/ReadEndpoint'}
+  /api/v2/auth/{engine}/apikey:
+    parameters: [{$ref: '#/components/parameters/Engine'}]
+    post:
+      tags: [Credentials]
+      summary: Encrypt, persist, and hot-apply an engine API key
+      description: Requires api:write.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [api_key], properties: {api_key: {type: string, writeOnly: true}, email: {type: string}}}}}}
+      responses: {'200': {description: Credential updated}, '400': {$ref: '#/components/responses/Error'}}
+  /api/v2/auth/{engine}/cookies:
+    parameters: [{$ref: '#/components/parameters/Engine'}]
+    post:
+      tags: [Credentials]
+      summary: Encrypt, persist, and hot-apply revocable cookies
+      description: Requires api:write.
+      responses: {'200': {description: Cookies updated}, '400': {$ref: '#/components/responses/Error'}}
+  /api/v2/icp/query:
+    post: {$ref: '#/components/pathItems/ExecuteEndpoint'}
+  /api/v2/pdtools/tools:
+    get: {$ref: '#/components/pathItems/ReadEndpoint'}
+  /api/v2/pdtools/subfinder:
+    post: {$ref: '#/components/pathItems/ExecuteEndpoint'}
+  /api/v2/pdtools/naabu:
+    post: {$ref: '#/components/pathItems/ExecuteEndpoint'}
+  /api/v2/pdtools/httpx:
+    post: {$ref: '#/components/pathItems/ExecuteEndpoint'}
+  /api/v2/pdtools/nuclei:
+    post: {$ref: '#/components/pathItems/ExecuteEndpoint'}
+  /api/v2/pdtools/workflow:
+    post: {$ref: '#/components/pathItems/ExecuteEndpoint'}
+  /skill/v1/tools:
+    get: {$ref: '#/components/pathItems/SkillEndpoint'}
+    post: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /skill/v1/tools/{name}:
+    parameters: [{name: name, in: path, required: true, schema: {type: string}}]
+    get: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /skill/v1/execute:
+    post: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /skill/v1/call:
+    post: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /skill/v1/schema:
+    get: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /skill/v1/schema/{name}:
+    parameters: [{name: name, in: path, required: true, schema: {type: string}}]
+    get: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /mcp/v1/tools:
+    get: {$ref: '#/components/pathItems/SkillEndpoint'}
+    post: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /mcp/v1/execute:
+    post: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /mcp/v1/call:
+    post: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /mcp/v1/schema:
+    get: {$ref: '#/components/pathItems/SkillEndpoint'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+    apiKeyAuth: {type: apiKey, in: header, name: X-API-Key}
+  parameters:
+    Engine: {name: engine, in: path, required: true, schema: {type: string, enum: [fofa, hunter, quake, shodan, zoomeye]}}
+  pathItems:
+    ReadEndpoint:
+      tags: [Engines]
+      summary: Read service state
+      description: Requires api:read.
+      responses: {'200': {description: Success}, '401': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}}
+    ExecuteEndpoint:
+      tags: [Tools]
+      summary: Execute tool operation
+      description: Requires api:execute.
+      responses: {'200': {description: Success}, '400': {$ref: '#/components/responses/Error'}, '503': {$ref: '#/components/responses/Error'}}
+    SkillEndpoint:
+      tags: [Skill]
+      summary: Skill API operation; /mcp/v1 is a compatibility prefix
+      description: Requires api:execute.
+      responses: {'200': {description: Success}, '400': {$ref: '#/components/responses/Error'}}
+  requestBodies:
+    Query:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/QueryRequest'}
+          example: {queries: {fofa: 'title="login"'}, page_size: 50, mode: passive}
+    Search:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [queries]
+            properties:
+              queries: {type: array, items: {type: object, required: [engine, query], properties: {engine: {type: string}, query: {type: string}}}}
+              mode: {$ref: '#/components/schemas/Mode'}
+              max_assets: {type: integer, minimum: 1}
+              verify_alive: {type: boolean}
+              min_reliability: {type: integer, minimum: 0, maximum: 3}
+  responses:
+    QuerySuccess:
+      description: Unified processed assets, engine statistics, reliability and cache status
+      content: {application/json: {schema: {$ref: '#/components/schemas/Success'}}}
+    Error:
+      description: Structured error envelope
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {success: false, error: {code: invalid_request, message: invalid JSON body}}
+  schemas:
+    Mode: {type: string, enum: [passive, active, aggressive, stealth], default: passive}
+    QueryRequest:
+      type: object
+      properties:
+        query: {type: string}
+        queries: {type: object, additionalProperties: {type: string}}
+        engines: {type: array, items: {type: string}}
+        page_size: {type: integer, default: 50}
+        max_assets: {type: integer}
+        mode: {$ref: '#/components/schemas/Mode'}
+        verify_alive: {type: boolean}
+        timeout_seconds: {type: integer, minimum: 1}
+    Success: {type: object, required: [success, data], properties: {success: {type: boolean, enum: [true]}, data: {type: object}}}
+    Error: {type: object, required: [success, error], properties: {success: {type: boolean, enum: [false]}, error: {type: object, required: [code, message], properties: {code: {type: string}, message: {type: string}, details: {type: object}}}}}
+    Task:
+      type: object
+      properties:
+        success: {type: boolean}
+        data:
+          type: object
+          properties:
+            id: {type: string}
+            status: {type: string, enum: [queued, running, succeeded, failed, canceled, timed_out]}
+            progress: {type: integer, minimum: 0, maximum: 100}
+            events: {type: array, items: {type: object}}

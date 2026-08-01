@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -20,6 +21,7 @@ type mockAdapter struct {
 	name        string
 	searchCalls int32
 	assets      []*model.Asset
+	delay       time.Duration
 }
 
 type recordingStore struct {
@@ -51,6 +53,13 @@ func (m *mockAdapter) Authenticate(ctx context.Context) error { return nil }
 
 func (m *mockAdapter) Search(ctx context.Context, query string, opts engine.SearchOptions) (*engine.SearchResult, error) {
 	atomic.AddInt32(&m.searchCalls, 1)
+	if m.delay > 0 {
+		select {
+		case <-time.After(m.delay):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 	return &engine.SearchResult{
 		Assets: m.assets,
 		Total:  len(m.assets),
@@ -130,6 +139,18 @@ func TestQueryCache(t *testing.T) {
 	assert.Equal(t, 1, mock.calls(), "second identical call must be served from cache")
 	assert.Equal(t, first.TotalCount, second.TotalCount)
 	assert.Equal(t, first.Assets, second.Assets)
+
+	// Callers must not be able to mutate the cached object graph.
+	require.NotEmpty(t, first.ProcessedAssets)
+	first.Assets[0].IP = "mutated"
+	first.ProcessedAssets[0].IP = "mutated"
+	second.Assets[0].IP = "mutated-again"
+	second.ProcessedAssets[0].IP = "mutated-again"
+	third, err := svc.ExecuteNativeQuery(context.Background(), queries, 50)
+	require.NoError(t, err)
+	assert.Equal(t, "10.0.0.1", third.Assets[0].IP)
+	assert.Equal(t, "10.0.0.1", third.ProcessedAssets[0].IP)
+	assert.Equal(t, 1, mock.calls())
 }
 
 func TestExecuteNativeQueryPersistsNonCachedResult(t *testing.T) {
@@ -152,4 +173,43 @@ func TestExecuteNativeQueryPersistsNonCachedResult(t *testing.T) {
 	if len(store.records) != 1 {
 		t.Fatalf("cached query should not create another durable record, got %d", len(store.records))
 	}
+}
+
+func TestPreviewDoesNotContactEngine(t *testing.T) {
+	registry := engine.NewEngineRegistry()
+	mock := newMockAdapter("mock", nil)
+	registry.Register("mock", mock)
+	svc := service.NewV2QueryService(registry)
+
+	plan := svc.Preview(service.QueryRequest{Queries: map[string]string{"mock": "port=443"}})
+
+	require.Len(t, plan.Engines, 1)
+	assert.Equal(t, "mock", plan.Engines[0].Engine)
+	assert.Equal(t, 0, mock.calls(), "route preview must not issue auth, quota, or search calls")
+}
+
+func TestAsyncQueryLifecycleAndCancellation(t *testing.T) {
+	registry := engine.NewEngineRegistry()
+	mock := newMockAdapter("mock", []*model.Asset{{IP: "127.0.0.1", Port: 443, Source: "mock"}})
+	registry.Register("mock", mock)
+	manager := service.NewAsyncQueryManager(service.NewV2QueryService(registry))
+
+	task, err := manager.Start(service.QueryRequest{Queries: map[string]string{"mock": "port=443"}}, time.Second)
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		current, ok := manager.Get(task.ID)
+		return ok && current.Status == service.TaskSucceeded && current.Result.TotalCount == 1 && current.Progress == 100
+	}, time.Second, 10*time.Millisecond)
+
+	mock.delay = time.Second
+	cancelTask, err := manager.Start(service.QueryRequest{Queries: map[string]string{"mock": "different-query"}}, 2*time.Second)
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		current, _ := manager.Get(cancelTask.ID)
+		return current.Status == service.TaskRunning
+	}, time.Second, 10*time.Millisecond)
+	canceled, ok := manager.Cancel(cancelTask.ID)
+	require.True(t, ok)
+	assert.Equal(t, service.TaskCanceled, canceled.Status)
+	assert.Equal(t, 100, canceled.Progress)
 }

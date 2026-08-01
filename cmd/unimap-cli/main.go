@@ -1,18 +1,19 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
-	"context"
+	"github.com/ElaineRosa6/unimap-v2/internal/auth"
 	"github.com/ElaineRosa6/unimap-v2/internal/config"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
-	"time"
 )
 
 func main() {
@@ -26,6 +27,9 @@ func main() {
 			return
 		case "quota":
 			runQuota(os.Args[2:])
+			return
+		case "apikey":
+			runAPIKey(os.Args[2:])
 			return
 		}
 	}
@@ -41,7 +45,7 @@ func main() {
 
 	if *query == "" {
 		fmt.Fprintf(os.Stderr, "Usage: unimap-cli -q '<query>' [-e fofa,hunter] [-l 50] [--format json]\n")
-		fmt.Fprintf(os.Stderr, "Subcommands: engines, tools, quota\n")
+		fmt.Fprintf(os.Stderr, "Subcommands: engines, tools, quota, apikey\n")
 		os.Exit(1)
 	}
 
@@ -52,8 +56,6 @@ func main() {
 	cfg := cfgManager.GetConfig()
 
 	registry := buildRegistry(cfg)
-	svc := service.NewV2QueryService(registry)
-
 	engines := strings.Split(*eng, ",")
 	queries := make(map[string]string)
 	for _, e := range engines {
@@ -66,7 +68,7 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(*timeout)*time.Second)
 	defer cancel()
 
-	resp, err := svc.ExecuteNativeQuery(ctx, queries, *limit)
+	resp, err := executeQuery(ctx, registry, queries, *limit)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
@@ -84,6 +86,34 @@ func main() {
 	for _, a := range resp.Assets {
 		fmt.Printf("%s\t%d\t%s\t%s\t%s\n", a.IP, a.Port, a.Protocol, a.Title, a.Source)
 	}
+}
+
+func runAPIKey(args []string) {
+	fs := flag.NewFlagSet("apikey", flag.ExitOnError)
+	store := fs.String("store", "./data/api_keys.json", "API key store path")
+	description := fs.String("description", "CLI generated key", "key description")
+	permissions := fs.String("permissions", "api:read,api:execute,api:write", "comma-separated permissions")
+	expires := fs.Duration("expires", 365*24*time.Hour, "key lifetime; 0 means no expiration")
+	_ = fs.Parse(args)
+	manager := auth.NewAPIKeyManager(*store)
+	defer manager.Stop()
+	perms := make([]string, 0)
+	for _, permission := range strings.Split(*permissions, ",") {
+		if permission = strings.TrimSpace(permission); permission != "" {
+			perms = append(perms, permission)
+		}
+	}
+	key, err := manager.GenerateAPIKey(*description, perms, *expires)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+	manager.Sync()
+	fmt.Println(key.Key)
+}
+
+func executeQuery(ctx context.Context, registry *engine.EngineRegistry, queries map[string]string, limit int) (*service.QueryResponse, error) {
+	return service.NewV2QueryService(registry).ExecuteNativeQuery(ctx, queries, limit)
 }
 
 func buildRegistry(cfg *config.Config) *engine.EngineRegistry {

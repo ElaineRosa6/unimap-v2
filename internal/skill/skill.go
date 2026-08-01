@@ -2,6 +2,7 @@ package skill
 
 import (
 	"context"
+	"reflect"
 	"time"
 )
 
@@ -18,7 +19,7 @@ type SkillSchema struct {
 	Name        string            `json:"name"`
 	Description string            `json:"description"`
 	Parameters  []ParameterSchema `json:"parameters"`
-	Returns     ReturnSchema     `json:"returns"`
+	Returns     ReturnSchema      `json:"returns"`
 }
 
 type ParameterSchema struct {
@@ -50,13 +51,12 @@ type QuerySkill struct {
 }
 
 type QueryService interface {
-	ExecuteQuery(query string, engines []string, pageSize int) (interface{}, []string, map[string]int, error)
+	ExecuteQuery(context.Context, string, []string, int) (interface{}, []string, map[string]int, error)
 	ResolveEngines(engines []string) []string
 }
 
 type QuotaManager interface {
 	CheckQuota(engine string) (bool, string)
-	ConsumeQuota(engine string, amount int) error
 	GetQuotaStatus(engine string) (map[string]interface{}, error)
 }
 
@@ -93,12 +93,10 @@ func (s *QuerySkill) Execute(ctx context.Context, params map[string]interface{})
 		return nil, ErrQuotaExceeded(reason)
 	}
 
-	assets, errors, engineStats, err := s.queryService.ExecuteQuery(query, engines, maxAssets)
+	assets, errors, engineStats, err := s.queryService.ExecuteQuery(ctx, query, engines, maxAssets)
 	if err != nil {
 		return nil, err
 	}
-
-	s.consumeQuota(engines, assets)
 
 	return map[string]interface{}{
 		"assets":       assets,
@@ -158,16 +156,6 @@ func (s *QuerySkill) checkQuota(engines []string) (bool, string) {
 	return true, ""
 }
 
-func (s *QuerySkill) consumeQuota(engines []string, assets interface{}) {
-	if s.quotaManager == nil {
-		return
-	}
-	count := len(s.toAssetList(assets))
-	for _, engine := range engines {
-		s.quotaManager.ConsumeQuota(engine, count)
-	}
-}
-
 func (s *QuerySkill) getStringSlice(params map[string]interface{}, key string) []string {
 	if v, ok := params[key].([]string); ok {
 		return v
@@ -198,11 +186,19 @@ func (s *QuerySkill) toAssetList(assets interface{}) []interface{} {
 	if v, ok := assets.([]interface{}); ok {
 		return v
 	}
-	return []interface{}{}
+	value := reflect.ValueOf(assets)
+	if value.Kind() != reflect.Slice && value.Kind() != reflect.Array {
+		return nil
+	}
+	result := make([]interface{}, value.Len())
+	for i := 0; i < value.Len(); i++ {
+		result[i] = value.Index(i).Interface()
+	}
+	return result
 }
 
 type QuotaSkill struct {
-	quotaManager QuotaManager
+	quotaManager   QuotaManager
 	engineRegistry EngineRegistry
 }
 
@@ -345,7 +341,7 @@ func (s *EngineSkill) getAdapterInfo(adapter interface{}) map[string]interface{}
 		"auth_method":  meta.AuthMethod,
 		"query_syntax": meta.QuerySyntax,
 		"rate_limit": map[string]interface{}{
-			"qps":                meta.RateLimit.QPS,
+			"qps":                 meta.RateLimit.QPS,
 			"requests_per_minute": meta.RateLimit.RequestsPerMinute,
 			"requests_per_day":    meta.RateLimit.RequestsPerDay,
 		},
@@ -382,9 +378,9 @@ type MetaInfo struct {
 }
 
 type RateLimitInfo struct {
-	QPS                int
-	RequestsPerMinute  int
-	RequestsPerDay     int
+	QPS               int
+	RequestsPerMinute int
+	RequestsPerDay    int
 }
 
 type CostModelInfo struct {

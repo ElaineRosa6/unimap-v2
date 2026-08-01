@@ -39,12 +39,14 @@ func (r ReliabilityLevel) String() string {
 // ProcessedAsset represents an asset after processing with reliability information
 type ProcessedAsset struct {
 	*model.UnifiedAsset
-	Reliability   ReliabilityLevel `json:"reliability"`
-	SourceCount   int              `json:"source_count"`
-	Sources       []string         `json:"sources"`
-	Verified      bool             `json:"verified"`
-	FirstSeen     time.Time        `json:"first_seen"`
-	LastSeen      time.Time        `json:"last_seen"`
+	Reliability  ReliabilityLevel    `json:"reliability"`
+	SourceCount  int                 `json:"source_count"`
+	Sources      []string            `json:"sources"`
+	Verified     bool                `json:"verified"`
+	Verification *model.Verification `json:"verification,omitempty"`
+	Annotations  *model.Annotation   `json:"annotations,omitempty"`
+	FirstSeen    time.Time           `json:"first_seen"`
+	LastSeen     time.Time           `json:"last_seen"`
 }
 
 // EngineResultStats holds statistics for a single engine's results

@@ -1,8 +1,32 @@
 # UniMap V2 后续实施清单
 
-> 核对日期：2026-08-02（Asia/Shanghai）
-> 当前开发分支：`feat/auth-persistence-integration`，存在尚未合入本地 `main` 的提交；实施前用 `git rev-list --count main..HEAD` 重新确认数量。
+> 核对与闭环日期：2026-08-02（Asia/Shanghai）
+> 当前分支：本地 `main`；`feat/auth-persistence-integration` 已 fast-forward 合入，按约定尚未推送远端。
 > 定位：面向 AI Agent 的轻量引擎执行、Skill/MCP API、PDTools 与工作流编排；浏览器自动化继续由 V1 承担。
+
+## 0. 闭环结果
+
+| 编号 | 结果 | 权威证据 |
+|---|---|---|
+| V2-01 | ✅ 本地 `main` 合并完成 | 合并前 `go test -race ./...`、`go vet ./...`、`go build ./cmd/...`、`git diff --check` 退出 0 |
+| V2-02 | ✅ 查询管线统一 | API/Skill/CLI 共用 `V2QueryService -> Executor`；契约与缓存测试位于 `web/query_contract_test.go`、`cmd/unimap-cli/main_test.go` |
+| V2-03 | ✅ 真实引擎结论补齐 | FOFA/Hunter 非空通过；Quake 保持 V1 浏览器边界；Shodan/ZoomEye 预期受限，见真实验证报告 |
+| V2-04 | ✅ 文档事实收口 | README、API、ARCHITECTURE 和本文成为当前入口，历史报告保留醒目标记 |
+| V2-05 | ✅ OpenAPI 3.1 | `docs/openapi.yaml`、嵌入端点 `/openapi.yaml` 及解析覆盖测试 |
+| V2-06 | ✅ 异步查询 | 创建、状态、进度事件、取消和超时；`internal/service/async_query.go` |
+| V2-07 | ✅ 路由预览 | `GET/POST /api/v2/route/preview`，测试证明不调用远端引擎 |
+| V2-08 | ✅ Docker 发布验收 | 构建上下文 1.44MB；UID `100`、health `healthy`、只读根、凭据/结果重启恢复 |
+| V2-09 | ✅ LICENSE | 根目录 Apache-2.0 官方原文，SHA-256 `CFC7749B96F63BD31C3C42B5C471BF756814053E847C10F3EB003417BC523D30` |
+
+Docker 验收的字面结果：
+
+```json
+{"image":"unimap-v2:closure-1785611944","container":"unimap-v2-closure-1785611944","uid":"100","health":"healthy","read_only_rootfs":true,"credential_sha256":"a0b98222c8bc6654980c8c0020ffb7b13c1af6189ffaf0e204245c164cae27b7","persistence":"credential and result snapshots survived restart"}
+```
+
+完整命令、退出状态、构建产物与回滚入口见 [`VERIFICATION_20260802.md`](VERIFICATION_20260802.md)。
+
+以下章节保留为原始验收要求和实施依据；状态以上表为准。
 
 ## 1. 已确认基线
 
@@ -14,7 +38,7 @@
 - FOFA 第三方兼容端点无需 Email，官方 FOFA 端点仍要求 Email。
 - 真实网络结果：
   - FOFA：`port="80"` 返回 `total=557213034 assets=1`，完整非空通过；
-  - Hunter：API 认证与查询通过，现有探针为零结果；
+  - Hunter：`port="80"` 返回 `total=136579538 assets=1`，完整非空通过；
   - Quake：当前有效登录态在 V1 Chrome/Extension 中，V2 直接 Cookie 通道未复用该浏览器会话；
   - Shodan：Key 有效、余额 0，非会员搜索返回 403；
   - ZoomEye：配额可读，非会员搜索返回 402 `credits_insufficient`。

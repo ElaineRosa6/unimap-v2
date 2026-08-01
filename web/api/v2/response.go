@@ -5,6 +5,7 @@ import (
 
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/executor"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
 	"github.com/ElaineRosa6/unimap-v2/internal/processor"
 )
 
@@ -64,12 +65,12 @@ type QueryRequest struct {
 }
 
 type QueryResponse struct {
-	Query       string           `json:"query"`
-	Engines     []string         `json:"engines"`
-	Assets      []AssetResponse  `json:"assets"`
-	TotalCount  int              `json:"total_count"`
-	EngineStats map[string]int   `json:"engine_stats"`
-	Errors      []string         `json:"errors,omitempty"`
+	Query       string          `json:"query"`
+	Engines     []string        `json:"engines"`
+	Assets      []AssetResponse `json:"assets"`
+	TotalCount  int             `json:"total_count"`
+	EngineStats map[string]int  `json:"engine_stats"`
+	Errors      []string        `json:"errors,omitempty"`
 }
 
 type AssetResponse struct {
@@ -87,15 +88,21 @@ type AssetResponse struct {
 	Region       string                 `json:"region,omitempty"`
 	City         string                 `json:"city,omitempty"`
 	Extra        map[string]interface{} `json:"extra,omitempty"`
+	Reliability  string                 `json:"reliability"`
+	SourceCount  int                    `json:"source_count"`
+	Sources      []string               `json:"sources,omitempty"`
+	Verified     bool                   `json:"verified"`
+	Verification *model.Verification    `json:"verification,omitempty"`
+	Annotations  *model.Annotation      `json:"annotations,omitempty"`
 }
 
 type QuotaResponse struct {
-	Engine         string  `json:"engine"`
-	HasAPIKey      bool    `json:"has_api_key"`
-	APIKeyBalance  float64 `json:"api_key_balance,omitempty"`
-	IsBrowserLogged bool   `json:"is_browser_logged"`
-	LastCheckTime  int64   `json:"last_check_time,omitempty"`
-	ExpiresAt      int64   `json:"expires_at,omitempty"`
+	Engine          string  `json:"engine"`
+	HasAPIKey       bool    `json:"has_api_key"`
+	APIKeyBalance   float64 `json:"api_key_balance,omitempty"`
+	IsBrowserLogged bool    `json:"is_browser_logged"`
+	LastCheckTime   int64   `json:"last_check_time,omitempty"`
+	ExpiresAt       int64   `json:"expires_at,omitempty"`
 }
 
 type HealthResponse struct {
@@ -114,10 +121,10 @@ type SearchQueryRequest struct {
 
 // SearchResponse represents the response from /search endpoint
 type SearchResponse struct {
-	Assets      []ProcessedAssetResponse          `json:"assets"`
-	Stats       *processor.ExecuteStats           `json:"stats"`
+	Assets      []ProcessedAssetResponse               `json:"assets"`
+	Stats       *processor.ExecuteStats                `json:"stats"`
 	EngineStats map[string]*executor.EngineResultStats `json:"engine_stats"`
-	Errors      []string                          `json:"errors,omitempty"`
+	Errors      []string                               `json:"errors,omitempty"`
 }
 
 // ProcessedAssetResponse represents an asset with reliability information
@@ -138,17 +145,19 @@ type ProcessedAssetResponse struct {
 	Reliability  string                 `json:"reliability"`
 	SourceCount  int                    `json:"source_count"`
 	Verified     bool                   `json:"verified"`
+	Verification *model.Verification    `json:"verification,omitempty"`
+	Annotations  *model.Annotation      `json:"annotations,omitempty"`
 	Extra        map[string]interface{} `json:"extra,omitempty"`
 }
 
 // EngineCapabilityResponse represents engine capabilities
 type EngineCapabilityResponse struct {
-	Name            string                  `json:"name"`
-	QuerySyntax     engine.QuerySyntaxInfo  `json:"query_syntax"`
-	SupportedFields []string                `json:"supported_fields"`
-	Strengths      []string                `json:"strengths"`
-	RateLimit      engine.RateLimitConfig   `json:"rate_limit"`
-	CostModel      engine.CostModel         `json:"cost_model"`
+	Name            string                 `json:"name"`
+	QuerySyntax     engine.QuerySyntaxInfo `json:"query_syntax"`
+	SupportedFields []string               `json:"supported_fields"`
+	Strengths       []string               `json:"strengths"`
+	RateLimit       engine.RateLimitConfig `json:"rate_limit"`
+	CostModel       engine.CostModel       `json:"cost_model"`
 }
 
 // VerifyAssetRequest represents an asset to verify

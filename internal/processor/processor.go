@@ -48,12 +48,19 @@ func (p *ResultProcessor) FilterByReliability(assets []*ProcessedAsset, minRelia
 	return filtered
 }
 
+// RefreshReliability recalculates levels after verification or enrichment.
+func (p *ResultProcessor) RefreshReliability(assets []*ProcessedAsset) {
+	for _, asset := range assets {
+		asset.Reliability = p.calculateLevel(asset.SourceCount, asset.Verified)
+	}
+}
+
 // EngineRawResult holds raw results from a single engine
 type EngineRawResult struct {
-	Engine    string
-	Assets    []model.UnifiedAsset
-	Error     error
-	Duration  int64
+	Engine   string
+	Assets   []model.UnifiedAsset
+	Error    error
+	Duration int64
 }
 
 // assetEntry tracks an asset across multiple sources
@@ -194,7 +201,7 @@ func (p *ResultProcessor) MarkVerified(assets []*ProcessedAsset, verifiedKeys ma
 // GetStats returns statistics for processed assets
 func (p *ResultProcessor) GetStats(assets []*ProcessedAsset) *ExecuteStats {
 	stats := &ExecuteStats{
-		TotalAssets: len(assets),
+		TotalAssets:  len(assets),
 		UniqueAssets: len(assets),
 	}
 

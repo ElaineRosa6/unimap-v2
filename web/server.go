@@ -13,11 +13,9 @@ import (
 	"github.com/ElaineRosa6/unimap-v2/internal/config"
 	"github.com/ElaineRosa6/unimap-v2/internal/credentials"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
-	"github.com/ElaineRosa6/unimap-v2/internal/executor"
 	"github.com/ElaineRosa6/unimap-v2/internal/icp"
 	"github.com/ElaineRosa6/unimap-v2/internal/logger"
 	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
-	"github.com/ElaineRosa6/unimap-v2/internal/processor"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
 	"github.com/ElaineRosa6/unimap-v2/internal/skill"
 )
@@ -36,8 +34,6 @@ type Server struct {
 	icpClient         *icp.Client
 	engineRegistry    *engine.EngineRegistry
 	credentialManager *credentials.Manager
-	executor          *executor.Executor
-	processor         *processor.ResultProcessor
 	shutdownCtx       context.Context
 	shutdownCancel    context.CancelFunc
 	startTime         time.Time
@@ -66,9 +62,7 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 	})
 
 	pdTools := buildPDToolsManager(cfg)
-	resultProcessor := processor.NewResultProcessor()
-	queryExecutor := executor.NewExecutor(engineRegistry, resultProcessor)
-	queryExecutor.SetPDTools(pdTools)
+	v2QueryService.SetPDTools(pdTools)
 
 	proxyURL := configuredProxyURL(cfg)
 	if proxyURL != "" {
@@ -109,8 +103,6 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 		icpClient:         icpClient,
 		engineRegistry:    engineRegistry,
 		credentialManager: credentialManager,
-		executor:          queryExecutor,
-		processor:         resultProcessor,
 		apiAuth:           auth.NewAuthMiddleware(apiKeyManager),
 		apiKeyManager:     apiKeyManager,
 		shutdownCtx:       shutdownCtx,
@@ -299,11 +291,11 @@ func (s *Server) Start() error {
 		)(handler)
 	}
 
-	if s.config != nil && s.config.Web.Auth.Enabled {
-		handler = s.adminAuthMiddleware()(handler)
+	bindAddress := "127.0.0.1"
+	if s.config != nil && strings.TrimSpace(s.config.Web.BindAddress) != "" {
+		bindAddress = strings.TrimSpace(s.config.Web.BindAddress)
 	}
-
-	addr := fmt.Sprintf("127.0.0.1:%d", s.port)
+	addr := fmt.Sprintf("%s:%d", bindAddress, s.port)
 	s.httpServer = &http.Server{
 		Addr:              addr,
 		Handler:           handler,
@@ -339,41 +331,6 @@ func toEngineCookies(cookies []config.Cookie) []engine.CookieConfig {
 		result[i] = engine.CookieConfig{Name: cookie.Name, Value: cookie.Value, Domain: cookie.Domain, Path: cookie.Path, HTTPOnly: cookie.HTTPOnly, Secure: cookie.Secure}
 	}
 	return result
-}
-
-func (s *Server) adminAuthMiddleware() func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if s.config == nil || !s.config.Web.Auth.Enabled {
-				next.ServeHTTP(w, r)
-				return
-			}
-
-			adminToken := s.config.Web.Auth.AdminToken
-			if adminToken == "" {
-				next.ServeHTTP(w, r)
-				return
-			}
-
-			token := r.Header.Get("X-Admin-Token")
-			if token == "" {
-				token = r.URL.Query().Get("token")
-			}
-
-			if token != adminToken {
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusUnauthorized)
-				json.NewEncoder(w).Encode(map[string]interface{}{
-					"code":    "unauthorized",
-					"message": "admin token is required",
-					"status":  "error",
-				})
-				return
-			}
-
-			next.ServeHTTP(w, r)
-		})
-	}
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {

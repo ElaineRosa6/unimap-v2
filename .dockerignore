@@ -22,9 +22,13 @@ hash_store/
 *.out
 coverage.*
 *.test
+.gocache/
+.mimocode/
+.audit-results/
+.audit-results-incremental/
+.docker-verification.*
 
-# Docs (not needed in container)
-docs/
+# Historical docs archive
 docs_archive/
 *.md
 LICENSE

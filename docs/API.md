@@ -2,6 +2,8 @@
 
 > Base URL: `http://localhost:8449`
 
+`GET /health` 与 `GET /openapi.yaml` 是公开的运行探针和规范端点；其余 `/api/v2`、`/skill/v1`、`/mcp/v1` 路由按下述 API Key scope 鉴权，不再叠加遗留 Admin Token。
+
 ## 认证与权限
 
 请求使用以下任一 Header：
@@ -28,6 +30,9 @@ X-API-Key: <API_KEY>
 | POST | `/api/v2/query/sync` | `api:execute` | 同步查询 |
 | POST | `/api/v2/search` | `api:execute` | 按工作流模式执行查询、处理与标注 |
 | POST | `/api/v2/verify` | `api:execute` | 真实 TCP 端口与协议验证 |
+| POST | `/api/v2/query/async` | `api:execute` | 创建异步查询任务 |
+| GET/DELETE | `/api/v2/query/tasks/{id}` | `api:execute` | 查询状态/进度或取消任务 |
+| GET/POST | `/api/v2/route/preview` | `api:read` | 不访问远端的执行计划预览 |
 
 查询示例：
 
@@ -133,3 +138,7 @@ Cookie 请求：
 ```json
 {"success":false,"error":{"code":"invalid_request","message":"invalid JSON body"}}
 ```
+
+## OpenAPI
+
+规范源文件为 [`docs/openapi.yaml`](openapi.yaml)，服务同时在 `GET /openapi.yaml` 提供编译进二进制的 OpenAPI 3.1 文档，覆盖 v2、Skill 与 MCP 兼容路由、权限和错误信封。

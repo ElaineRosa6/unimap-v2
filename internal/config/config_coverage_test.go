@@ -141,7 +141,7 @@ func TestDefaultCookieDomain_CaseInsensitive(t *testing.T) {
 // --- Cache getter tests ---
 
 func TestGetEngineCacheConfig_Enabled(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Engines = map[string]EngineCacheConfig{
@@ -155,7 +155,7 @@ func TestGetEngineCacheConfig_Enabled(t *testing.T) {
 }
 
 func TestGetEngineCacheConfig_Defaults(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	mgr.config.Store(&cfg)
@@ -165,7 +165,7 @@ func TestGetEngineCacheConfig_Defaults(t *testing.T) {
 }
 
 func TestGetAllEngineCacheConfigs(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Engines = map[string]EngineCacheConfig{
@@ -179,7 +179,7 @@ func TestGetAllEngineCacheConfigs(t *testing.T) {
 }
 
 func TestIsCacheEnabledForEngine(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Engines = map[string]EngineCacheConfig{
@@ -193,7 +193,7 @@ func TestIsCacheEnabledForEngine(t *testing.T) {
 }
 
 func TestGetCacheTTLForEngine(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Engines = map[string]EngineCacheConfig{
@@ -210,7 +210,7 @@ func TestGetCacheTTLForEngine(t *testing.T) {
 }
 
 func TestGetCacheMaxSizeForEngine(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Engines = map[string]EngineCacheConfig{
@@ -223,7 +223,7 @@ func TestGetCacheMaxSizeForEngine(t *testing.T) {
 }
 
 func TestGetCacheBackend(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Backend = "redis"
@@ -233,7 +233,7 @@ func TestGetCacheBackend(t *testing.T) {
 }
 
 func TestGetCacheBackend_Default(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	mgr.config.Store(&cfg)
@@ -242,7 +242,7 @@ func TestGetCacheBackend_Default(t *testing.T) {
 }
 
 func TestGetRedisAddr(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Redis.Addr = "redis:6380"
@@ -252,7 +252,7 @@ func TestGetRedisAddr(t *testing.T) {
 }
 
 func TestGetRedisPassword(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Redis.Password = "secret"
@@ -262,7 +262,7 @@ func TestGetRedisPassword(t *testing.T) {
 }
 
 func TestGetRedisDB(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Redis.DB = 5
@@ -272,7 +272,7 @@ func TestGetRedisDB(t *testing.T) {
 }
 
 func TestGetRedisPrefix(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Redis.Prefix = "myprefix:"
@@ -327,13 +327,13 @@ func TestNormalizeProxyList_CommaSeparated(t *testing.T) {
 // --- GetConfig tests ---
 
 func TestGetConfig_Nil(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	cfg := mgr.GetConfig()
 	assert.Nil(t, cfg)
 }
 
 func TestGetConfig_NonNil(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	mgr.config.Store(&cfg)
@@ -392,7 +392,7 @@ system:
 // --- validate edge cases ---
 
 func TestValidate_WebRateLimit(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 
@@ -404,7 +404,7 @@ func TestValidate_WebRateLimit(t *testing.T) {
 }
 
 func TestValidate_WebRateLimit_Window(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 
@@ -415,7 +415,7 @@ func TestValidate_WebRateLimit_Window(t *testing.T) {
 }
 
 func TestValidate_RequestMaxBodyBytes(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 
@@ -426,7 +426,7 @@ func TestValidate_RequestMaxBodyBytes(t *testing.T) {
 }
 
 func TestValidate_FofaEnabled(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 
@@ -440,7 +440,7 @@ func TestValidate_FofaEnabled(t *testing.T) {
 }
 
 func TestValidate_ThirdPartyFofaDoesNotRequireEmail(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 
@@ -453,7 +453,7 @@ func TestValidate_ThirdPartyFofaDoesNotRequireEmail(t *testing.T) {
 }
 
 func TestValidate_OfficialFofaRequiresEmail(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 
@@ -468,7 +468,7 @@ func TestValidate_OfficialFofaRequiresEmail(t *testing.T) {
 }
 
 func TestApplyDefaults_NonZeroPreserved(t *testing.T) {
-	mgr := NewManager("test.yaml")
+	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	var cfg Config
 	cfg.System.MaxConcurrent = 50 // non-zero, should be preserved
 	mgr.applyDefaults(&cfg)

@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 
+	documents "github.com/ElaineRosa6/unimap-v2/docs"
 	"github.com/ElaineRosa6/unimap-v2/internal/auth"
 	v2 "github.com/ElaineRosa6/unimap-v2/web/api/v2"
 	"github.com/gorilla/mux"
@@ -38,6 +39,10 @@ func (r *Router) RegisterRoutes() http.Handler {
 
 	// 创建主 mux
 	mainMux := http.NewServeMux()
+	mainMux.HandleFunc("/openapi.yaml", func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/yaml")
+		_, _ = w.Write(documents.OpenAPI)
+	})
 
 	// 注册普通路由
 	for _, route := range r.routes {
@@ -50,8 +55,6 @@ func (r *Router) RegisterRoutes() http.Handler {
 	v2Handler.SetICPClient(r.server.icpClient)
 	v2Handler.SetRegistry(r.server.engineRegistry)
 	v2Handler.SetCredentialManager(r.server.credentialManager)
-	v2Handler.SetExecutor(r.server.executor)
-	v2Handler.SetProcessor(r.server.processor)
 	v2Mux := mux.NewRouter()
 	v2Handler.RegisterRoutes(v2Mux, r.server.apiAuth)
 	mainMux.Handle("/api/v2/", v2Mux)

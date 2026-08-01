@@ -34,11 +34,44 @@ func loadHMACSecret() []byte {
 		return keyBytes
 	}
 	data, err := os.ReadFile(secretFile)
+	if errors.Is(err, os.ErrNotExist) {
+		data, err = createHMACSecretFile(secretFile)
+	}
 	if err != nil {
 		logger.Errorf("Failed to read HMAC secret file %s: %v", secretFile, err)
 		return nil
 	}
+	if len(data) < 32 {
+		logger.Errorf("HMAC secret file %s must contain at least 32 bytes", secretFile)
+		return nil
+	}
 	return data
+}
+
+func createHMACSecretFile(path string) ([]byte, error) {
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		return nil, fmt.Errorf("generate HMAC secret: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return nil, fmt.Errorf("create HMAC secret directory: %w", err)
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if errors.Is(err, os.ErrExist) {
+		return os.ReadFile(path)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("create HMAC secret file: %w", err)
+	}
+	if _, err := file.Write(secret); err != nil {
+		_ = file.Close()
+		_ = os.Remove(path)
+		return nil, fmt.Errorf("write HMAC secret file: %w", err)
+	}
+	if err := file.Close(); err != nil {
+		return nil, fmt.Errorf("close HMAC secret file: %w", err)
+	}
+	return secret, nil
 }
 
 func computeHMAC(data []byte) []byte {
@@ -68,14 +101,14 @@ type APIKey struct {
 }
 
 type APIKeyManager struct {
-	keys           map[string]*APIKey
-	keyHashIndex   map[string]string
-	mutex          sync.RWMutex
-	storagePath    string
-	dirty          atomic.Bool
-	flushTicker    *time.Ticker
-	stopFlush      chan struct{}
-	stopped        atomic.Bool
+	keys         map[string]*APIKey
+	keyHashIndex map[string]string
+	mutex        sync.RWMutex
+	storagePath  string
+	dirty        atomic.Bool
+	flushTicker  *time.Ticker
+	stopFlush    chan struct{}
+	stopped      atomic.Bool
 }
 
 func NewAPIKeyManager(storagePath string) *APIKeyManager {
@@ -128,6 +161,7 @@ func (m *APIKeyManager) flushToStorage() {
 
 func (m *APIKeyManager) Stop() {
 	if m.stopped.CompareAndSwap(false, true) {
+		m.flushToStorage()
 		close(m.stopFlush)
 	}
 }

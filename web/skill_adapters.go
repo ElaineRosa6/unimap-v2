@@ -12,12 +12,12 @@ type queryServiceAdapter struct {
 	svc *service.V2QueryService
 }
 
-func (a *queryServiceAdapter) ExecuteQuery(query string, engines []string, pageSize int) (interface{}, []string, map[string]int, error) {
+func (a *queryServiceAdapter) ExecuteQuery(ctx context.Context, query string, engines []string, pageSize int) (interface{}, []string, map[string]int, error) {
 	queries := make(map[string]string)
 	for _, e := range engines {
 		queries[e] = query
 	}
-	resp, err := a.svc.ExecuteNativeQuery(context.Background(), queries, pageSize)
+	resp, err := a.svc.ExecuteNativeQuery(ctx, queries, pageSize)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -66,7 +66,7 @@ func (a *quotaManagerAdapter) GetQuotaStatus(engineName string) (map[string]inte
 	}
 	if !adapter.IsAuthenticated() {
 		return map[string]interface{}{
-			"engine":    engineName,
+			"engine":      engineName,
 			"has_api_key": false,
 		}, nil
 	}
@@ -75,9 +75,9 @@ func (a *quotaManagerAdapter) GetQuotaStatus(engineName string) (map[string]inte
 		return nil, err
 	}
 	return map[string]interface{}{
-		"engine":          quota.Engine,
-		"has_api_key":     quota.HasAPIKey,
-		"api_key_balance": quota.APIKeyBalance,
+		"engine":            quota.Engine,
+		"has_api_key":       quota.HasAPIKey,
+		"api_key_balance":   quota.APIKeyBalance,
 		"is_browser_logged": quota.IsBrowserLogged,
 	}, nil
 }

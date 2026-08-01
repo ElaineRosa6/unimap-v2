@@ -93,6 +93,9 @@ go build -o unimap-cli ./cmd/unimap-cli
 ./unimap-cli tools                      # 检查 PDTools 安装
 ./unimap-cli quota                      # 查看配额
 ./unimap-cli -q 'title="login"' -e fofa --format json  # 直接查询
+
+# 首次生成服务 API Key（UNIMAP_HMAC_SECRET_FILE 应指向持久文件）
+./unimap-cli apikey -permissions api:read,api:execute,api:write
 ```
 
 ## Skill 工具
@@ -161,15 +164,24 @@ proxy:
 | 结果持久化（权限受限 JSON 快照 + 保留策略） | ✅ |
 | 凭据加密存储、Cookie TTL 与适配器热更新 | ✅ |
 | FOFA 浏览器 Cookie 认证 | ✅ |
+| API / Skill / CLI 统一 Executor 管线与等价契约测试 | ✅ |
+| 异步查询（任务状态、进度事件、取消、超时） | ✅ |
+| 无远端请求的路由预览 | ✅ |
+| OpenAPI 3.1（`/openapi.yaml`） | ✅ |
+| Docker 非 root、只读根与重启恢复验收脚本 | ✅ |
+| Apache-2.0 许可证 | ✅ |
 
 ## 文档
 
 - [架构设计](docs/ARCHITECTURE.md)
 - [API 参考](docs/API.md)
 - [真实引擎集成测试](docs/REAL_ENGINE_INTEGRATION.md)
-- [当前未完成项与后续实施顺序（2026-08-02）](docs/NEXT_STEPS_20260802.md)
+- [闭环清单与验收证据（2026-08-02）](docs/NEXT_STEPS_20260802.md)
+- [OpenAPI 3.1](docs/openapi.yaml)
 - Skill API 端点：`/skill/v1/tools`、`/skill/v1/execute`（需 API Key 鉴权）
+
+Docker 发布验收：`pwsh scripts/verify-docker.ps1`（Windows Docker）或 `sh scripts/verify-docker.sh`。脚本会验证非 root、健康检查、只读根文件系统、凭据/结果重启恢复，并自动清理测试资源。
 
 ## 许可证
 
-(待定)
+[Apache License 2.0](LICENSE)

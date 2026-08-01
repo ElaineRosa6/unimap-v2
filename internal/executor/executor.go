@@ -25,6 +25,7 @@ type EngineQuery struct {
 type ExecuteRequest struct {
 	Queries        []EngineQuery
 	Mode           QueryMode
+	PageSize       int
 	MaxAssets      int
 	VerifyAlive    bool
 	MinReliability processor.ReliabilityLevel
@@ -90,13 +91,13 @@ func (e *Executor) Execute(ctx context.Context, req *ExecuteRequest) (*ExecuteRe
 	queries := e.resolveQueries(req, modeConfig)
 
 	// Step 2: Execute queries in parallel
-	rawResults := e.executeParallel(ctx, queries)
+	rawResults := e.executeParallel(ctx, queries, req.PageSize)
 
 	// Step 3: Process results (dedup + merge + reliability)
 	processed := e.processor.Process(rawResults)
 
 	// Step 4: Port verification (mode-dependent)
-	if modeConfig.VerifyPorts && len(processed) > 0 {
+	if (modeConfig.VerifyPorts || req.VerifyAlive) && len(processed) > 0 {
 		rawAssets := processedToRawAssets(processed)
 		strategy := verifier.StrategyQuick
 		if modeConfig.VerifyStrategy == "full" {
@@ -107,6 +108,7 @@ func (e *Executor) Execute(ctx context.Context, req *ExecuteRequest) (*ExecuteRe
 		e.verifier.Mode = strategy
 		verified := e.verifier.VerifyBatch(ctx, rawAssets)
 		applyVerification(processed, verified)
+		e.processor.RefreshReliability(processed)
 	}
 
 	// Step 5: Annotation (mode-dependent)
@@ -159,7 +161,7 @@ func (e *Executor) resolveQueries(req *ExecuteRequest, modeConfig ModeConfig) []
 }
 
 // executeParallel executes all queries in parallel
-func (e *Executor) executeParallel(ctx context.Context, queries []EngineQuery) []*processor.EngineRawResult {
+func (e *Executor) executeParallel(ctx context.Context, queries []EngineQuery, pageSize int) []*processor.EngineRawResult {
 	results := make([]*processor.EngineRawResult, len(queries))
 	var wg sync.WaitGroup
 
@@ -167,7 +169,7 @@ func (e *Executor) executeParallel(ctx context.Context, queries []EngineQuery) [
 		wg.Add(1)
 		go func(idx int, query EngineQuery) {
 			defer wg.Done()
-			results[idx] = e.executeSingle(ctx, query)
+			results[idx] = e.executeSingle(ctx, query, pageSize)
 		}(i, q)
 	}
 
@@ -176,7 +178,7 @@ func (e *Executor) executeParallel(ctx context.Context, queries []EngineQuery) [
 }
 
 // executeSingle executes a single engine query
-func (e *Executor) executeSingle(ctx context.Context, query EngineQuery) *processor.EngineRawResult {
+func (e *Executor) executeSingle(ctx context.Context, query EngineQuery, pageSize int) *processor.EngineRawResult {
 	start := time.Now()
 
 	adapter, err := e.registry.GetAdapter(query.Engine)
@@ -209,9 +211,20 @@ func (e *Executor) executeSingle(ctx context.Context, query EngineQuery) *proces
 		}
 	}
 
+	// Short-circuit known exhausted API quotas before issuing a search request.
+	if quota, quotaErr := adapter.GetQuota(ctx); quotaErr == nil && quota != nil && quota.HasAPIKey && quota.APIKeyBalance <= 0 && !quota.IsBrowserLogged {
+		return &processor.EngineRawResult{
+			Engine: query.Engine, Error: fmt.Errorf("engine %s quota exhausted", query.Engine),
+			Duration: time.Since(start).Milliseconds(),
+		}
+	}
+
 	// Execute search
+	if pageSize <= 0 {
+		pageSize = 50
+	}
 	opts := engine.SearchOptions{
-		PageSize: 50,
+		PageSize: pageSize,
 		Page:     1,
 	}
 	result, err := adapter.Search(ctx, query.Query, opts)
@@ -255,6 +268,7 @@ func (e *Executor) convertAssets(engineAssets []*model.Asset, engineName string)
 			BodySnippet: a.Banner,
 			Server:      a.Server,
 			StatusCode:  a.StatusCode,
+			Headers:     parseHeaders(a.Header),
 			CountryCode: extractString(a.Extra, "country", "country_code"),
 			Region:      extractString(a.Extra, "region", "region_code"),
 			City:        extractString(a.Extra, "city"),
@@ -266,6 +280,17 @@ func (e *Executor) convertAssets(engineAssets []*model.Asset, engineName string)
 		}
 	}
 	return assets
+}
+
+func parseHeaders(raw string) map[string]string {
+	headers := make(map[string]string)
+	for _, line := range strings.Split(raw, "\n") {
+		name, value, ok := strings.Cut(strings.TrimSpace(line), ":")
+		if ok && strings.TrimSpace(name) != "" {
+			headers[strings.TrimSpace(name)] = strings.TrimSpace(value)
+		}
+	}
+	return headers
 }
 
 // processedToRawAssets converts ProcessedAssets back to model.Asset for verifier/annotator
@@ -302,6 +327,7 @@ func applyVerification(processed []*processor.ProcessedAsset, verified []*model.
 		key := fmt.Sprintf("%s:%d", p.IP, p.Port)
 		if v, ok := verifyMap[key]; ok {
 			p.Verified = v.Status == "open"
+			p.Verification = v
 		}
 	}
 }
@@ -311,17 +337,17 @@ func applyAnnotations(processed []*processor.ProcessedAsset, annotated []*model.
 	// Annotations are stored on model.Asset.Annotations
 	// ProcessedAsset embeds *model.UnifiedAsset, not *model.Asset
 	// For now, mark verified assets based on annotation results
-	annoMap := make(map[string]bool)
+	annoMap := make(map[string]*model.Annotation)
 	for _, a := range annotated {
-		if a.Annotations != nil && a.Annotations.CrossVerified {
+		if a.Annotations != nil {
 			key := fmt.Sprintf("%s:%d", a.IP, a.Port)
-			annoMap[key] = true
+			annoMap[key] = a.Annotations
 		}
 	}
 	for _, p := range processed {
 		key := fmt.Sprintf("%s:%d", p.IP, p.Port)
-		if annoMap[key] {
-			p.SourceCount = len(p.Sources)
+		if annotation, ok := annoMap[key]; ok {
+			p.Annotations = annotation
 		}
 	}
 }

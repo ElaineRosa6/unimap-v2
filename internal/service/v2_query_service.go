@@ -5,12 +5,14 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/executor"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
+	"github.com/ElaineRosa6/unimap-v2/internal/processor"
 )
 
 const (
@@ -22,10 +24,43 @@ const (
 
 // QueryResponse is the result of a multi-engine query execution.
 type QueryResponse struct {
-	Assets      []model.UnifiedAsset `json:"assets"`
-	TotalCount  int                  `json:"total_count"`
-	EngineStats map[string]int       `json:"engine_stats"`
-	Errors      []string             `json:"errors,omitempty"`
+	Assets              []model.UnifiedAsset                   `json:"assets"`
+	TotalCount          int                                    `json:"total_count"`
+	EngineStats         map[string]int                         `json:"engine_stats"`
+	DetailedEngineStats map[string]*executor.EngineResultStats `json:"detailed_engine_stats,omitempty"`
+	Stats               *processor.ExecuteStats                `json:"stats,omitempty"`
+	Errors              []string                               `json:"errors,omitempty"`
+	Cached              bool                                   `json:"cached"`
+	ProcessedAssets     []*processor.ProcessedAsset            `json:"-"`
+}
+
+// QueryRequest is the application-layer contract shared by API, Skill and CLI.
+type QueryRequest struct {
+	Queries        map[string]string
+	PageSize       int
+	Mode           executor.QueryMode
+	MaxAssets      int
+	VerifyAlive    bool
+	MinReliability processor.ReliabilityLevel
+}
+
+// RoutePlan describes a query without contacting a remote engine.
+type RoutePlan struct {
+	Mode        executor.QueryMode `json:"mode"`
+	PageSize    int                `json:"page_size"`
+	MaxAssets   int                `json:"max_assets"`
+	VerifyAlive bool               `json:"verify_alive"`
+	Engines     []EnginePlan       `json:"engines"`
+}
+
+// EnginePlan is the local routing decision for one engine.
+type EnginePlan struct {
+	Engine        string            `json:"engine"`
+	Enabled       bool              `json:"enabled"`
+	Authenticated bool              `json:"authenticated"`
+	AuthChannel   engine.AuthMethod `json:"auth_channel"`
+	Query         string            `json:"query"`
+	Reason        string            `json:"reason"`
 }
 
 // queryCacheEntry holds a cached query result with expiry.
@@ -37,6 +72,7 @@ type queryCacheEntry struct {
 // V2QueryService provides native query execution without UQL translation.
 type V2QueryService struct {
 	engineRegistry *engine.EngineRegistry
+	executor       *executor.Executor
 
 	// Query result cache: avoids consuming quota for repeated identical queries.
 	cacheMu     sync.RWMutex
@@ -52,12 +88,20 @@ func (s *V2QueryService) SetResultStore(store ResultStore) {
 
 // NewV2QueryService creates a new V2 query service.
 func NewV2QueryService(engineRegistry *engine.EngineRegistry) *V2QueryService {
+	proc := processor.NewResultProcessor()
 	return &V2QueryService{
 		engineRegistry: engineRegistry,
+		executor:       executor.NewExecutor(engineRegistry, proc),
 		cache:          make(map[string]*queryCacheEntry),
 		cacheTTL:       DefaultQueryCacheTTL,
 	}
 }
+
+// Executor returns the single execution pipeline owned by the application facade.
+func (s *V2QueryService) Executor() *executor.Executor { return s.executor }
+
+// SetPDTools enables aggressive-mode enrichment on the shared executor.
+func (s *V2QueryService) SetPDTools(manager *pdtools.Manager) { s.executor.SetPDTools(manager) }
 
 // SetCacheTTL overrides the default query cache TTL.
 func (s *V2QueryService) SetCacheTTL(ttl time.Duration) {
@@ -66,16 +110,20 @@ func (s *V2QueryService) SetCacheTTL(ttl time.Duration) {
 
 // cacheKey builds a deterministic cache key from the query map.
 func cacheKey(queries map[string]string, pageSize int) string {
-	keys := make([]string, 0, len(queries))
-	for k := range queries {
+	return queryCacheKey(QueryRequest{Queries: queries, PageSize: pageSize, Mode: executor.ModePassive})
+}
+
+func queryCacheKey(req QueryRequest) string {
+	keys := make([]string, 0, len(req.Queries))
+	for k := range req.Queries {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
 	h := sha256.New()
 	for _, k := range keys {
-		fmt.Fprintf(h, "%s=%s;", k, queries[k])
+		fmt.Fprintf(h, "%s=%s;", k, req.Queries[k])
 	}
-	fmt.Fprintf(h, "ps=%d", pageSize)
+	fmt.Fprintf(h, "ps=%d;mode=%s;max=%d;verify=%t;reliability=%d", req.PageSize, req.Mode, req.MaxAssets, req.VerifyAlive, req.MinReliability)
 	return fmt.Sprintf("%x", h.Sum(nil))[:16]
 }
 
@@ -86,7 +134,9 @@ func (s *V2QueryService) getCached(key string) (*QueryResponse, bool) {
 	if !ok || time.Now().After(entry.expiresAt) {
 		return nil, false
 	}
-	return entry.response, true
+	response := cloneQueryResponse(entry.response)
+	response.Cached = true
+	return response, true
 }
 
 func (s *V2QueryService) putCached(key string, resp *QueryResponse) {
@@ -96,7 +146,7 @@ func (s *V2QueryService) putCached(key string, resp *QueryResponse) {
 		s.cache = make(map[string]*queryCacheEntry)
 	}
 	s.cache[key] = &queryCacheEntry{
-		response:  resp,
+		response:  cloneQueryResponse(resp),
 		expiresAt: time.Now().Add(s.cacheTTL),
 	}
 }
@@ -104,106 +154,184 @@ func (s *V2QueryService) putCached(key string, resp *QueryResponse) {
 // ExecuteNativeQuery executes queries using engine-native syntax.
 // Results are cached for a short TTL to avoid consuming quota on repeated identical queries.
 func (s *V2QueryService) ExecuteNativeQuery(ctx context.Context, queries map[string]string, pageSize int) (*QueryResponse, error) {
-	if len(queries) == 0 {
+	return s.Execute(ctx, QueryRequest{Queries: queries, PageSize: pageSize, Mode: executor.ModePassive})
+}
+
+func cloneQueryResponse(source *QueryResponse) *QueryResponse {
+	if source == nil {
+		return nil
+	}
+	clone := *source
+	clone.Assets = make([]model.UnifiedAsset, len(source.Assets))
+	for i := range source.Assets {
+		clone.Assets[i] = cloneUnifiedAsset(source.Assets[i])
+	}
+	clone.Errors = append([]string(nil), source.Errors...)
+	clone.ProcessedAssets = make([]*processor.ProcessedAsset, len(source.ProcessedAssets))
+	for i, asset := range source.ProcessedAssets {
+		clone.ProcessedAssets[i] = cloneProcessedAsset(asset)
+	}
+	if source.Stats != nil {
+		stats := *source.Stats
+		clone.Stats = &stats
+	}
+	clone.EngineStats = make(map[string]int, len(source.EngineStats))
+	for name, count := range source.EngineStats {
+		clone.EngineStats[name] = count
+	}
+	clone.DetailedEngineStats = make(map[string]*executor.EngineResultStats, len(source.DetailedEngineStats))
+	for name, stats := range source.DetailedEngineStats {
+		if stats == nil {
+			clone.DetailedEngineStats[name] = nil
+			continue
+		}
+		statsClone := *stats
+		clone.DetailedEngineStats[name] = &statsClone
+	}
+	return &clone
+}
+
+func cloneUnifiedAsset(source model.UnifiedAsset) model.UnifiedAsset {
+	clone := source
+	if source.Headers != nil {
+		clone.Headers = make(map[string]string, len(source.Headers))
+		for key, value := range source.Headers {
+			clone.Headers[key] = value
+		}
+	}
+	if source.Extra != nil {
+		clone.Extra = make(map[string]interface{}, len(source.Extra))
+		for key, value := range source.Extra {
+			clone.Extra[key] = value
+		}
+	}
+	return clone
+}
+
+func cloneProcessedAsset(source *processor.ProcessedAsset) *processor.ProcessedAsset {
+	if source == nil {
+		return nil
+	}
+	clone := *source
+	if source.UnifiedAsset != nil {
+		asset := cloneUnifiedAsset(*source.UnifiedAsset)
+		clone.UnifiedAsset = &asset
+	}
+	clone.Sources = append([]string(nil), source.Sources...)
+	if source.Verification != nil {
+		verification := *source.Verification
+		clone.Verification = &verification
+	}
+	if source.Annotations != nil {
+		annotations := *source.Annotations
+		annotations.RiskFactors = append([]string(nil), source.Annotations.RiskFactors...)
+		annotations.Tags = append([]string(nil), source.Annotations.Tags...)
+		if source.Annotations.Geo != nil {
+			geo := *source.Annotations.Geo
+			annotations.Geo = &geo
+		}
+		clone.Annotations = &annotations
+	}
+	return &clone
+}
+
+// Execute runs the shared Executor pipeline and applies caching and persistence once.
+func (s *V2QueryService) Execute(ctx context.Context, req QueryRequest) (*QueryResponse, error) {
+	if len(req.Queries) == 0 {
 		return nil, fmt.Errorf("at least one engine query must be specified")
 	}
-	if pageSize <= 0 {
-		pageSize = 50
+	if req.PageSize <= 0 {
+		req.PageSize = 50
+	}
+	if req.Mode == "" {
+		req.Mode = executor.ModePassive
 	}
 
-	// Check cache first.
-	key := cacheKey(queries, pageSize)
+	key := queryCacheKey(req)
 	if cached, ok := s.getCached(key); ok {
 		return cached, nil
 	}
 
-	var mu sync.Mutex
-	var allAssets []model.UnifiedAsset
-	engineStats := make(map[string]int)
-	var errors []string
-
-	var wg sync.WaitGroup
-	for engineName, query := range queries {
-		wg.Add(1)
-		go func(engineName, query string) {
-			defer wg.Done()
-			assets, err := s.executeEngine(ctx, engineName, query, pageSize)
-			mu.Lock()
-			defer mu.Unlock()
-			if err != nil {
-				errors = append(errors, err.Error())
-				return
-			}
-			allAssets = append(allAssets, assets...)
-			engineStats[engineName] = len(assets)
-		}(engineName, query)
+	engineNames := make([]string, 0, len(req.Queries))
+	for name := range req.Queries {
+		engineNames = append(engineNames, name)
+	}
+	sort.Strings(engineNames)
+	queries := make([]executor.EngineQuery, 0, len(engineNames))
+	for _, name := range engineNames {
+		queries = append(queries, executor.EngineQuery{Engine: name, Query: req.Queries[name]})
 	}
 
-	wg.Wait()
+	execResp, err := s.executor.Execute(ctx, &executor.ExecuteRequest{
+		Queries: queries, Mode: req.Mode, PageSize: req.PageSize, MaxAssets: req.MaxAssets,
+		VerifyAlive: req.VerifyAlive, MinReliability: req.MinReliability,
+	})
+	if err != nil {
+		return nil, err
+	}
+	assets := make([]model.UnifiedAsset, 0, len(execResp.Assets))
+	for _, asset := range execResp.Assets {
+		assets = append(assets, *asset.UnifiedAsset)
+	}
+	engineStats := make(map[string]int, len(execResp.EngineStats))
+	for name, stats := range execResp.EngineStats {
+		engineStats[name] = stats.TotalAssets
+	}
 
 	resp := &QueryResponse{
-		Assets:      allAssets,
-		TotalCount:  len(allAssets),
-		EngineStats: engineStats,
-		Errors:      errors,
+		Assets: assets, TotalCount: len(assets), EngineStats: engineStats,
+		DetailedEngineStats: execResp.EngineStats, Stats: execResp.Stats,
+		Errors: execResp.Errors, ProcessedAssets: execResp.Assets,
 	}
 	if s.resultStore != nil {
-		queriesCopy := make(map[string]string, len(queries))
-		for name, query := range queries {
+		queriesCopy := make(map[string]string, len(req.Queries))
+		for name, query := range req.Queries {
 			queriesCopy[name] = query
 		}
-		if err := s.resultStore.Save(ctx, &PersistedQuery{CreatedAt: time.Now().UTC(), Queries: queriesCopy, PageSize: pageSize, Response: resp}); err != nil {
+		if err := s.resultStore.Save(ctx, &PersistedQuery{CreatedAt: time.Now().UTC(), Queries: queriesCopy, PageSize: req.PageSize, Response: resp}); err != nil {
 			resp.Errors = append(resp.Errors, fmt.Sprintf("result persistence failed: %v", err))
 		}
 	}
 
-	// Cache successful results only.
-	if len(errors) == 0 && len(allAssets) > 0 {
+	// Cache successful results, including empty result sets, to avoid repeated quota use.
+	if len(execResp.Errors) == 0 {
 		s.putCached(key, resp)
 	}
 
 	return resp, nil
 }
 
-func (s *V2QueryService) executeEngine(ctx context.Context, engineName, query string, pageSize int) ([]model.UnifiedAsset, error) {
-	adapter, err := s.engineRegistry.GetAdapter(engineName)
-	if err != nil {
-		return nil, fmt.Errorf("engine %s not found: %v", engineName, err)
+// Preview returns the deterministic local execution plan without authentication,
+// quota, or search network calls.
+func (s *V2QueryService) Preview(req QueryRequest) RoutePlan {
+	if req.PageSize <= 0 {
+		req.PageSize = 50
 	}
-	if !adapter.Meta().Enabled {
-		return nil, fmt.Errorf("engine %s is disabled", engineName)
+	if req.Mode == "" {
+		req.Mode = executor.ModePassive
 	}
-	if !adapter.IsAuthenticated() {
-		if err := adapter.Authenticate(ctx); err != nil {
-			return nil, fmt.Errorf("failed to authenticate engine %s: %v", engineName, err)
+	names := make([]string, 0, len(req.Queries))
+	for name := range req.Queries {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	if req.Mode == executor.ModeStealth && len(names) > 1 {
+		names = names[:1]
+	}
+	plan := RoutePlan{Mode: req.Mode, PageSize: req.PageSize, MaxAssets: req.MaxAssets, VerifyAlive: req.VerifyAlive}
+	for _, name := range names {
+		item := EnginePlan{Engine: name, Query: req.Queries[name], Reason: "engine-native query selected by caller"}
+		if adapter, err := s.engineRegistry.GetAdapter(name); err == nil {
+			meta := adapter.Meta()
+			item.Enabled = meta.Enabled
+			item.Authenticated = adapter.IsAuthenticated()
+			item.AuthChannel = meta.AuthMethod
+		} else {
+			item.Reason = "engine is not registered"
 		}
+		plan.Engines = append(plan.Engines, item)
 	}
-	if quota, err := adapter.GetQuota(ctx); err == nil && quota != nil && quota.HasAPIKey && quota.APIKeyBalance <= 0 {
-		return nil, fmt.Errorf("engine %s quota exhausted", engineName)
-	}
-	result, err := adapter.Search(ctx, query, engine.SearchOptions{PageSize: pageSize, Page: 1})
-	if err != nil {
-		return nil, fmt.Errorf("search failed for engine %s: %v", engineName, err)
-	}
-	if result == nil {
-		return nil, fmt.Errorf("no result returned from engine %s", engineName)
-	}
-	assets := make([]model.UnifiedAsset, 0, len(result.Assets))
-	for _, asset := range result.Assets {
-		assets = append(assets, toUnifiedAsset(asset))
-	}
-	return assets, nil
-}
-
-func toUnifiedAsset(asset *model.Asset) model.UnifiedAsset {
-	return model.UnifiedAsset{
-		IP: asset.IP, Port: asset.Port, Protocol: asset.Protocol, Host: asset.Host, URL: asset.URL,
-		Title: asset.Title, BodySnippet: asset.Banner, Server: asset.Server, StatusCode: asset.StatusCode,
-		CountryCode: extractStringFromExtra(asset.Extra, "country", "country_code"),
-		Region:      extractStringFromExtra(asset.Extra, "region", "region_code"), City: extractStringFromExtra(asset.Extra, "city"),
-		ASN: extractStringFromExtra(asset.Extra, "asn"), Org: extractStringFromExtra(asset.Extra, "org"), ISP: extractStringFromExtra(asset.Extra, "isp"),
-		Source: asset.Source, Headers: parseHeaderString(asset.Header), Extra: asset.Extra,
-	}
+	return plan
 }
 
 // GetAvailableEngines returns list of available engines.
@@ -224,41 +352,4 @@ func (s *V2QueryService) GetEngineCapabilities(engineName string) (*engine.Engin
 // GetQuotaStatus returns quota status for all authenticated engines.
 func (s *V2QueryService) GetQuotaStatus(ctx context.Context) map[string]*engine.QuotaStatus {
 	return s.engineRegistry.GetQuotaStatus(ctx)
-}
-
-func extractStringFromExtra(extra map[string]interface{}, keys ...string) string {
-	if extra == nil {
-		return ""
-	}
-	for _, key := range keys {
-		if v, ok := extra[key]; ok {
-			if s, ok := v.(string); ok && s != "" {
-				return s
-			}
-		}
-	}
-	return ""
-}
-
-func parseHeaderString(header string) map[string]string {
-	result := make(map[string]string)
-	if header == "" {
-		return result
-	}
-	for _, line := range strings.Split(header, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		idx := strings.Index(line, ":")
-		if idx < 0 {
-			continue
-		}
-		key := strings.TrimSpace(line[:idx])
-		val := strings.TrimSpace(line[idx+1:])
-		if key != "" {
-			result[key] = val
-		}
-	}
-	return result
 }
