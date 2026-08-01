@@ -141,7 +141,7 @@ proxy:
 
 共享统一资产模型（`UnifiedAsset`），独立演进。详见 [架构设计](docs/ARCHITECTURE.md)。
 
-## 当前状态（2026-08-01）
+## 当前状态（2026-08-02）
 
 | 能力 | 状态 |
 |---|---|
@@ -167,6 +167,7 @@ proxy:
 - [架构设计](docs/ARCHITECTURE.md)
 - [API 参考](docs/API.md)
 - [真实引擎集成测试](docs/REAL_ENGINE_INTEGRATION.md)
+- [当前未完成项与后续实施顺序（2026-08-02）](docs/NEXT_STEPS_20260802.md)
 - Skill API 端点：`/skill/v1/tools`、`/skill/v1/execute`（需 API Key 鉴权）
 
 ## 许可证

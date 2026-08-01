@@ -1,6 +1,6 @@
 # UniMap v2 阶段性进度报告
 
-> **历史快照（2026-05-14）**：后续已完成引擎统一、Executor、Skill API、配额、资产验证、凭据管理和结果持久化。当前状态以 `README.md`、`docs/API.md` 和 `memory/MEMORY.md` 为准。
+> **历史快照（2026-05-14）**：后续已完成引擎统一、Executor、Skill API、配额、资产验证、凭据管理和结果持久化。当前状态与实施顺序以 [`NEXT_STEPS_20260802.md`](NEXT_STEPS_20260802.md)、`README.md`、`docs/API.md` 和 `memory/MEMORY.md` 为准。
 
 > 生成日期: 2026-05-14
 > 基准提交: c394cf2
