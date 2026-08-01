@@ -25,6 +25,16 @@ go test -tags=integration -run '^TestRealFofaBrowserCookieIntegration$' -v ./tes
 
 凭据读取顺序为：`UNIMAP_TEST_*` 环境变量、标准引擎环境变量（如 `FOFA_API_KEY`）、`UNIMAP_TEST_CONFIG` 指定的私有 YAML、默认私有文件 `configs/config.yaml`。所有来源均只在进程内读取，不回显具体值。
 
+### V1 私有配置复用记录
+
+2026-08-01 使用相邻 V1 工作区中被 Git 忽略的 `configs/config.yaml` 作为 `UNIMAP_TEST_CONFIG` 执行验证：
+
+- 检测到 FOFA、Hunter、ZoomEye、Shodan API Key，以及 Hunter、Quake Cookie；未复制或提交凭据。
+- FOFA 缺少 Email 与浏览器 Cookie，Quake 缺少 API Key，因此对应 API/Cookie 用例保持 `SKIP`。
+- Hunter、Shodan、ZoomEye 已发起真实 HTTPS 请求；当前主机的直连分别表现为超时或套接字策略拦截，Shodan 另一次请求返回 403。
+- 验证过程中发现并修复 Hunter 请求错误携带完整查询参数的问题；所有 URL 型错误现统一遮蔽 Key，同时保留 Go error chain。
+- Hunter 配额端点已按 V1 当前实现校正为 `/openApi/userInfo?api-key=...`；ZoomEye 配额解析已兼容当前 `plan` 字符串、`resources.search` 与 `quota_info.remain_total_quota` 响应。
+
 ## 2026-08-01 本地验证记录
 
 - 集成测试程序构建和启动成功。

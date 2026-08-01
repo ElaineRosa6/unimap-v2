@@ -184,7 +184,7 @@ func (h *HunterAdapter) searchWithAPIKey(ctx context.Context, query string, opts
 
 	httpResp, err := httpReq.Get(h.baseURL + "/search")
 	if err != nil {
-		return nil, fmt.Errorf("hunter api request failed: %w", err)
+		return nil, RedactedRequestError("hunter api request failed", err)
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
@@ -257,7 +257,7 @@ func (h *HunterAdapter) searchWithCookie(ctx context.Context, query string, opts
 	// 网页版 API 端点
 	httpResp, err := httpReq.Get(h.baseURL + "/openApi/search")
 	if err != nil {
-		return nil, fmt.Errorf("hunter web api request failed: %w", err)
+		return nil, RedactedRequestError("hunter web api request failed", err)
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
@@ -355,18 +355,22 @@ func (h *HunterAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 		Code    int    `json:"code"`
 		Message string `json:"message"`
 		Data    struct {
-			RestQuota int `json:"rest_quota"`
+			RestFreePoint   int `json:"rest_free_point"`
+			RestEquityPoint int `json:"rest_equity_point"`
 		} `json:"data"`
 	}
 
-	_, err := h.client.R().
+	httpResp, err := h.client.R().
 		SetContext(ctx).
-		SetQueryParam("api_key", h.apiKey).
+		SetQueryParam("api-key", h.apiKey).
 		SetResult(&resp).
-		Get(h.baseURL + "/account/quota")
+		Get(h.baseURL + "/userInfo")
 
 	if err != nil {
-		return nil, err
+		return nil, RedactedRequestError("hunter quota request failed", err)
+	}
+	if httpResp.StatusCode() != http.StatusOK {
+		return nil, fmt.Errorf("hunter quota api returned status %d", httpResp.StatusCode())
 	}
 
 	if resp.Code != 200 {
@@ -376,7 +380,7 @@ func (h *HunterAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	return &QuotaStatus{
 		Engine:          "hunter",
 		HasAPIKey:       true,
-		APIKeyBalance:   float64(resp.Data.RestQuota),
+		APIKeyBalance:   float64(resp.Data.RestFreePoint + resp.Data.RestEquityPoint),
 		IsBrowserLogged: false,
 		LastCheckTime:   time.Now(),
 	}, nil

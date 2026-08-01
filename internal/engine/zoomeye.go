@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -344,17 +345,17 @@ func (z *ZoomEyeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 		}, nil
 	}
 
-	var resp struct {
-		Plan struct {
-			Resources int `json:"resources"`
-		} `json:"plan"`
-	}
-
-	_, err := z.client.R().
+	resp, err := z.client.R().
 		SetContext(ctx).
-		SetResult(&resp).
 		Get(z.baseURL + "/resources-info")
 
+	if err != nil {
+		return nil, RedactedRequestError("zoomeye quota request failed", err)
+	}
+	if resp.StatusCode() != http.StatusOK {
+		return nil, fmt.Errorf("zoomeye quota api returned status %d", resp.StatusCode())
+	}
+	balance, err := parseZoomEyeQuota(resp.Body())
 	if err != nil {
 		return nil, err
 	}
@@ -362,10 +363,39 @@ func (z *ZoomEyeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	return &QuotaStatus{
 		Engine:          "zoomeye",
 		HasAPIKey:       true,
-		APIKeyBalance:   float64(resp.Plan.Resources),
+		APIKeyBalance:   balance,
 		IsBrowserLogged: false,
 		LastCheckTime:   time.Now(),
 	}, nil
+}
+
+func parseZoomEyeQuota(body []byte) (float64, error) {
+	var resp struct {
+		Code      int             `json:"code"`
+		Message   string          `json:"message"`
+		Plan      json.RawMessage `json:"plan"`
+		Resources struct {
+			Search int `json:"search"`
+		} `json:"resources"`
+		QuotaInfo struct {
+			RemainTotalQuota int `json:"remain_total_quota"`
+		} `json:"quota_info"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return 0, fmt.Errorf("decode zoomeye quota response: %w", err)
+	}
+	if resp.Code != 0 && resp.Code != 60000 {
+		return 0, fmt.Errorf("zoomeye quota api error %d: %s", resp.Code, SanitizeBody(resp.Message))
+	}
+	if len(resp.Plan) > 0 && resp.Plan[0] == '{' {
+		var legacy struct {
+			Resources int `json:"resources"`
+		}
+		if err := json.Unmarshal(resp.Plan, &legacy); err == nil && legacy.Resources != 0 {
+			return float64(legacy.Resources), nil
+		}
+	}
+	return float64(resp.QuotaInfo.RemainTotalQuota), nil
 }
 
 func (z *ZoomEyeAdapter) IsAuthenticated() bool {

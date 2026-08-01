@@ -84,7 +84,7 @@ func (s *ShodanAdapter) Authenticate(ctx context.Context) error {
 		Get(s.baseURL + "/api-info")
 
 	if err != nil {
-		return fmt.Errorf("shodan auth check failed: %w", err)
+		return RedactedRequestError("shodan auth check failed", err)
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
@@ -156,7 +156,7 @@ func (s *ShodanAdapter) Search(ctx context.Context, query string, opts SearchOpt
 		Get(s.baseURL + "/shodan/host/search")
 
 	if err != nil {
-		return nil, fmt.Errorf("shodan api request failed: %w", err)
+		return nil, RedactedRequestError("shodan api request failed", err)
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
@@ -280,7 +280,7 @@ func (s *ShodanAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 		Get(s.baseURL + "/api-info")
 
 	if err != nil {
-		return nil, err
+		return nil, RedactedRequestError("shodan quota request failed", err)
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {

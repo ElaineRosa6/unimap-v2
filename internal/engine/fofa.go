@@ -192,7 +192,7 @@ func (f *FofaAdapter) searchWithAPIKey(ctx context.Context, query string, opts S
 
 	httpResp, err := httpReq.Get(f.baseURL + "/v1/search/all")
 	if err != nil {
-		return nil, fmt.Errorf("fofa api request failed: %w", err)
+		return nil, RedactedRequestError("fofa api request failed", err)
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
@@ -247,7 +247,7 @@ func (f *FofaAdapter) searchWithCookie(ctx context.Context, query string, opts S
 	// 网页版 API 端点
 	httpResp, err := httpReq.Get(f.baseURL + "/api/v1/search/all")
 	if err != nil {
-		return nil, fmt.Errorf("fofa web api request failed: %w", err)
+		return nil, RedactedRequestError("fofa web api request failed", err)
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
@@ -349,7 +349,7 @@ func (f *FofaAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 		Get(f.baseURL + "/v1/info/my")
 
 	if err != nil {
-		return nil, err
+		return nil, RedactedRequestError("fofa quota request failed", err)
 	}
 
 	if resp.Error {
