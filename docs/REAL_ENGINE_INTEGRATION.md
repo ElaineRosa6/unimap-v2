@@ -21,7 +21,9 @@ $env:UNIMAP_TEST_FOFA_COOKIES_JSON='[{"name":"fofa_token","value":"...","domain"
 go test -tags=integration -run '^TestRealFofaBrowserCookieIntegration$' -v ./tests
 ```
 
-缺少对应环境变量时，测试明确标记为 `SKIP`，不会读取仓库配置或输出密钥。
+缺少对应凭据时，测试明确标记为 `SKIP`，且不会输出密钥。
+
+凭据读取顺序为：`UNIMAP_TEST_*` 环境变量、标准引擎环境变量（如 `FOFA_API_KEY`）、`UNIMAP_TEST_CONFIG` 指定的私有 YAML、默认私有文件 `configs/config.yaml`。所有来源均只在进程内读取，不回显具体值。
 
 ## 2026-08-01 本地验证记录
 
