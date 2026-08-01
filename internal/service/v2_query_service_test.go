@@ -22,6 +22,15 @@ type mockAdapter struct {
 	assets      []*model.Asset
 }
 
+type recordingStore struct {
+	records []*service.PersistedQuery
+}
+
+func (s *recordingStore) Save(_ context.Context, record *service.PersistedQuery) error {
+	s.records = append(s.records, record)
+	return nil
+}
+
 func newMockAdapter(name string, assets []*model.Asset) *mockAdapter {
 	return &mockAdapter{name: name, assets: assets}
 }
@@ -121,4 +130,26 @@ func TestQueryCache(t *testing.T) {
 	assert.Equal(t, 1, mock.calls(), "second identical call must be served from cache")
 	assert.Equal(t, first.TotalCount, second.TotalCount)
 	assert.Equal(t, first.Assets, second.Assets)
+}
+
+func TestExecuteNativeQueryPersistsNonCachedResult(t *testing.T) {
+	registry := engine.NewEngineRegistry()
+	registry.Register("mock", newMockAdapter("mock", []*model.Asset{{IP: "127.0.0.1", Port: 443, Source: "mock"}}))
+	store := &recordingStore{}
+	svc := service.NewV2QueryService(registry)
+	svc.SetResultStore(store)
+	queries := map[string]string{"mock": "port=443"}
+
+	if _, err := svc.ExecuteNativeQuery(context.Background(), queries, 10); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.records) != 1 || store.records[0].Response.TotalCount != 1 || store.records[0].Queries["mock"] != "port=443" {
+		t.Fatalf("unexpected persisted record: %+v", store.records)
+	}
+	if _, err := svc.ExecuteNativeQuery(context.Background(), queries, 10); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.records) != 1 {
+		t.Fatalf("cached query should not create another durable record, got %d", len(store.records))
+	}
 }

@@ -44,6 +44,10 @@ func (m *Manager) resolveEnv(config *Config) {
 	}
 	config.Distributed.AdminToken = m.ResolveEnv(config.Distributed.AdminToken)
 	config.Web.Auth.AdminToken = m.ResolveEnv(config.Web.Auth.AdminToken)
+	config.Web.Auth.APIKeyStore = m.ResolveEnv(config.Web.Auth.APIKeyStore)
+	config.Web.Auth.CredentialStore = m.ResolveEnv(config.Web.Auth.CredentialStore)
+	config.Web.Auth.CredentialKeyFile = m.ResolveEnv(config.Web.Auth.CredentialKeyFile)
+	config.Persistence.Directory = m.ResolveEnv(config.Persistence.Directory)
 
 	// 解析缓存配置
 	config.Cache.Backend = m.ResolveEnv(config.Cache.Backend)

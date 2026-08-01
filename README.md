@@ -158,11 +158,15 @@ proxy:
 | CLI 工具（engines/tools/quota/直接查询） | ✅ |
 | Prometheus 指标（628 行，HTTP/引擎/缓存/调度） | ✅ |
 | Docker 生产化（health check，非 root，alpine） | ✅ |
-| 结果持久化 | ⏳ 延后（内存缓存当前够用） |
+| 结果持久化（权限受限 JSON 快照 + 保留策略） | ✅ |
+| 凭据加密存储、Cookie TTL 与适配器热更新 | ✅ |
+| FOFA 浏览器 Cookie 认证 | ✅ |
 
 ## 文档
 
 - [架构设计](docs/ARCHITECTURE.md)
+- [API 参考](docs/API.md)
+- [真实引擎集成测试](docs/REAL_ENGINE_INTEGRATION.md)
 - Skill API 端点：`/skill/v1/tools`、`/skill/v1/execute`（需 API Key 鉴权）
 
 ## 许可证

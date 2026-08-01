@@ -3,8 +3,10 @@ package v2
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/auth"
@@ -25,6 +27,11 @@ type assetVerifier interface {
 	VerifyBatch(context.Context, []*model.Asset) []*model.Asset
 }
 
+type credentialManager interface {
+	SetAPIKey(context.Context, string, string, string) error
+	SetCookies(context.Context, string, []engine.CookieConfig, time.Duration) error
+}
+
 // ServerInfo defines the interface for server information
 type ServerInfo interface {
 	GetVersion() string
@@ -41,6 +48,7 @@ type Handler struct {
 	registry       *engine.EngineRegistry
 	processor      *processor.ResultProcessor
 	verifier       assetVerifier
+	credentials    credentialManager
 }
 
 func NewHandler(v2QueryService *service.V2QueryService, serverInfo ServerInfo) *Handler {
@@ -54,6 +62,11 @@ func NewHandler(v2QueryService *service.V2QueryService, serverInfo ServerInfo) *
 // SetVerifier overrides the asset verifier, primarily for custom deployments and tests.
 func (h *Handler) SetVerifier(v assetVerifier) {
 	h.verifier = v
+}
+
+// SetCredentialManager attaches encrypted credential persistence and adapter hot updates.
+func (h *Handler) SetCredentialManager(manager credentialManager) {
+	h.credentials = manager
 }
 
 // SetExecutor 设置执行器
@@ -237,7 +250,7 @@ func (h *Handler) handleQuota(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleQuotaEngine(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
-	engineName := vars["engine"]
+	engineName := strings.ToLower(vars["engine"])
 
 	quotaStatus := h.v2QueryService.GetQuotaStatus(r.Context())
 
@@ -643,7 +656,7 @@ func (h *Handler) handleCapabilitiesEngine(w http.ResponseWriter, r *http.Reques
 	}
 
 	vars := mux.Vars(r)
-	engineName := vars["engine"]
+	engineName := strings.ToLower(vars["engine"])
 
 	capabilities := h.registry.GetCapabilities()
 	cap, exists := capabilities[engineName]
@@ -748,7 +761,7 @@ func (h *Handler) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 // handleSetAPIKey 为引擎设置 API Key
 func (h *Handler) handleSetAPIKey(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
-	engineName := vars["engine"]
+	engineName := strings.ToLower(vars["engine"])
 
 	var req struct {
 		APIKey string `json:"api_key"`
@@ -769,22 +782,28 @@ func (h *Handler) handleSetAPIKey(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, http.StatusNotFound, "engine_not_found", "engine "+engineName+" not found", nil)
 		return
 	}
-
-	// TODO: Store API key securely and update engine adapter
-	// For now, return success placeholder
+	if h.credentials == nil {
+		h.writeError(w, http.StatusServiceUnavailable, "credential_store_not_available", "credential store is not configured", nil)
+		return
+	}
+	if err := h.credentials.SetAPIKey(r.Context(), engineName, req.APIKey, req.Email); err != nil {
+		handleCredentialError(h, w, err)
+		return
+	}
 	h.writeSuccess(w, map[string]interface{}{
 		"engine":  engineName,
-		"message": "API key set successfully",
+		"message": "API key encrypted and adapter updated",
 	})
 }
 
 // handleSetCookies 为引擎设置 Cookies
 func (h *Handler) handleSetCookies(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
-	engineName := vars["engine"]
+	engineName := strings.ToLower(vars["engine"])
 
 	var req struct {
 		Cookies map[string]string `json:"cookies"`
+		Domain  string            `json:"domain,omitempty"`
 		TTL     int               `json:"ttl,omitempty"` // seconds
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -802,11 +821,57 @@ func (h *Handler) handleSetCookies(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, http.StatusNotFound, "engine_not_found", "engine "+engineName+" not found", nil)
 		return
 	}
-
-	// TODO: Store cookies securely and update engine adapter
-	// For now, return success placeholder
+	if h.credentials == nil {
+		h.writeError(w, http.StatusServiceUnavailable, "credential_store_not_available", "credential store is not configured", nil)
+		return
+	}
+	if req.TTL < 0 || req.TTL > 30*24*60*60 {
+		h.writeError(w, http.StatusBadRequest, "invalid_ttl", "ttl must be between 0 and 2592000 seconds", nil)
+		return
+	}
+	domain := req.Domain
+	if domain == "" {
+		domain = defaultCookieDomain(engineName)
+	}
+	cookies := make([]engine.CookieConfig, 0, len(req.Cookies))
+	for name, value := range req.Cookies {
+		cookies = append(cookies, engine.CookieConfig{Name: name, Value: value, Domain: domain, Path: "/", Secure: true, HTTPOnly: true})
+	}
+	ttlSeconds := req.TTL
+	if ttlSeconds == 0 {
+		ttlSeconds = 24 * 60 * 60
+	}
+	if err := h.credentials.SetCookies(r.Context(), engineName, cookies, time.Duration(ttlSeconds)*time.Second); err != nil {
+		handleCredentialError(h, w, err)
+		return
+	}
 	h.writeSuccess(w, map[string]interface{}{
-		"engine":  engineName,
-		"message": "Cookies set successfully",
+		"engine":     engineName,
+		"message":    "Cookies encrypted and adapter updated",
+		"expires_in": ttlSeconds,
 	})
+}
+
+func handleCredentialError(h *Handler, w http.ResponseWriter, err error) {
+	var badRequest interface{ BadRequest() bool }
+	if errors.As(err, &badRequest) && badRequest.BadRequest() {
+		h.writeError(w, http.StatusBadRequest, "credential_update_failed", err.Error(), nil)
+		return
+	}
+	h.writeError(w, http.StatusInternalServerError, "credential_store_failed", "credential store update failed", nil)
+}
+
+func defaultCookieDomain(engineName string) string {
+	switch engineName {
+	case "fofa":
+		return ".fofa.info"
+	case "hunter":
+		return ".qianxin.com"
+	case "quake":
+		return ".360.net"
+	case "zoomeye":
+		return ".zoomeye.org"
+	default:
+		return ""
+	}
 }

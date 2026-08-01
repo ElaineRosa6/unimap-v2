@@ -95,7 +95,7 @@ engines:
 
 ```bash
 # 使用原生查询语法
-curl -X POST http://localhost:8080/api/v2/query \
+curl -X POST http://localhost:8449/api/v2/query \
   -H "Content-Type: application/json" \
   -d '{
     "queries": {
@@ -109,7 +109,7 @@ curl -X POST http://localhost:8080/api/v2/query \
 ### ICP 备案查询
 
 ```bash
-curl -X POST http://localhost:8080/api/v2/icp/query \
+curl -X POST http://localhost:8449/api/v2/icp/query \
   -H "Content-Type: application/json" \
   -d '{"domain": "example.com"}'
 ```
@@ -117,7 +117,7 @@ curl -X POST http://localhost:8080/api/v2/icp/query \
 ### 子域名发现
 
 ```bash
-curl -X POST http://localhost:8080/api/v2/pdtools/subfinder \
+curl -X POST http://localhost:8449/api/v2/pdtools/subfinder \
   -H "Content-Type: application/json" \
   -d '{
     "domain": "example.com",
@@ -128,7 +128,7 @@ curl -X POST http://localhost:8080/api/v2/pdtools/subfinder \
 ### 端口扫描
 
 ```bash
-curl -X POST http://localhost:8080/api/v2/pdtools/naabu \
+curl -X POST http://localhost:8449/api/v2/pdtools/naabu \
   -H "Content-Type: application/json" \
   -d '{
     "target": "example.com",
@@ -140,7 +140,7 @@ curl -X POST http://localhost:8080/api/v2/pdtools/naabu \
 ### HTTP 探测
 
 ```bash
-curl -X POST http://localhost:8080/api/v2/pdtools/httpx \
+curl -X POST http://localhost:8449/api/v2/pdtools/httpx \
   -H "Content-Type: application/json" \
   -d '{
     "targets": ["example.com", "test.com"],
@@ -153,7 +153,7 @@ curl -X POST http://localhost:8080/api/v2/pdtools/httpx \
 ### 漏洞扫描
 
 ```bash
-curl -X POST http://localhost:8080/api/v2/pdtools/nuclei \
+curl -X POST http://localhost:8449/api/v2/pdtools/nuclei \
   -H "Content-Type: application/json" \
   -d '{
     "targets": ["https://example.com"],
@@ -164,7 +164,7 @@ curl -X POST http://localhost:8080/api/v2/pdtools/nuclei \
 ### 自动化工作流
 
 ```bash
-curl -X POST http://localhost:8080/api/v2/pdtools/workflow \
+curl -X POST http://localhost:8449/api/v2/pdtools/workflow \
   -H "Content-Type: application/json" \
   -d '{
     "target": "example.com",

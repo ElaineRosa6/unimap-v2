@@ -1,5 +1,7 @@
 # ProjectDiscovery CLI 工具集成计划
 
+> **历史计划文档**：PDTools 已接入当前服务；实际端点和认证方式以 `docs/API.md` 为准。
+
 ## 目标
 
 将 ProjectDiscovery 生态工具（subfinder、naabu、httpx、nuclei 等）从 CLI 调用方式改为 Go 库直接集成，消除对外部二进制文件的依赖。
@@ -222,7 +224,7 @@ go test -tags=integration ./internal/pdtools/...
 
 # 端到端测试
 go run ./cmd/unimap-web
-curl -X POST http://localhost:8080/api/v2/pdtools/subfinder -d '{"domain":"example.com"}'
+curl -X POST http://localhost:8449/api/v2/pdtools/subfinder -d '{"domain":"example.com"}'
 ```
 
 ## 配置变更

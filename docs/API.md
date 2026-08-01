@@ -1,122 +1,135 @@
-# UniMap v2.0 API Reference
+# UniMap v2 API Reference
 
-> Base URL: `http://localhost:8080`
-> AI Skill API (v2) 详细规范将在阶段 6 产出，本文档为当前可用 API 的参考。
+> Base URL: `http://localhost:8449`
 
----
+## 认证与权限
 
-## Authentication
+请求使用以下任一 Header：
 
-API Key 通过 `Authorization` Header 传递（URL 参数方式已废弃）：
-
-```
-Authorization: Bearer <your-api-key>
+```http
+Authorization: Bearer <API_KEY>
+X-API-Key: <API_KEY>
 ```
 
-Admin Token 通过 Session Cookie 传递（Web UI 登录后自动设置）。
+| 权限 | 路由类别 |
+|---|---|
+| `api:read` | 健康、引擎、能力、配额、认证状态、工具列表 |
+| `api:execute` | 查询、资产验证、ICP 与 PDTools 执行 |
+| `api:write` | 引擎 API Key/Cookie 更新 |
+| `admin` | 全部权限 |
 
----
+## v2 路由
 
-## v1 API（当前可用）
+### 查询与资产
 
-### Search Assets
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| POST | `/api/v2/query` | `api:execute` | 多引擎原生语法查询 |
+| POST | `/api/v2/query/sync` | `api:execute` | 同步查询 |
+| POST | `/api/v2/search` | `api:execute` | 按工作流模式执行查询、处理与标注 |
+| POST | `/api/v2/verify` | `api:execute` | 真实 TCP 端口与协议验证 |
 
-**POST** `/api/query`
+查询示例：
+
+```bash
+curl -X POST http://localhost:8449/api/v2/query \
+  -H "X-API-Key: $UNIMAP_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"queries":{"fofa":"title=\"login\"","shodan":"http.title:login"},"page_size":50}'
+```
+
+资产验证示例：
 
 ```json
 {
-  "query": "port=\"80\" && country=\"CN\"",
-  "engines": ["fofa", "hunter"],
-  "max_assets": 1000,
-  "verify_alive": true
+  "assets": [
+    {"ip": "192.0.2.10", "port": 443}
+  ]
 }
 ```
 
-**Response:**
+响应包含 `status`、`confidence`、`response_time_ms`、`service`、`version` 和 `verified_at`。单次最多验证 1000 项。
+
+### 引擎、能力与配额
+
+| 方法 | 路径 | 权限 |
+|---|---|---|
+| GET | `/api/v2/engines` | `api:read` |
+| GET | `/api/v2/capabilities` | `api:read` |
+| GET | `/api/v2/capabilities/{engine}` | `api:read` |
+| GET | `/api/v2/quota` | `api:read` |
+| GET | `/api/v2/quota/{engine}` | `api:read` |
+| GET | `/api/v2/health` | `api:read` |
+
+### 凭据管理
+
+| 方法 | 路径 | 权限 |
+|---|---|---|
+| GET | `/api/v2/auth/status` | `api:read` |
+| POST | `/api/v2/auth/{engine}/apikey` | `api:write` |
+| POST | `/api/v2/auth/{engine}/cookies` | `api:write` |
+
+API Key 请求：
+
+```json
+{"api_key":"ENGINE_API_KEY","email":"fofa-account@example.test"}
+```
+
+`email` 仅 FOFA 必填。写入成功后，凭据使用 AES-256-GCM 加密保存，并原子热替换对应引擎适配器。
+
+Cookie 请求：
+
 ```json
 {
-  "assets": [{
-    "ip": "1.2.3.4",
-    "port": 80,
-    "protocol": "http",
-    "title": "Login Page",
-    "server": "nginx/1.18",
-    "source": "fofa",
-    "sources": ["fofa", "hunter"],
-    "verification": {
-      "status": "open",
-      "confidence": 0.95,
-      "service": "http"
-    },
-    "annotations": {
-      "risk_level": "medium",
-      "freshness": 0.8,
-      "cross_verified": true
-    }
-  }],
-  "total": 856,
-  "duplicates": 126
+  "cookies":{"fofa_token":"COOKIE_VALUE"},
+  "domain":".fofa.info",
+  "ttl":86400
 }
 ```
 
-### Get Auth Status
+`domain` 可省略，服务会按引擎填充默认域；`ttl` 默认 24 小时，最大 30 天。到期 Cookie 会从加密存储删除，并停用对应认证状态。Shodan 仅支持 API Key。
 
-**GET** `/api/cookies/login-status`
+凭据文件由 `web.auth.credential_store` 与 `web.auth.credential_key_file` 配置。生产环境可通过 `UNIMAP_CREDENTIAL_KEY` 提供 Base64 编码的 32 字节主密钥。
 
-### Health Check
+### ICP 与 ProjectDiscovery
 
-**GET** `/health`
+| 方法 | 路径 | 权限 |
+|---|---|---|
+| POST | `/api/v2/icp/query` | `api:execute` |
+| GET | `/api/v2/pdtools/tools` | `api:read` |
+| POST | `/api/v2/pdtools/subfinder` | `api:execute` |
+| POST | `/api/v2/pdtools/naabu` | `api:execute` |
+| POST | `/api/v2/pdtools/httpx` | `api:execute` |
+| POST | `/api/v2/pdtools/nuclei` | `api:execute` |
+| POST | `/api/v2/pdtools/workflow` | `api:execute` |
 
-**Response:**
+## Skill API
+
+主路由为 `/skill/v1/`，`/mcp/v1/` 保留兼容映射，均要求 `api:execute`。
+
+| 方法 | 路径 |
+|---|---|
+| GET/POST | `/skill/v1/tools` |
+| GET | `/skill/v1/tools/{name}` |
+| POST | `/skill/v1/execute` |
+| POST | `/skill/v1/call` |
+| GET | `/skill/v1/schema` |
+| GET | `/skill/v1/schema/{name}` |
+
+## 结果持久化
+
+启用 `persistence.enabled` 后，每次非缓存查询都会在 `persistence.directory` 写入权限受限的 JSON 快照。`retention_days` 控制保留时间，`max_records` 控制文件总数。
+
+## 统一响应
+
+成功：
+
 ```json
-{
-  "status": "healthy",
-  "version": "2.0.0"
-}
+{"success":true,"data":{}}
 ```
 
----
-
-## v2 API（阶段 6 产出，规划中）
-
-### Query with Mode
-
-**POST** `/api/v2/query`
+失败：
 
 ```json
-{
-  "query": "port=\"80\" && country=\"CN\"",
-  "mode": "balanced",
-  "engines": [],
-  "max_assets": 1000,
-  "verify_alive": true,
-  "min_reliability": 2
-}
-```
-
-mode 可选值：`comprehensive` | `balanced` | `ai_recommended`
-
-### Route Preview
-
-**GET** `/api/v2/route/preview?query=port%3D%2280%22&mode=balanced`
-
-返回路由决策和理由，不执行查询。
-
-### Engine Capabilities
-
-**GET** `/api/v2/capabilities`
-
-返回所有已注册引擎的能力描述、认证状态、配额信息。
-
-### Error Format
-
-所有 v2 错误响应统一格式：
-
-```json
-{
-  "error_code": "ENGINE_AUTH_EXPIRED",
-  "message": "FOFA API key has expired",
-  "suggestion": "Update API key via /api/v2/auth/fofa/apikey",
-  "retryable": false
-}
+{"success":false,"error":{"code":"invalid_request","message":"invalid JSON body"}}
 ```

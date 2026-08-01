@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
@@ -9,23 +10,23 @@ import (
 
 // EngineMeta contains engine metadata
 type EngineMeta struct {
-	Name        string         `yaml:"name"`
-	Type        EngineType     `yaml:"type"`
-	AuthMethod  AuthMethod     `yaml:"auth_method"`
-	QuerySyntax string         `yaml:"query_syntax"`
-	RateLimit   RateLimitConfig `yaml:"rate_limit"`
-	CostModel   CostModel      `yaml:"cost_model"`
-	ResultFields []FieldMapping `yaml:"result_fields"`
-	Enabled     bool           `yaml:"enabled"`
+	Name         string          `yaml:"name"`
+	Type         EngineType      `yaml:"type"`
+	AuthMethod   AuthMethod      `yaml:"auth_method"`
+	QuerySyntax  string          `yaml:"query_syntax"`
+	RateLimit    RateLimitConfig `yaml:"rate_limit"`
+	CostModel    CostModel       `yaml:"cost_model"`
+	ResultFields []FieldMapping  `yaml:"result_fields"`
+	Enabled      bool            `yaml:"enabled"`
 }
 
 // EngineType represents the engine type
 type EngineType string
 
 const (
-	EngineTypeAPI    EngineType = "api"
+	EngineTypeAPI     EngineType = "api"
 	EngineTypeBrowser EngineType = "browser"
-	EngineTypeBoth   EngineType = "both"
+	EngineTypeBoth    EngineType = "both"
 )
 
 // AuthMethod represents the authentication method
@@ -39,16 +40,16 @@ const (
 
 // RateLimitConfig contains rate limiting configuration
 type RateLimitConfig struct {
-	QPS         int `yaml:"qps"`
+	QPS               int `yaml:"qps"`
 	RequestsPerMinute int `yaml:"requests_per_minute"`
-	RequestsPerDay  int `yaml:"requests_per_day"`
+	RequestsPerDay    int `yaml:"requests_per_day"`
 }
 
 // CostModel contains pricing/cost information
 type CostModel struct {
-	CostPerQuery  float64 `yaml:"cost_per_query"`
-	CostPerAsset  float64 `yaml:"cost_per_asset"`
-	FreeQuota     int     `yaml:"free_quota"`
+	CostPerQuery float64 `yaml:"cost_per_query"`
+	CostPerAsset float64 `yaml:"cost_per_asset"`
+	FreeQuota    int     `yaml:"free_quota"`
 }
 
 // FieldMapping maps engine fields to unified fields
@@ -91,59 +92,60 @@ type SearchOptions struct {
 
 // SearchResult is the unified search result structure
 type SearchResult struct {
-	Assets       []*model.Asset
-	Total        int
-	Stats        *SearchStats
-	QuotaUsed    map[string]float64
-	Error        string
+	Assets    []*model.Asset
+	Total     int
+	Stats     *SearchStats
+	QuotaUsed map[string]float64
+	Error     string
 }
 
 // SearchStats contains search execution statistics
 type SearchStats struct {
 	EnginesUsed   []string
-	Channel      string
+	Channel       string
 	ExecutionTime time.Duration
 }
 
 // EngineCapabilities describes engine capabilities for LLM
 type EngineCapabilities struct {
-	Name            string            `json:"name"`
-	QuerySyntax     QuerySyntaxInfo   `json:"query_syntax"`
-	SupportedFields []string          `json:"supported_fields"`
-	Strengths      []string          `json:"strengths"`
-	RateLimit      RateLimitConfig   `json:"rate_limit"`
-	CostModel      CostModel         `json:"cost_model"`
+	Name            string          `json:"name"`
+	QuerySyntax     QuerySyntaxInfo `json:"query_syntax"`
+	SupportedFields []string        `json:"supported_fields"`
+	Strengths       []string        `json:"strengths"`
+	RateLimit       RateLimitConfig `json:"rate_limit"`
+	CostModel       CostModel       `json:"cost_model"`
 }
 
 // QuerySyntaxInfo describes the engine's query syntax
 type QuerySyntaxInfo struct {
-	Operators     string   `json:"operators"`
-	FieldFormat  string   `json:"field_format"`
-	ExampleSimple string   `json:"example_simple"`
+	Operators       string `json:"operators"`
+	FieldFormat     string `json:"field_format"`
+	ExampleSimple   string `json:"example_simple"`
 	ExampleCombined string `json:"example_combined"`
-	Notes        string   `json:"notes"`
+	Notes           string `json:"notes"`
 }
 
 // QuotaStatus contains quota/balance information
 type QuotaStatus struct {
-	Engine      string    `json:"engine"`
-	HasAPIKey   bool      `json:"has_api_key"`
-	APIKeyBalance float64 `json:"api_key_balance"`
-	IsBrowserLogged bool  `json:"is_browser_logged"`
-	LastCheckTime time.Time `json:"last_check_time"`
-	ExpiresAt   time.Time `json:"expires_at"`
+	Engine          string    `json:"engine"`
+	HasAPIKey       bool      `json:"has_api_key"`
+	APIKeyBalance   float64   `json:"api_key_balance"`
+	IsBrowserLogged bool      `json:"is_browser_logged"`
+	LastCheckTime   time.Time `json:"last_check_time"`
+	ExpiresAt       time.Time `json:"expires_at"`
 }
 
 // EngineRegistry manages engine adapter registration
 type EngineRegistry struct {
+	mu       sync.RWMutex
 	adapters map[string]EngineAdapter
 	plugins  map[string]*PluginConfig
 }
 
 // PluginConfig contains dynamic plugin configuration
 type PluginConfig struct {
-	Name   string            `yaml:"name"`
-	Path   string            `yaml:"path"`
+	Name   string                 `yaml:"name"`
+	Path   string                 `yaml:"path"`
 	Config map[string]interface{} `yaml:"config"`
 }
 
@@ -157,17 +159,23 @@ func NewEngineRegistry() *EngineRegistry {
 
 // Register adds an engine adapter to the registry
 func (r *EngineRegistry) Register(name string, adapter EngineAdapter) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.adapters[name] = adapter
 }
 
 // LoadPlugin loads a plugin from configuration
 func (r *EngineRegistry) LoadPlugin(config PluginConfig) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.plugins[config.Name] = &config
 	return nil
 }
 
 // GetAdapter returns an engine adapter by name
 func (r *EngineRegistry) GetAdapter(name string) (EngineAdapter, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	adapter, exists := r.adapters[name]
 	if !exists {
 		return nil, ErrAdapterNotFound
@@ -177,6 +185,8 @@ func (r *EngineRegistry) GetAdapter(name string) (EngineAdapter, error) {
 
 // ListAdapters returns all registered adapter names
 func (r *EngineRegistry) ListAdapters() []string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	names := make([]string, 0, len(r.adapters))
 	for name := range r.adapters {
 		names = append(names, name)
@@ -186,12 +196,16 @@ func (r *EngineRegistry) ListAdapters() []string {
 
 // HasAdapter checks if an adapter exists
 func (r *EngineRegistry) HasAdapter(name string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	_, exists := r.adapters[name]
 	return exists
 }
 
 // ListAuthenticated returns all authenticated adapter names
 func (r *EngineRegistry) ListAuthenticated() []string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	names := make([]string, 0, len(r.adapters))
 	for name, adapter := range r.adapters {
 		if adapter.IsAuthenticated() {
@@ -203,6 +217,8 @@ func (r *EngineRegistry) ListAuthenticated() []string {
 
 // GetCapabilities returns capabilities for all registered adapters
 func (r *EngineRegistry) GetCapabilities() map[string]EngineCapabilities {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	capabilities := make(map[string]EngineCapabilities)
 	for name, adapter := range r.adapters {
 		capabilities[name] = adapter.Capabilities()
@@ -212,8 +228,14 @@ func (r *EngineRegistry) GetCapabilities() map[string]EngineCapabilities {
 
 // GetQuotaStatus returns quota status for all authenticated adapters
 func (r *EngineRegistry) GetQuotaStatus(ctx context.Context) map[string]*QuotaStatus {
-	status := make(map[string]*QuotaStatus)
+	r.mu.RLock()
+	adapters := make(map[string]EngineAdapter, len(r.adapters))
 	for name, adapter := range r.adapters {
+		adapters[name] = adapter
+	}
+	r.mu.RUnlock()
+	status := make(map[string]*QuotaStatus)
+	for name, adapter := range adapters {
 		if adapter.IsAuthenticated() {
 			quota, err := adapter.GetQuota(ctx)
 			if err == nil {
@@ -227,6 +249,8 @@ func (r *EngineRegistry) GetQuotaStatus(ctx context.Context) map[string]*QuotaSt
 // SetProxyAll configures the given proxy on every registered adapter.
 // An empty proxyURL is forwarded as-is; each adapter treats "" as a no-op.
 func (r *EngineRegistry) SetProxyAll(proxyURL string) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
 	for _, adapter := range r.adapters {
 		adapter.SetProxy(proxyURL)
 	}

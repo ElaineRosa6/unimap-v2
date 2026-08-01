@@ -16,6 +16,7 @@ vendor/
 
 # Config files (contain secrets)
 configs/config.yaml
+/data/
 
 # Screenshots
 screenshots/*.png

@@ -81,19 +81,19 @@ type Config struct {
 	// 保留配置结构以保持向后兼容性，后续版本将完全移除
 	// Deprecated: Screenshot 配置已弃用，请勿使用
 	Screenshot struct {
-		Enabled              bool   `yaml:"enabled"`
-		Engine               string `yaml:"engine"`                // legacy: "cdp" or "extension"
-		Mode                 string `yaml:"mode"`                  // new: "auto"|"cdp"|"extension"
-		Priority             string `yaml:"priority"`              // new: "cdp"|"extension" (for auto mode)
-		Fallback             *bool  `yaml:"fallback"`              // new: explicit fallback toggle
-		BaseDir              string `yaml:"base_dir"`
-		ChromePath           string `yaml:"chrome_path"`
-		ProxyServer          string `yaml:"proxy_server"`
-		ChromeUserDataDir    string `yaml:"chrome_user_data_dir"`
-		ChromeProfileDir     string `yaml:"chrome_profile_dir"`
-		ChromeRemoteDebugURL    string `yaml:"chrome_remote_debug_url"`
+		Enabled                  bool   `yaml:"enabled"`
+		Engine                   string `yaml:"engine"`   // legacy: "cdp" or "extension"
+		Mode                     string `yaml:"mode"`     // new: "auto"|"cdp"|"extension"
+		Priority                 string `yaml:"priority"` // new: "cdp"|"extension" (for auto mode)
+		Fallback                 *bool  `yaml:"fallback"` // new: explicit fallback toggle
+		BaseDir                  string `yaml:"base_dir"`
+		ChromePath               string `yaml:"chrome_path"`
+		ProxyServer              string `yaml:"proxy_server"`
+		ChromeUserDataDir        string `yaml:"chrome_user_data_dir"`
+		ChromeProfileDir         string `yaml:"chrome_profile_dir"`
+		ChromeRemoteDebugURL     string `yaml:"chrome_remote_debug_url"`
 		ChromeRemoteDebugAddress string `yaml:"chrome_remote_debug_address"`
-		Extension            struct {
+		Extension                struct {
 			Enabled                      bool   `yaml:"enabled"`
 			ListenAddr                   string `yaml:"listen_addr"`
 			PairingRequired              bool   `yaml:"pairing_required"`
@@ -122,7 +122,7 @@ type Config struct {
 	Web struct {
 		Port        int    `yaml:"port"`         // 监听端口
 		BindAddress string `yaml:"bind_address"` // 监听地址
-		CORS struct {
+		CORS        struct {
 			AllowedOrigins   []string `yaml:"allowed_origins"`
 			AllowedMethods   []string `yaml:"allowed_methods"`
 			AllowedHeaders   []string `yaml:"allowed_headers"`
@@ -140,11 +140,13 @@ type Config struct {
 			MaxMultipartMemory int64 `yaml:"max_multipart_memory_bytes"`
 		} `yaml:"request_limits"`
 		Auth struct {
-			Enabled      bool   `yaml:"enabled"`       // 是否启用 Web 鉴权
-			AdminToken   string `yaml:"admin_token"`   // 管理端点 token
-			Username     string `yaml:"username"`       // 登录用户名
-			PasswordHash string `yaml:"password_hash"` // 登录密码 bcrypt 哈希
-			APIKeyStore  string `yaml:"api_key_store"`  // API Key 文件路径
+			Enabled           bool   `yaml:"enabled"`             // 是否启用 Web 鉴权
+			AdminToken        string `yaml:"admin_token"`         // 管理端点 token
+			Username          string `yaml:"username"`            // 登录用户名
+			PasswordHash      string `yaml:"password_hash"`       // 登录密码 bcrypt 哈希
+			APIKeyStore       string `yaml:"api_key_store"`       // API Key 文件路径
+			CredentialStore   string `yaml:"credential_store"`    // 加密引擎凭据文件
+			CredentialKeyFile string `yaml:"credential_key_file"` // 本地 AES-256 密钥文件
 		} `yaml:"auth"`
 	} `yaml:"web"`
 
@@ -181,18 +183,18 @@ type Config struct {
 		} `yaml:"webhook"`
 		ErrorAlerting struct {
 			Enabled       bool `yaml:"enabled"`
-			Threshold     int  `yaml:"threshold"`     // 窗口内 ERROR 数量阈值
+			Threshold     int  `yaml:"threshold"`      // 窗口内 ERROR 数量阈值
 			WindowSeconds int  `yaml:"window_seconds"` // 滑动窗口大小（秒）
 		} `yaml:"error_alerting"`
 	} `yaml:"alerting"`
 
 	// Backup 数据备份配置
 	Backup struct {
-		Enabled    bool   `yaml:"enabled"`
-		OutputDir  string `yaml:"output_dir"`  // 备份输出目录
-		Prefix     string `yaml:"prefix"`      // 备份文件名前缀
-		MaxBackups int    `yaml:"max_backups"` // 最大保留备份数，0=不限制
-		Sources    []string `yaml:"sources"`   // 要备份的目录/文件列表
+		Enabled    bool     `yaml:"enabled"`
+		OutputDir  string   `yaml:"output_dir"`  // 备份输出目录
+		Prefix     string   `yaml:"prefix"`      // 备份文件名前缀
+		MaxBackups int      `yaml:"max_backups"` // 最大保留备份数，0=不限制
+		Sources    []string `yaml:"sources"`     // 要备份的目录/文件列表
 	} `yaml:"backup"`
 
 	// Scheduler 定时任务配置
@@ -267,6 +269,14 @@ type Config struct {
 		// 按引擎的缓存配置
 		Engines map[string]EngineCacheConfig `yaml:"engines"`
 	} `yaml:"cache"`
+
+	// Persistence controls durable query-result snapshots.
+	Persistence struct {
+		Enabled       bool   `yaml:"enabled"`
+		Directory     string `yaml:"directory"`
+		RetentionDays int    `yaml:"retention_days"`
+		MaxRecords    int    `yaml:"max_records"`
+	} `yaml:"persistence"`
 }
 
 // EngineCacheConfig 引擎级别的缓存配置
@@ -338,6 +348,17 @@ func (c *Config) Clone() *Config {
 
 	// Scheduler
 	clone.Scheduler = c.Scheduler
+	clone.ICP = c.ICP
+	clone.Alerting = c.Alerting
+	clone.Backup = c.Backup
+	clone.Backup.Sources = cloneStringSlice(c.Backup.Sources)
+	clone.PDTools = c.PDTools
+	clone.PDTools.Subfinder.ExtraArgs = cloneStringSlice(c.PDTools.Subfinder.ExtraArgs)
+	clone.PDTools.Naabu.ExtraArgs = cloneStringSlice(c.PDTools.Naabu.ExtraArgs)
+	clone.PDTools.Httpx.ExtraArgs = cloneStringSlice(c.PDTools.Httpx.ExtraArgs)
+	clone.PDTools.Nuclei.ExtraArgs = cloneStringSlice(c.PDTools.Nuclei.ExtraArgs)
+	clone.Proxy = c.Proxy
+	clone.Persistence = c.Persistence
 
 	// Cache (has map: Engines)
 	clone.Cache = c.Cache
@@ -412,6 +433,7 @@ func (m *Manager) Load() error {
 	}
 
 	m.applyDefaults(&config)
+	m.applyStorageDefaults(&config)
 	m.resolveEnv(&config)
 
 	if err := m.validate(&config); err != nil {
@@ -478,7 +500,7 @@ func (m *Manager) Save() error {
 
 	dir := filepath.Dir(m.path)
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		if err := os.MkdirAll(dir, 0755); err != nil {
+		if err := os.MkdirAll(dir, 0700); err != nil {
 			return fmt.Errorf("failed to create directory: %w", err)
 		}
 	}
@@ -486,7 +508,7 @@ func (m *Manager) Save() error {
 	if err := os.WriteFile(m.path, data, 0600); err != nil {
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
-	return nil
+	return os.Chmod(m.path, 0600)
 }
 
 // GetEngineCacheConfig 获取引擎级别的缓存配置

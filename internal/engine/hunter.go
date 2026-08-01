@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/go-resty/resty/v2"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/go-resty/resty/v2"
 )
 
 // HunterAdapter is the Hunter engine adapter for v2.0
@@ -32,9 +32,9 @@ func NewHunterAdapter(apiKey string) *HunterAdapter {
 			QuerySyntax: `Supports: ip, port, protocol, country, city, header, server, cert, domain, title, body, status_code, etc.
 Examples: ip.ip="1.2.3.4", port=80, title="login", country.code="CN"`,
 			RateLimit: RateLimitConfig{
-				QPS:             5,
+				QPS:               5,
 				RequestsPerMinute: 60,
-				RequestsPerDay:  20000,
+				RequestsPerDay:    20000,
 			},
 			CostModel: CostModel{
 				CostPerQuery: 0.5,
@@ -71,10 +71,7 @@ func NewHunterAdapterWithCookie(cookies []CookieConfig) *HunterAdapter {
 	if len(cookies) > 0 {
 		cookieJar := &cookieJar{cookies: make(map[string][]*http.Cookie)}
 		for _, c := range cookies {
-			cookieJar.cookies[c.Domain] = append(cookieJar.cookies[c.Domain], &http.Cookie{
-				Name:  c.Name,
-				Value: c.Value,
-			})
+			cookieJar.cookies[c.Domain] = append(cookieJar.cookies[c.Domain], toHTTPCookie(c))
 		}
 		adapter.client.SetCookieJar(cookieJar)
 	}
@@ -90,14 +87,14 @@ func (h *HunterAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
 		Name: "Hunter",
 		QuerySyntax: QuerySyntaxInfo{
-			Operators:      `ip, port, protocol, domain, title, company, app, os, header, banner, country, province, city, icp`,
-			FieldFormat:    `field=value`,
-			ExampleSimple:  `title="登录"`,
+			Operators:       `ip, port, protocol, domain, title, company, app, os, header, banner, country, province, city, icp`,
+			FieldFormat:     `field=value`,
+			ExampleSimple:   `title="登录"`,
 			ExampleCombined: `title="登录" && country.code="CN" && port=443`,
-			Notes:          "Hunter uses key-value syntax, supports logical operators (AND, OR, NOT)",
+			Notes:           "Hunter uses key-value syntax, supports logical operators (AND, OR, NOT)",
 		},
 		SupportedFields: []string{"ip", "port", "protocol", "domain", "title", "url", "company", "component", "icp", "banner", "country", "province", "city"},
-		Strengths:      []string{"ICP备案查询", "企业信息关联", "组件指纹识别"},
+		Strengths:       []string{"ICP备案查询", "企业信息关联", "组件指纹识别"},
 		RateLimit:       h.meta.RateLimit,
 		CostModel:       h.meta.CostModel,
 	}
@@ -149,29 +146,29 @@ func (h *HunterAdapter) searchWithAPIKey(ctx context.Context, query string, opts
 		Code    int    `json:"code"`
 		Message string `json:"message"`
 		Data    struct {
-			Total     int `json:"total"`
-			Arr       []struct {
-				URL           string `json:"url"`
-				IP            string `json:"ip"`
-				Port          int    `json:"port"`
-				Protocol      string `json:"protocol"`
-				Title         string `json:"title"`
-				Company       string `json:"company"`
-				Component     string `json:"component"`
-				IcpName       string `json:"icp_name"`
-				IcpNumber     string `json:"icp_number"`
-				Banner        string `json:"banner"`
-				Domain        string `json:"domain"`
-				Number        string `json:"number"`
-				Country       string `json:"country"`
-				Province      string `json:"province"`
-				City          string `json:"city"`
-				UpdatedAt     string `json:"updated_at"`
-				IsRisk        string `json:"is_risk"`
+			Total int `json:"total"`
+			Arr   []struct {
+				URL            string `json:"url"`
+				IP             string `json:"ip"`
+				Port           int    `json:"port"`
+				Protocol       string `json:"protocol"`
+				Title          string `json:"title"`
+				Company        string `json:"company"`
+				Component      string `json:"component"`
+				IcpName        string `json:"icp_name"`
+				IcpNumber      string `json:"icp_number"`
+				Banner         string `json:"banner"`
+				Domain         string `json:"domain"`
+				Number         string `json:"number"`
+				Country        string `json:"country"`
+				Province       string `json:"province"`
+				City           string `json:"city"`
+				UpdatedAt      string `json:"updated_at"`
+				IsRisk         string `json:"is_risk"`
 				IsRiskProtocol string `json:"is_risk_protocol"`
 			} `json:"arr"`
-			ConsumeQuota int `json:"consume_quota"`
-			RestQuota    int `json:"rest_quota"`
+			ConsumeQuota int    `json:"consume_quota"`
+			RestQuota    int    `json:"rest_quota"`
 			SyntaxPrompt string `json:"syntax_prompt"`
 		} `json:"data"`
 	}
@@ -205,7 +202,7 @@ func (h *HunterAdapter) searchWithAPIKey(ctx context.Context, query string, opts
 		Total:  resp.Data.Total,
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"hunter"},
-			Channel:      "api",
+			Channel:       "api",
 			ExecutionTime: httpResp.Time(),
 		},
 		QuotaUsed: map[string]float64{
@@ -222,29 +219,29 @@ func (h *HunterAdapter) searchWithCookie(ctx context.Context, query string, opts
 		Code    int    `json:"code"`
 		Message string `json:"message"`
 		Data    struct {
-			Total     int `json:"total"`
-			Arr       []struct {
-				URL           string `json:"url"`
-				IP            string `json:"ip"`
-				Port          int    `json:"port"`
-				Protocol      string `json:"protocol"`
-				Title         string `json:"title"`
-				Company       string `json:"company"`
-				Component     string `json:"component"`
-				IcpName       string `json:"icp_name"`
-				IcpNumber     string `json:"icp_number"`
-				Banner        string `json:"banner"`
-				Domain        string `json:"domain"`
-				Number        string `json:"number"`
-				Country       string `json:"country"`
-				Province      string `json:"province"`
-				City          string `json:"city"`
-				UpdatedAt     string `json:"updated_at"`
-				IsRisk        string `json:"is_risk"`
+			Total int `json:"total"`
+			Arr   []struct {
+				URL            string `json:"url"`
+				IP             string `json:"ip"`
+				Port           int    `json:"port"`
+				Protocol       string `json:"protocol"`
+				Title          string `json:"title"`
+				Company        string `json:"company"`
+				Component      string `json:"component"`
+				IcpName        string `json:"icp_name"`
+				IcpNumber      string `json:"icp_number"`
+				Banner         string `json:"banner"`
+				Domain         string `json:"domain"`
+				Number         string `json:"number"`
+				Country        string `json:"country"`
+				Province       string `json:"province"`
+				City           string `json:"city"`
+				UpdatedAt      string `json:"updated_at"`
+				IsRisk         string `json:"is_risk"`
 				IsRiskProtocol string `json:"is_risk_protocol"`
 			} `json:"arr"`
-			ConsumeQuota int `json:"consume_quota"`
-			RestQuota    int `json:"rest_quota"`
+			ConsumeQuota int    `json:"consume_quota"`
+			RestQuota    int    `json:"rest_quota"`
 			SyntaxPrompt string `json:"syntax_prompt"`
 		} `json:"data"`
 	}
@@ -278,7 +275,7 @@ func (h *HunterAdapter) searchWithCookie(ctx context.Context, query string, opts
 		Total:  resp.Data.Total,
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"hunter"},
-			Channel:      "cookie",
+			Channel:       "cookie",
 			ExecutionTime: httpResp.Time(),
 		},
 		QuotaUsed: map[string]float64{
@@ -289,23 +286,23 @@ func (h *HunterAdapter) searchWithCookie(ctx context.Context, query string, opts
 
 // parseResults 解析结果
 func (h *HunterAdapter) parseResults(arr []struct {
-	URL           string `json:"url"`
-	IP            string `json:"ip"`
-	Port          int    `json:"port"`
-	Protocol      string `json:"protocol"`
-	Title         string `json:"title"`
-	Company       string `json:"company"`
-	Component     string `json:"component"`
-	IcpName       string `json:"icp_name"`
-	IcpNumber     string `json:"icp_number"`
-	Banner        string `json:"banner"`
-	Domain        string `json:"domain"`
-	Number        string `json:"number"`
-	Country       string `json:"country"`
-	Province      string `json:"province"`
-	City          string `json:"city"`
-	UpdatedAt     string `json:"updated_at"`
-	IsRisk        string `json:"is_risk"`
+	URL            string `json:"url"`
+	IP             string `json:"ip"`
+	Port           int    `json:"port"`
+	Protocol       string `json:"protocol"`
+	Title          string `json:"title"`
+	Company        string `json:"company"`
+	Component      string `json:"component"`
+	IcpName        string `json:"icp_name"`
+	IcpNumber      string `json:"icp_number"`
+	Banner         string `json:"banner"`
+	Domain         string `json:"domain"`
+	Number         string `json:"number"`
+	Country        string `json:"country"`
+	Province       string `json:"province"`
+	City           string `json:"city"`
+	UpdatedAt      string `json:"updated_at"`
+	IsRisk         string `json:"is_risk"`
 	IsRiskProtocol string `json:"is_risk_protocol"`
 }) []*model.Asset {
 	assets := make([]*model.Asset, 0, len(arr))
@@ -321,12 +318,12 @@ func (h *HunterAdapter) parseResults(arr []struct {
 			Source:   "hunter",
 			Sources:  []string{"hunter"},
 			Extra: map[string]interface{}{
-				"country":   r.Country,
-				"province":  r.Province,
-				"city":      r.City,
-				"domain":    r.Domain,
-				"company":   r.Company,
-				"component": r.Component,
+				"country":    r.Country,
+				"province":   r.Province,
+				"city":       r.City,
+				"domain":     r.Domain,
+				"company":    r.Company,
+				"component":  r.Component,
 				"updated_at": r.UpdatedAt,
 			},
 		}
@@ -338,8 +335,8 @@ func (h *HunterAdapter) parseResults(arr []struct {
 func (h *HunterAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	if !h.authed {
 		return &QuotaStatus{
-			Engine:        "hunter",
-			HasAPIKey:     false,
+			Engine:          "hunter",
+			HasAPIKey:       false,
 			IsBrowserLogged: false,
 		}, nil
 	}
@@ -347,10 +344,10 @@ func (h *HunterAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	// Cookie 模式不查询配额
 	if h.authMode == AuthModeCookie {
 		return &QuotaStatus{
-			Engine:        "hunter",
-			HasAPIKey:     false,
+			Engine:          "hunter",
+			HasAPIKey:       false,
 			IsBrowserLogged: true,
-			LastCheckTime: time.Now(),
+			LastCheckTime:   time.Now(),
 		}, nil
 	}
 
@@ -377,11 +374,11 @@ func (h *HunterAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	}
 
 	return &QuotaStatus{
-		Engine:        "hunter",
-		HasAPIKey:     true,
-		APIKeyBalance: float64(resp.Data.RestQuota),
+		Engine:          "hunter",
+		HasAPIKey:       true,
+		APIKeyBalance:   float64(resp.Data.RestQuota),
 		IsBrowserLogged: false,
-		LastCheckTime: time.Now(),
+		LastCheckTime:   time.Now(),
 	}, nil
 }
 

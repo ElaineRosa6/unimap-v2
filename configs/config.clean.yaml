@@ -66,7 +66,7 @@ screenshot:
     capture_targets: false
 
 web:
-  port: 8448
+  port: 8449
   bind_address: "0.0.0.0"
   cors:
     allowed_origins: ["*"]
@@ -84,8 +84,10 @@ web:
     max_multipart_memory_bytes: 10485760
   auth:
     enabled: true
-    admin_token: "GTI8lKUm3ve001BttQMzRb7UqJ4s_Jlv"
+    admin_token: ""
     username: ""
+    credential_store: "./data/engine_credentials.enc"
+    credential_key_file: "./data/engine_credentials.key"
     password_hash: ""
     api_key_store: "./data/api_keys.json"
 
@@ -144,3 +146,9 @@ cache:
     pool_timeout: 4000
     conn_max_lifetime: 0
     conn_max_idle_time: 300000
+
+persistence:
+  enabled: true
+  directory: "./data/results"
+  retention_days: 30
+  max_records: 1000

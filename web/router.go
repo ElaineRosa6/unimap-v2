@@ -4,8 +4,8 @@ import (
 	"net/http"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/auth"
-	"github.com/gorilla/mux"
 	v2 "github.com/ElaineRosa6/unimap-v2/web/api/v2"
+	"github.com/gorilla/mux"
 )
 
 // Route 定义路由
@@ -48,6 +48,10 @@ func (r *Router) RegisterRoutes() http.Handler {
 	v2Handler := v2.NewHandler(r.server.v2QueryService, r.server)
 	v2Handler.SetPDTools(r.server.pdTools)
 	v2Handler.SetICPClient(r.server.icpClient)
+	v2Handler.SetRegistry(r.server.engineRegistry)
+	v2Handler.SetCredentialManager(r.server.credentialManager)
+	v2Handler.SetExecutor(r.server.executor)
+	v2Handler.SetProcessor(r.server.processor)
 	v2Mux := mux.NewRouter()
 	v2Handler.RegisterRoutes(v2Mux, r.server.apiAuth)
 	mainMux.Handle("/api/v2/", v2Mux)

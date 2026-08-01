@@ -39,9 +39,15 @@ type V2QueryService struct {
 	engineRegistry *engine.EngineRegistry
 
 	// Query result cache: avoids consuming quota for repeated identical queries.
-	cacheMu  sync.RWMutex
-	cache    map[string]*queryCacheEntry
-	cacheTTL time.Duration
+	cacheMu     sync.RWMutex
+	cache       map[string]*queryCacheEntry
+	cacheTTL    time.Duration
+	resultStore ResultStore
+}
+
+// SetResultStore enables durable snapshots of executed (non-cached) queries.
+func (s *V2QueryService) SetResultStore(store ResultStore) {
+	s.resultStore = store
 }
 
 // NewV2QueryService creates a new V2 query service.
@@ -121,83 +127,15 @@ func (s *V2QueryService) ExecuteNativeQuery(ctx context.Context, queries map[str
 		wg.Add(1)
 		go func(engineName, query string) {
 			defer wg.Done()
-
-			adapter, err := s.engineRegistry.GetAdapter(engineName)
-			if err != nil {
-				mu.Lock()
-				errors = append(errors, fmt.Sprintf("engine %s not found: %v", engineName, err))
-				mu.Unlock()
-				return
-			}
-
-			meta := adapter.Meta()
-			if !meta.Enabled {
-				mu.Lock()
-				errors = append(errors, fmt.Sprintf("engine %s is disabled", engineName))
-				mu.Unlock()
-				return
-			}
-
-			if !adapter.IsAuthenticated() {
-				if err := adapter.Authenticate(ctx); err != nil {
-					mu.Lock()
-					errors = append(errors, fmt.Sprintf("failed to authenticate engine %s: %v", engineName, err))
-					mu.Unlock()
-					return
-				}
-			}
-
-			// Quota check: skip engines with exhausted quota
-			if quota, err := adapter.GetQuota(ctx); err == nil && quota != nil {
-				if quota.HasAPIKey && quota.APIKeyBalance <= 0 {
-					mu.Lock()
-					errors = append(errors, fmt.Sprintf("engine %s quota exhausted", engineName))
-					mu.Unlock()
-					return
-				}
-			}
-
-			opts := engine.SearchOptions{PageSize: pageSize, Page: 1}
-			result, err := adapter.Search(ctx, query, opts)
-			if err != nil {
-				mu.Lock()
-				errors = append(errors, fmt.Sprintf("search failed for engine %s: %v", engineName, err))
-				mu.Unlock()
-				return
-			}
-			if result == nil {
-				mu.Lock()
-				errors = append(errors, fmt.Sprintf("no result returned from engine %s", engineName))
-				mu.Unlock()
-				return
-			}
-
+			assets, err := s.executeEngine(ctx, engineName, query, pageSize)
 			mu.Lock()
-			for _, asset := range result.Assets {
-				unifiedAsset := model.UnifiedAsset{
-					IP:          asset.IP,
-					Port:        asset.Port,
-					Protocol:    asset.Protocol,
-					Host:        asset.Host,
-					URL:         asset.URL,
-					Title:       asset.Title,
-					BodySnippet: asset.Banner,
-					Server:      asset.Server,
-					StatusCode:  asset.StatusCode,
-					CountryCode: extractStringFromExtra(asset.Extra, "country", "country_code"),
-					Region:      extractStringFromExtra(asset.Extra, "region", "region_code"),
-					City:        extractStringFromExtra(asset.Extra, "city"),
-					ASN:         extractStringFromExtra(asset.Extra, "asn"),
-					Org:         extractStringFromExtra(asset.Extra, "org"),
-					ISP:         extractStringFromExtra(asset.Extra, "isp"),
-					Source:      asset.Source,
-					Headers:     parseHeaderString(asset.Header),
-					Extra:       asset.Extra,
-				}
-				allAssets = append(allAssets, unifiedAsset)
+			defer mu.Unlock()
+			if err != nil {
+				errors = append(errors, err.Error())
+				return
 			}
-			engineStats[engineName] = len(result.Assets)
-			mu.Unlock()
+			allAssets = append(allAssets, assets...)
+			engineStats[engineName] = len(assets)
 		}(engineName, query)
 	}
 
@@ -209,6 +147,15 @@ func (s *V2QueryService) ExecuteNativeQuery(ctx context.Context, queries map[str
 		EngineStats: engineStats,
 		Errors:      errors,
 	}
+	if s.resultStore != nil {
+		queriesCopy := make(map[string]string, len(queries))
+		for name, query := range queries {
+			queriesCopy[name] = query
+		}
+		if err := s.resultStore.Save(ctx, &PersistedQuery{CreatedAt: time.Now().UTC(), Queries: queriesCopy, PageSize: pageSize, Response: resp}); err != nil {
+			resp.Errors = append(resp.Errors, fmt.Sprintf("result persistence failed: %v", err))
+		}
+	}
 
 	// Cache successful results only.
 	if len(errors) == 0 && len(allAssets) > 0 {
@@ -216,6 +163,47 @@ func (s *V2QueryService) ExecuteNativeQuery(ctx context.Context, queries map[str
 	}
 
 	return resp, nil
+}
+
+func (s *V2QueryService) executeEngine(ctx context.Context, engineName, query string, pageSize int) ([]model.UnifiedAsset, error) {
+	adapter, err := s.engineRegistry.GetAdapter(engineName)
+	if err != nil {
+		return nil, fmt.Errorf("engine %s not found: %v", engineName, err)
+	}
+	if !adapter.Meta().Enabled {
+		return nil, fmt.Errorf("engine %s is disabled", engineName)
+	}
+	if !adapter.IsAuthenticated() {
+		if err := adapter.Authenticate(ctx); err != nil {
+			return nil, fmt.Errorf("failed to authenticate engine %s: %v", engineName, err)
+		}
+	}
+	if quota, err := adapter.GetQuota(ctx); err == nil && quota != nil && quota.HasAPIKey && quota.APIKeyBalance <= 0 {
+		return nil, fmt.Errorf("engine %s quota exhausted", engineName)
+	}
+	result, err := adapter.Search(ctx, query, engine.SearchOptions{PageSize: pageSize, Page: 1})
+	if err != nil {
+		return nil, fmt.Errorf("search failed for engine %s: %v", engineName, err)
+	}
+	if result == nil {
+		return nil, fmt.Errorf("no result returned from engine %s", engineName)
+	}
+	assets := make([]model.UnifiedAsset, 0, len(result.Assets))
+	for _, asset := range result.Assets {
+		assets = append(assets, toUnifiedAsset(asset))
+	}
+	return assets, nil
+}
+
+func toUnifiedAsset(asset *model.Asset) model.UnifiedAsset {
+	return model.UnifiedAsset{
+		IP: asset.IP, Port: asset.Port, Protocol: asset.Protocol, Host: asset.Host, URL: asset.URL,
+		Title: asset.Title, BodySnippet: asset.Banner, Server: asset.Server, StatusCode: asset.StatusCode,
+		CountryCode: extractStringFromExtra(asset.Extra, "country", "country_code"),
+		Region:      extractStringFromExtra(asset.Extra, "region", "region_code"), City: extractStringFromExtra(asset.Extra, "city"),
+		ASN: extractStringFromExtra(asset.Extra, "asn"), Org: extractStringFromExtra(asset.Extra, "org"), ISP: extractStringFromExtra(asset.Extra, "isp"),
+		Source: asset.Source, Headers: parseHeaderString(asset.Header), Extra: asset.Extra,
+	}
 }
 
 // GetAvailableEngines returns list of available engines.

@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/go-resty/resty/v2"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/go-resty/resty/v2"
 )
 
 // QuakeAdapter is the Quake engine adapter for v2.0
@@ -31,9 +31,9 @@ func NewQuakeAdapter(apiKey string) *QuakeAdapter {
 			QuerySyntax: `Supports: ip, port, transport, service, os, hostname, domain, cert, body, header, title, etc.
 Examples: ip:"1.2.3.4", port:80, service:http, title="login", country:"CN"`,
 			RateLimit: RateLimitConfig{
-				QPS:             5,
+				QPS:               5,
 				RequestsPerMinute: 60,
-				RequestsPerDay:  10000,
+				RequestsPerDay:    10000,
 			},
 			CostModel: CostModel{
 				CostPerQuery: 1.5,
@@ -42,10 +42,10 @@ Examples: ip:"1.2.3.4", port:80, service:http, title="login", country:"CN"`,
 			},
 			Enabled: true,
 		},
-		apiKey:   apiKey,
-		baseURL:  "https://quake.360.net/api",
+		apiKey:  apiKey,
+		baseURL: "https://quake.360.net/api",
 		client: resty.New().
-			SetTimeout(30 * time.Second).
+			SetTimeout(30*time.Second).
 			SetHeader("X-QuakeToken", apiKey),
 		authed:   apiKey != "",
 		authMode: AuthModeAPIKey,
@@ -72,10 +72,7 @@ func NewQuakeAdapterWithCookie(cookies []CookieConfig) *QuakeAdapter {
 	if len(cookies) > 0 {
 		cookieJar := &cookieJar{cookies: make(map[string][]*http.Cookie)}
 		for _, c := range cookies {
-			cookieJar.cookies[c.Domain] = append(cookieJar.cookies[c.Domain], &http.Cookie{
-				Name:  c.Name,
-				Value: c.Value,
-			})
+			cookieJar.cookies[c.Domain] = append(cookieJar.cookies[c.Domain], toHTTPCookie(c))
 		}
 		adapter.client.SetCookieJar(cookieJar)
 	}
@@ -91,14 +88,14 @@ func (q *QuakeAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
 		Name: "360 Quake",
 		QuerySyntax: QuerySyntaxInfo{
-			Operators:      `ip, port, transport, service, os, hostname, domain, cert, body, header, title, country, province, city`,
-			FieldFormat:    `field:"value"`,
-			ExampleSimple:  `service:"HTTP"`,
+			Operators:       `ip, port, transport, service, os, hostname, domain, cert, body, header, title, country, province, city`,
+			FieldFormat:     `field:"value"`,
+			ExampleSimple:   `service:"HTTP"`,
 			ExampleCombined: `service:"HTTP" && port:80 && country:"CN"`,
-			Notes:          "Quake uses DSL (Domain Specific Language), supports logical operators, wildcards, and regular expressions",
+			Notes:           "Quake uses DSL (Domain Specific Language), supports logical operators, wildcards, and regular expressions",
 		},
 		SupportedFields: []string{"ip", "port", "transport", "service", "os", "hostname", "domain", "cert", "body", "header", "title", "country", "province", "city"},
-		Strengths:      []string{"强大的服务识别能力", "丰富的协议支持", "位置信息精确"},
+		Strengths:       []string{"强大的服务识别能力", "丰富的协议支持", "位置信息精确"},
 		RateLimit:       q.meta.RateLimit,
 		CostModel:       q.meta.CostModel,
 	}
@@ -148,20 +145,20 @@ func (q *QuakeAdapter) searchWithAPIKey(ctx context.Context, query string, opts 
 		Code    int    `json:"code"`
 		Message string `json:"message"`
 		Data    []struct {
-			IP       string `json:"ip"`
-			Port     int    `json:"port"`
+			IP        string `json:"ip"`
+			Port      int    `json:"port"`
 			Transport string `json:"transport"`
-			Service  struct {
-				Name    string `json:"name"`
-				HTTP    struct {
-					Server  string `json:"server"`
-					Title   string `json:"title"`
-					Host    string `json:"host"`
+			Service   struct {
+				Name string `json:"name"`
+				HTTP struct {
+					Server string `json:"server"`
+					Title  string `json:"title"`
+					Host   string `json:"host"`
 				} `json:"http"`
 			} `json:"service"`
-			Hostname string   `json:"hostname"`
-			CN       string   `json:"location"`
-			Time     string   `json:"time"`
+			Hostname string `json:"hostname"`
+			CN       string `json:"location"`
+			Time     string `json:"time"`
 		} `json:"data"`
 		Meta struct {
 			Pagination struct {
@@ -206,7 +203,7 @@ func (q *QuakeAdapter) searchWithAPIKey(ctx context.Context, query string, opts 
 		Total:  resp.Meta.Pagination.Total,
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"quake"},
-			Channel:      "api",
+			Channel:       "api",
 			ExecutionTime: httpResp.Time(),
 		},
 		QuotaUsed: map[string]float64{
@@ -226,20 +223,20 @@ func (q *QuakeAdapter) searchWithCookie(ctx context.Context, query string, opts 
 		Code    int    `json:"code"`
 		Message string `json:"message"`
 		Data    []struct {
-			IP       string `json:"ip"`
-			Port     int    `json:"port"`
+			IP        string `json:"ip"`
+			Port      int    `json:"port"`
 			Transport string `json:"transport"`
-			Service  struct {
-				Name    string `json:"name"`
-				HTTP    struct {
-					Server  string `json:"server"`
-					Title   string `json:"title"`
-					Host    string `json:"host"`
+			Service   struct {
+				Name string `json:"name"`
+				HTTP struct {
+					Server string `json:"server"`
+					Title  string `json:"title"`
+					Host   string `json:"host"`
 				} `json:"http"`
 			} `json:"service"`
-			Hostname string   `json:"hostname"`
-			CN       string   `json:"location"`
-			Time     string   `json:"time"`
+			Hostname string `json:"hostname"`
+			CN       string `json:"location"`
+			Time     string `json:"time"`
 		} `json:"data"`
 		Meta struct {
 			Pagination struct {
@@ -281,7 +278,7 @@ func (q *QuakeAdapter) searchWithCookie(ctx context.Context, query string, opts 
 		Total:  resp.Meta.Pagination.Total,
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"quake"},
-			Channel:      "cookie",
+			Channel:       "cookie",
 			ExecutionTime: httpResp.Time(),
 		},
 		QuotaUsed: map[string]float64{
@@ -292,20 +289,20 @@ func (q *QuakeAdapter) searchWithCookie(ctx context.Context, query string, opts 
 
 // parseResults 解析结果
 func (q *QuakeAdapter) parseResults(data []struct {
-	IP       string `json:"ip"`
-	Port     int    `json:"port"`
+	IP        string `json:"ip"`
+	Port      int    `json:"port"`
 	Transport string `json:"transport"`
-	Service  struct {
-		Name    string `json:"name"`
-		HTTP    struct {
-			Server  string `json:"server"`
-			Title   string `json:"title"`
-			Host    string `json:"host"`
+	Service   struct {
+		Name string `json:"name"`
+		HTTP struct {
+			Server string `json:"server"`
+			Title  string `json:"title"`
+			Host   string `json:"host"`
 		} `json:"http"`
 	} `json:"service"`
-	Hostname string   `json:"hostname"`
-	CN       string   `json:"location"`
-	Time     string   `json:"time"`
+	Hostname string `json:"hostname"`
+	CN       string `json:"location"`
+	Time     string `json:"time"`
 }) []*model.Asset {
 	assets := make([]*model.Asset, 0, len(data))
 	for _, r := range data {
@@ -350,8 +347,8 @@ func (q *QuakeAdapter) GetSearchURL(query string) string {
 func (q *QuakeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	if !q.authed {
 		return &QuotaStatus{
-			Engine:        "quake",
-			HasAPIKey:     false,
+			Engine:          "quake",
+			HasAPIKey:       false,
 			IsBrowserLogged: false,
 		}, nil
 	}
@@ -359,10 +356,10 @@ func (q *QuakeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	// Cookie 模式不查询配额
 	if q.authMode == AuthModeCookie {
 		return &QuotaStatus{
-			Engine:        "quake",
-			HasAPIKey:     false,
+			Engine:          "quake",
+			HasAPIKey:       false,
 			IsBrowserLogged: true,
-			LastCheckTime: time.Now(),
+			LastCheckTime:   time.Now(),
 		}, nil
 	}
 
@@ -391,11 +388,11 @@ func (q *QuakeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	}
 
 	return &QuotaStatus{
-		Engine:        "quake",
-		HasAPIKey:     true,
-		APIKeyBalance: float64(resp.Data.Quota.Remain),
+		Engine:          "quake",
+		HasAPIKey:       true,
+		APIKeyBalance:   float64(resp.Data.Quota.Remain),
 		IsBrowserLogged: false,
-		LastCheckTime: time.Now(),
+		LastCheckTime:   time.Now(),
 	}, nil
 }
 

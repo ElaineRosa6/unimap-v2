@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/go-resty/resty/v2"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/go-resty/resty/v2"
 )
 
 // ZoomEyeAdapter is the ZoomEye engine adapter for v2.0
@@ -31,9 +31,9 @@ func NewZoomEyeAdapter(apiKey string) *ZoomEyeAdapter {
 			QuerySyntax: `Supports: ip, port, service, os, app, device, type, city, country, timestamp, etc.
 Examples: ip:"1.2.3.4", port:80, service:http, app:"nginx", country:"CN"`,
 			RateLimit: RateLimitConfig{
-				QPS:             3,
+				QPS:               3,
 				RequestsPerMinute: 30,
-				RequestsPerDay:  5000,
+				RequestsPerDay:    5000,
 			},
 			CostModel: CostModel{
 				CostPerQuery: 2.0,
@@ -42,10 +42,10 @@ Examples: ip:"1.2.3.4", port:80, service:http, app:"nginx", country:"CN"`,
 			},
 			Enabled: true,
 		},
-		apiKey:   apiKey,
-		baseURL:  "https://api.zoomeye.org",
+		apiKey:  apiKey,
+		baseURL: "https://api.zoomeye.org",
 		client: resty.New().
-			SetTimeout(30 * time.Second).
+			SetTimeout(30*time.Second).
 			SetHeader("API-KEY", apiKey),
 		authed:   apiKey != "",
 		authMode: AuthModeAPIKey,
@@ -72,10 +72,7 @@ func NewZoomEyeAdapterWithCookie(cookies []CookieConfig) *ZoomEyeAdapter {
 	if len(cookies) > 0 {
 		cookieJar := &cookieJar{cookies: make(map[string][]*http.Cookie)}
 		for _, c := range cookies {
-			cookieJar.cookies[c.Domain] = append(cookieJar.cookies[c.Domain], &http.Cookie{
-				Name:  c.Name,
-				Value: c.Value,
-			})
+			cookieJar.cookies[c.Domain] = append(cookieJar.cookies[c.Domain], toHTTPCookie(c))
 		}
 		adapter.client.SetCookieJar(cookieJar)
 	}
@@ -91,14 +88,14 @@ func (z *ZoomEyeAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
 		Name: "ZoomEye",
 		QuerySyntax: QuerySyntaxInfo{
-			Operators:      `ip, port, service, os, app, device, type, city, country, timestamp, hostname, vul, after, before`,
-			FieldFormat:    `field:value or field:"value"`,
-			ExampleSimple:  `app:"nginx"`,
+			Operators:       `ip, port, service, os, app, device, type, city, country, timestamp, hostname, vul, after, before`,
+			FieldFormat:     `field:value or field:"value"`,
+			ExampleSimple:   `app:"nginx"`,
 			ExampleCombined: `app:"nginx" && country:CN && port:80`,
-			Notes:          "ZoomEye uses custom syntax, supports logical operators (AND, OR), wildcards, and date ranges",
+			Notes:           "ZoomEye uses custom syntax, supports logical operators (AND, OR), wildcards, and date ranges",
 		},
 		SupportedFields: []string{"ip", "port", "service", "os", "app", "device", "type", "city", "country", "timestamp", "hostname", "banner", "vuln"},
-		Strengths:      []string{"漏洞数据关联", "Web应用指纹", "IoT设备搜索", "历史数据查询"},
+		Strengths:       []string{"漏洞数据关联", "Web应用指纹", "IoT设备搜索", "历史数据查询"},
 		RateLimit:       z.meta.RateLimit,
 		CostModel:       z.meta.CostModel,
 	}
@@ -154,12 +151,12 @@ func (z *ZoomEyeAdapter) searchWithAPIKey(ctx context.Context, query string, opt
 						ZH string `json:"zh-CN"`
 					} `json:"names"`
 				} `json:"country"`
-				City    string `json:"city"`
-				Lon     float64 `json:"lon"`
-				Lat     float64 `json:"lat"`
+				City string  `json:"city"`
+				Lon  float64 `json:"lon"`
+				Lat  float64 `json:"lat"`
 			} `json:"geoinfo"`
-			IP          string   `json:"ip"`
-			Portinfo    struct {
+			IP       string `json:"ip"`
+			Portinfo struct {
 				Port     int      `json:"port"`
 				Protocol string   `json:"protocol"`
 				Service  string   `json:"service"`
@@ -197,7 +194,7 @@ func (z *ZoomEyeAdapter) searchWithAPIKey(ctx context.Context, query string, opt
 		Total:  resp.Total,
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"zoomeye"},
-			Channel:      "api",
+			Channel:       "api",
 			ExecutionTime: httpResp.Time(),
 		},
 		QuotaUsed: map[string]float64{
@@ -218,12 +215,12 @@ func (z *ZoomEyeAdapter) searchWithCookie(ctx context.Context, query string, opt
 						ZH string `json:"zh-CN"`
 					} `json:"names"`
 				} `json:"country"`
-				City    string `json:"city"`
-				Lon     float64 `json:"lon"`
-				Lat     float64 `json:"lat"`
+				City string  `json:"city"`
+				Lon  float64 `json:"lon"`
+				Lat  float64 `json:"lat"`
 			} `json:"geoinfo"`
-			IP          string   `json:"ip"`
-			Portinfo    struct {
+			IP       string `json:"ip"`
+			Portinfo struct {
 				Port     int      `json:"port"`
 				Protocol string   `json:"protocol"`
 				Service  string   `json:"service"`
@@ -262,7 +259,7 @@ func (z *ZoomEyeAdapter) searchWithCookie(ctx context.Context, query string, opt
 		Total:  resp.Total,
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"zoomeye"},
-			Channel:      "cookie",
+			Channel:       "cookie",
 			ExecutionTime: httpResp.Time(),
 		},
 		QuotaUsed: map[string]float64{
@@ -280,12 +277,12 @@ func (z *ZoomEyeAdapter) parseResults(matches []struct {
 				ZH string `json:"zh-CN"`
 			} `json:"names"`
 		} `json:"country"`
-		City    string `json:"city"`
-		Lon     float64 `json:"lon"`
-		Lat     float64 `json:"lat"`
+		City string  `json:"city"`
+		Lon  float64 `json:"lon"`
+		Lat  float64 `json:"lat"`
 	} `json:"geoinfo"`
-	IP          string   `json:"ip"`
-	Portinfo    struct {
+	IP       string `json:"ip"`
+	Portinfo struct {
 		Port     int      `json:"port"`
 		Protocol string   `json:"protocol"`
 		Service  string   `json:"service"`
@@ -311,11 +308,11 @@ func (z *ZoomEyeAdapter) parseResults(matches []struct {
 			Source:   "zoomeye",
 			Sources:  []string{"zoomeye"},
 			Extra: map[string]interface{}{
-				"country": r.Geoinfo.Country.Names.EN,
-				"city":    r.Geoinfo.City,
-				"lat":     r.Geoinfo.Lat,
-				"lon":     r.Geoinfo.Lon,
-				"vuln":    r.Portinfo.Vuln,
+				"country":   r.Geoinfo.Country.Names.EN,
+				"city":      r.Geoinfo.City,
+				"lat":       r.Geoinfo.Lat,
+				"lon":       r.Geoinfo.Lon,
+				"vuln":      r.Portinfo.Vuln,
 				"timestamp": r.Timestamp,
 			},
 		}
@@ -331,8 +328,8 @@ func (z *ZoomEyeAdapter) GetSearchURL(query string) string {
 func (z *ZoomEyeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	if !z.authed {
 		return &QuotaStatus{
-			Engine:        "zoomeye",
-			HasAPIKey:     false,
+			Engine:          "zoomeye",
+			HasAPIKey:       false,
 			IsBrowserLogged: false,
 		}, nil
 	}
@@ -340,10 +337,10 @@ func (z *ZoomEyeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	// Cookie 模式不查询配额
 	if z.authMode == AuthModeCookie {
 		return &QuotaStatus{
-			Engine:        "zoomeye",
-			HasAPIKey:     false,
+			Engine:          "zoomeye",
+			HasAPIKey:       false,
 			IsBrowserLogged: true,
-			LastCheckTime: time.Now(),
+			LastCheckTime:   time.Now(),
 		}, nil
 	}
 
@@ -363,11 +360,11 @@ func (z *ZoomEyeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	}
 
 	return &QuotaStatus{
-		Engine:        "zoomeye",
-		HasAPIKey:     true,
-		APIKeyBalance: float64(resp.Plan.Resources),
+		Engine:          "zoomeye",
+		HasAPIKey:       true,
+		APIKeyBalance:   float64(resp.Plan.Resources),
 		IsBrowserLogged: false,
-		LastCheckTime: time.Now(),
+		LastCheckTime:   time.Now(),
 	}, nil
 }
 

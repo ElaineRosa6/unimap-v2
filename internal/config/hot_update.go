@@ -148,6 +148,9 @@ func (h *HotUpdateManager) checkConfigChanges(cfg HotUpdateConfig) {
 		logger.Errorf("Failed to parse config file for hot update: %v", err)
 		return
 	}
+	h.configManager.applyDefaults(newConfig)
+	h.configManager.applyStorageDefaults(newConfig)
+	h.configManager.resolveEnv(newConfig)
 
 	// 验证配置
 	if err := validateConfig(newConfig); err != nil {

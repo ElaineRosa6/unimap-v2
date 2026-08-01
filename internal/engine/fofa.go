@@ -6,32 +6,34 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
-	"github.com/go-resty/resty/v2"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/go-resty/resty/v2"
 )
 
 // FofaAdapter is the FOFA engine adapter for v2.0
 type FofaAdapter struct {
-	meta       EngineMeta
-	apiKey     string
-	email      string
-	baseURL    string
-	client     *resty.Client
-	authed     bool
-	authMode   AuthMode
-	cookies    []CookieConfig
+	meta     EngineMeta
+	apiKey   string
+	email    string
+	baseURL  string
+	client   *resty.Client
+	authed   bool
+	authMode AuthMode
+	cookies  []CookieConfig
 }
 
 // CookieConfig Cookie 配置
 type CookieConfig struct {
-	Name     string `yaml:"name"`
-	Value    string `yaml:"value"`
-	Domain   string `yaml:"domain"`
-	Path     string `yaml:"path"`
-	HTTPOnly bool   `yaml:"http_only"`
-	Secure   bool   `yaml:"secure"`
+	Name     string `yaml:"name" json:"name"`
+	Value    string `yaml:"value" json:"value"`
+	Domain   string `yaml:"domain" json:"domain"`
+	Path     string `yaml:"path" json:"path"`
+	HTTPOnly bool   `yaml:"http_only" json:"http_only"`
+	Secure   bool   `yaml:"secure" json:"secure"`
 }
 
 // NewFofaAdapter creates a new FOFA adapter
@@ -44,9 +46,9 @@ func NewFofaAdapter(apiKey, email string) *FofaAdapter {
 			QuerySyntax: `Supports: ip, port, protocol, country, region, city, header, server, cert, domain, title, body, etc.
 Examples: ip="1.2.3.4", port="80", title="login", country="CN"`,
 			RateLimit: RateLimitConfig{
-				QPS:             5,
+				QPS:               5,
 				RequestsPerMinute: 60,
-				RequestsPerDay:  10000,
+				RequestsPerDay:    10000,
 			},
 			CostModel: CostModel{
 				CostPerQuery: 1.0,
@@ -84,14 +86,19 @@ func NewFofaAdapterWithCookie(cookies []CookieConfig) *FofaAdapter {
 	if len(cookies) > 0 {
 		cookieJar := &cookieJar{cookies: make(map[string][]*http.Cookie)}
 		for _, c := range cookies {
-			cookieJar.cookies[c.Domain] = append(cookieJar.cookies[c.Domain], &http.Cookie{
-				Name:  c.Name,
-				Value: c.Value,
-			})
+			cookieJar.cookies[c.Domain] = append(cookieJar.cookies[c.Domain], toHTTPCookie(c))
 		}
 		adapter.client.SetCookieJar(cookieJar)
 	}
 
+	return adapter
+}
+
+// NewFofaAdapterWithBrowserCookies uses cookies exported from an authenticated browser session.
+func NewFofaAdapterWithBrowserCookies(cookies []CookieConfig) *FofaAdapter {
+	adapter := NewFofaAdapterWithCookie(cookies)
+	adapter.authMode = AuthModeBrowser
+	adapter.meta.AuthMethod = AuthMethodCookie
 	return adapter
 }
 
@@ -105,14 +112,14 @@ func (f *FofaAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
 		Name: "FOFA",
 		QuerySyntax: QuerySyntaxInfo{
-			Operators:      `ip, host, port, protocol, country, region, city, banner, header, server, cert, domain, title, body, app, os, after, before`,
-			FieldFormat:    `field="value"`,
-			ExampleSimple:  `title="login"`,
+			Operators:       `ip, host, port, protocol, country, region, city, banner, header, server, cert, domain, title, body, app, os, after, before`,
+			FieldFormat:     `field="value"`,
+			ExampleSimple:   `title="login"`,
 			ExampleCombined: `title="login" && country="CN" && port="443"`,
-			Notes:          "FOFA uses BOF syntax, supports logical operators (&&, ||, !=), parentheses, wildcards",
+			Notes:           "FOFA uses BOF syntax, supports logical operators (&&, ||, !=), parentheses, wildcards",
 		},
 		SupportedFields: []string{"ip", "port", "protocol", "host", "domain", "title", "server", "header", "cert", "banner", "country", "city", "os", "app"},
-		Strengths:      []string{"Large asset coverage", "Web fingerprinting", "SSL certificate search", "Header/body search"},
+		Strengths:       []string{"Large asset coverage", "Web fingerprinting", "SSL certificate search", "Header/body search"},
 		RateLimit:       f.meta.RateLimit,
 		CostModel:       f.meta.CostModel,
 	}
@@ -130,8 +137,9 @@ func (f *FofaAdapter) Authenticate(ctx context.Context) error {
 			return ErrAuthenticationFailed
 		}
 	case AuthModeBrowser:
-		// 浏览器模式需要外部处理
-		return fmt.Errorf("browser auth not implemented for fofa adapter")
+		if len(f.cookies) == 0 {
+			return ErrAuthenticationFailed
+		}
 	}
 	f.authed = true
 	return nil
@@ -146,7 +154,7 @@ func (f *FofaAdapter) Search(ctx context.Context, query string, opts SearchOptio
 	switch f.authMode {
 	case AuthModeAPIKey:
 		return f.searchWithAPIKey(ctx, query, opts)
-	case AuthModeCookie:
+	case AuthModeCookie, AuthModeBrowser:
 		return f.searchWithCookie(ctx, query, opts)
 	default:
 		return nil, fmt.Errorf("unsupported auth mode: %s", f.authMode)
@@ -202,7 +210,7 @@ func (f *FofaAdapter) searchWithAPIKey(ctx context.Context, query string, opts S
 		Total:  resp.Size,
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"fofa"},
-			Channel:      "api",
+			Channel:       "api",
 			ExecutionTime: httpResp.Time(),
 		},
 		QuotaUsed: map[string]float64{
@@ -257,7 +265,7 @@ func (f *FofaAdapter) searchWithCookie(ctx context.Context, query string, opts S
 		Total:  resp.Size,
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"fofa"},
-			Channel:      "cookie",
+			Channel:       "cookie",
 			ExecutionTime: httpResp.Time(),
 		},
 		QuotaUsed: map[string]float64{
@@ -311,19 +319,19 @@ func (f *FofaAdapter) GetSearchURL(query string) string {
 func (f *FofaAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	if !f.authed {
 		return &QuotaStatus{
-			Engine:        "fofa",
-			HasAPIKey:     false,
+			Engine:          "fofa",
+			HasAPIKey:       false,
 			IsBrowserLogged: false,
 		}, nil
 	}
 
 	// Cookie 模式不查询配额
-	if f.authMode == AuthModeCookie {
+	if f.authMode == AuthModeCookie || f.authMode == AuthModeBrowser {
 		return &QuotaStatus{
-			Engine:        "fofa",
-			HasAPIKey:     false,
+			Engine:          "fofa",
+			HasAPIKey:       false,
 			IsBrowserLogged: true,
-			LastCheckTime: time.Now(),
+			LastCheckTime:   time.Now(),
 		}, nil
 	}
 
@@ -349,11 +357,11 @@ func (f *FofaAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	}
 
 	return &QuotaStatus{
-		Engine:        "fofa",
-		HasAPIKey:     true,
-		APIKeyBalance: float64(resp.Fcoin),
+		Engine:          "fofa",
+		HasAPIKey:       true,
+		APIKeyBalance:   float64(resp.Fcoin),
 		IsBrowserLogged: false,
-		LastCheckTime: time.Now(),
+		LastCheckTime:   time.Now(),
 	}, nil
 }
 
@@ -381,24 +389,58 @@ type cookieJar struct {
 	cookies map[string][]*http.Cookie
 }
 
+func toHTTPCookie(c CookieConfig) *http.Cookie {
+	path := c.Path
+	if path == "" {
+		path = "/"
+	}
+	return &http.Cookie{
+		Name:     c.Name,
+		Value:    c.Value,
+		Domain:   c.Domain,
+		Path:     path,
+		Secure:   true,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	}
+}
+
 func (j *cookieJar) SetCookies(u *url.URL, cookies []*http.Cookie) {
 	j.cookies[u.Host] = cookies
 }
 
 func (j *cookieJar) Cookies(u *url.URL) []*http.Cookie {
-	return j.cookies[u.Host]
+	result := append([]*http.Cookie(nil), j.cookies[u.Host]...)
+	for configuredDomain, cookies := range j.cookies {
+		if configuredDomain == u.Host {
+			continue
+		}
+		domain := strings.TrimPrefix(configuredDomain, ".")
+		if domain == u.Host || strings.HasSuffix(u.Host, "."+domain) {
+			result = append(result, cookies...)
+		}
+	}
+	return result
 }
 
 // Helper functions
 func parseInt(s string) int {
-	var n int
-	fmt.Sscanf(s, "%d", &n)
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return 0
+	}
 	return n
 }
 
-func extractPortFromURL(url string) int {
-	var port int
-	fmt.Sscanf(url, "%*[^:]:%d", &port)
+func extractPortFromURL(rawURL string) int {
+	parsed, err := url.Parse(rawURL)
+	if err != nil || parsed.Port() == "" {
+		return 0
+	}
+	port, err := strconv.Atoi(parsed.Port())
+	if err != nil {
+		return 0
+	}
 	return port
 }
 
