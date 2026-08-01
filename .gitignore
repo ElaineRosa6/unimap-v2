@@ -4,9 +4,9 @@
 *.dll
 *.so
 *.dylib
-unimap-web
-unimap-cli
-unimap-gui
+/unimap-web
+/unimap-cli
+/unimap-gui
 
 # Test binary
 unimap.test

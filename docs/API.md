@@ -75,7 +75,7 @@ API Key 请求：
 {"api_key":"ENGINE_API_KEY","email":"fofa-account@example.test"}
 ```
 
-`email` 仅 FOFA 必填。写入成功后，凭据使用 AES-256-GCM 加密保存，并原子热替换对应引擎适配器。
+`email` 仅官方 `fofa.info` API 必填；兼容的第三方 FOFA API 只需 `api_key`。端点由 `engines.fofa.base_url` 决定。写入成功后，凭据使用 AES-256-GCM 加密保存，并原子热替换对应引擎适配器。
 
 Cookie 请求：
 

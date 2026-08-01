@@ -5,8 +5,8 @@ engines:
     fofa:
         enabled: true
         api_key: "${FOFA_API_KEY}"
-        email: "${FOFA_EMAIL}"
-        base_url: https://fofa.info
+    email: "${FOFA_EMAIL}" # 官方 fofa.info 必填；兼容第三方 API 可留空
+    base_url: https://fofa.info # API 根地址；非官方兼容服务可配置为其根地址
         qps: 3
         timeout: 30
     hunter:

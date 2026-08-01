@@ -70,3 +70,27 @@ func TestManagerExpiresCookies(t *testing.T) {
 		t.Fatal("expired cookie remains in encrypted store")
 	}
 }
+
+func TestManagerAllowsThirdPartyFofaWithoutEmail(t *testing.T) {
+	dir := t.TempDir()
+	registry := engine.NewEngineRegistry()
+	registry.Register("fofa", engine.NewFofaAdapterWithBaseURL("", "", "https://fafaapi.info"))
+	manager, err := NewManager(
+		NewStore(filepath.Join(dir, "credentials.enc"), filepath.Join(dir, "credentials.key")),
+		registry,
+		"",
+		map[string]string{"fofa": "https://fafaapi.info"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Close()
+
+	if err := manager.SetAPIKey(context.Background(), "fofa", "api-secret", ""); err != nil {
+		t.Fatalf("set third-party FOFA API key: %v", err)
+	}
+	adapter, err := registry.GetAdapter("fofa")
+	if err != nil || !adapter.IsAuthenticated() {
+		t.Fatalf("third-party adapter was not hot-updated: adapter=%v err=%v", adapter, err)
+	}
+}

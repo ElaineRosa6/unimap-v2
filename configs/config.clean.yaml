@@ -22,8 +22,8 @@ engines:
   fofa:
     enabled: false
     api_key: ""
-    email: ""
-    base_url: "https://fofa.info"
+    email: "" # 官方 fofa.info 必填；兼容第三方 API 可留空
+    base_url: "https://fofa.info" # API 根地址
     web_url: "https://fofa.info"
     qps: 3
     timeout: 30

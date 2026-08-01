@@ -169,8 +169,8 @@ func TestGetAllEngineCacheConfigs(t *testing.T) {
 	var cfg Config
 	mgr.applyDefaults(&cfg)
 	cfg.Cache.Engines = map[string]EngineCacheConfig{
-		"quake":  {Enabled: true, TTL: 600},
-		"fofa":   {Enabled: false, TTL: 300},
+		"quake": {Enabled: true, TTL: 600},
+		"fofa":  {Enabled: false, TTL: 300},
 	}
 	mgr.config.Store(&cfg)
 
@@ -436,7 +436,35 @@ func TestValidate_FofaEnabled(t *testing.T) {
 	cfg.Engines.Fofa.UseWebAPI = false
 	err := mgr.validate(&cfg)
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "api_key or email")
+	assert.Contains(t, err.Error(), "api_key")
+}
+
+func TestValidate_ThirdPartyFofaDoesNotRequireEmail(t *testing.T) {
+	mgr := NewManager("test.yaml")
+	var cfg Config
+	mgr.applyDefaults(&cfg)
+
+	cfg.Engines.Fofa.Enabled = true
+	cfg.Engines.Fofa.APIKey = "test-key"
+	cfg.Engines.Fofa.Email = ""
+	cfg.Engines.Fofa.BaseURL = "https://fafaapi.info"
+	cfg.Engines.Fofa.UseWebAPI = false
+	assert.NoError(t, mgr.validate(&cfg))
+}
+
+func TestValidate_OfficialFofaRequiresEmail(t *testing.T) {
+	mgr := NewManager("test.yaml")
+	var cfg Config
+	mgr.applyDefaults(&cfg)
+
+	cfg.Engines.Fofa.Enabled = true
+	cfg.Engines.Fofa.APIKey = "test-key"
+	cfg.Engines.Fofa.Email = ""
+	cfg.Engines.Fofa.BaseURL = "https://fofa.info"
+	cfg.Engines.Fofa.UseWebAPI = false
+	err := mgr.validate(&cfg)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "requires email")
 }
 
 func TestApplyDefaults_NonZeroPreserved(t *testing.T) {

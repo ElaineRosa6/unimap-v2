@@ -14,6 +14,7 @@ type Manager struct {
 	store    *Store
 	registry *engine.EngineRegistry
 	proxyURL string
+	baseURLs map[string]string
 	mu       sync.Mutex
 	records  map[string]Record
 	stop     chan struct{}
@@ -29,12 +30,18 @@ func invalid(format string, args ...interface{}) error {
 	return validationError{message: fmt.Sprintf(format, args...)}
 }
 
-func NewManager(store *Store, registry *engine.EngineRegistry, proxyURL string) (*Manager, error) {
+func NewManager(store *Store, registry *engine.EngineRegistry, proxyURL string, configuredBaseURLs ...map[string]string) (*Manager, error) {
 	records, err := store.Load()
 	if err != nil {
 		return nil, err
 	}
-	m := &Manager{store: store, registry: registry, proxyURL: proxyURL, records: records, stop: make(chan struct{}), done: make(chan struct{})}
+	baseURLs := make(map[string]string)
+	if len(configuredBaseURLs) > 0 {
+		for name, baseURL := range configuredBaseURLs[0] {
+			baseURLs[normalizeEngine(name)] = strings.TrimSpace(baseURL)
+		}
+	}
+	m := &Manager{store: store, registry: registry, proxyURL: proxyURL, baseURLs: baseURLs, records: records, stop: make(chan struct{}), done: make(chan struct{})}
 	changed := false
 	for name, record := range records {
 		if record.Expired(time.Now()) {
@@ -45,7 +52,7 @@ func NewManager(store *Store, registry *engine.EngineRegistry, proxyURL string) 
 		if !registry.HasAdapter(name) {
 			continue
 		}
-		adapter, buildErr := buildAdapter(record)
+		adapter, buildErr := m.buildAdapter(record)
 		if buildErr != nil {
 			return nil, fmt.Errorf("restore %s credentials: %w", name, buildErr)
 		}
@@ -76,8 +83,8 @@ func (m *Manager) SetAPIKey(_ context.Context, engineName, apiKey, email string)
 	if record.APIKey == "" {
 		return invalid("api_key is required")
 	}
-	if record.Engine == "fofa" && record.Email == "" {
-		return invalid("email is required for fofa API authentication")
+	if record.Engine == "fofa" && engine.FofaRequiresEmail(m.baseURLs["fofa"]) && record.Email == "" {
+		return invalid("email is required for official fofa API authentication")
 	}
 	return m.set(record)
 }
@@ -104,7 +111,7 @@ func (m *Manager) SetCookies(_ context.Context, engineName string, cookies []eng
 }
 
 func (m *Manager) set(record Record) error {
-	adapter, err := buildAdapter(record)
+	adapter, err := m.buildAdapter(record)
 	if err != nil {
 		return err
 	}
@@ -155,7 +162,7 @@ func (m *Manager) removeExpired(now time.Time) {
 	if changed {
 		_ = m.store.Save(next)
 		for _, name := range expired {
-			m.registry.Register(name, emptyAdapter(name))
+			m.registry.Register(name, m.emptyAdapter(name))
 		}
 		m.records = next
 	}
@@ -163,7 +170,7 @@ func (m *Manager) removeExpired(now time.Time) {
 
 func normalizeEngine(name string) string { return strings.ToLower(strings.TrimSpace(name)) }
 
-func buildAdapter(record Record) (engine.EngineAdapter, error) {
+func (m *Manager) buildAdapter(record Record) (engine.EngineAdapter, error) {
 	name := normalizeEngine(record.Engine)
 	if record.Method == "cookie" {
 		switch name {
@@ -183,7 +190,7 @@ func buildAdapter(record Record) (engine.EngineAdapter, error) {
 	}
 	switch name {
 	case "fofa":
-		return engine.NewFofaAdapter(record.APIKey, record.Email), nil
+		return engine.NewFofaAdapterWithBaseURL(record.APIKey, record.Email, m.baseURLs["fofa"]), nil
 	case "hunter":
 		return engine.NewHunterAdapter(record.APIKey), nil
 	case "quake":
@@ -197,7 +204,7 @@ func buildAdapter(record Record) (engine.EngineAdapter, error) {
 	}
 }
 
-func emptyAdapter(name string) engine.EngineAdapter {
-	adapter, _ := buildAdapter(Record{Engine: name, Method: "api_key"})
+func (m *Manager) emptyAdapter(name string) engine.EngineAdapter {
+	adapter, _ := m.buildAdapter(Record{Engine: name, Method: "api_key"})
 	return adapter
 }

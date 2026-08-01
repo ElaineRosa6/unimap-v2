@@ -25,7 +25,7 @@ func TestRealEngineAPIIntegrations(t *testing.T) {
 		build       func(string) engine.EngineAdapter
 	}{
 		{name: "fofa", keyEnv: "UNIMAP_TEST_FOFA_API_KEY", standardEnv: "FOFA_API_KEY", queryEnv: "UNIMAP_TEST_FOFA_QUERY", query: `ip="127.0.0.1"`, build: func(key string) engine.EngineAdapter {
-			return engine.NewFofaAdapter(key, integrationValue("UNIMAP_TEST_FOFA_EMAIL", "FOFA_EMAIL", "fofa_email"))
+			return engine.NewFofaAdapterWithBaseURL(key, integrationValue("UNIMAP_TEST_FOFA_EMAIL", "FOFA_EMAIL", "fofa_email"), integrationFofaBaseURL())
 		}},
 		{name: "hunter", keyEnv: "UNIMAP_TEST_HUNTER_API_KEY", standardEnv: "HUNTER_API_KEY", queryEnv: "UNIMAP_TEST_HUNTER_QUERY", query: `ip.ip="127.0.0.1"`, build: func(key string) engine.EngineAdapter { return engine.NewHunterAdapter(key) }},
 		{name: "quake", keyEnv: "UNIMAP_TEST_QUAKE_API_KEY", standardEnv: "QUAKE_API_KEY", queryEnv: "UNIMAP_TEST_QUAKE_QUERY", query: `ip:"127.0.0.1"`, build: func(key string) engine.EngineAdapter { return engine.NewQuakeAdapter(key) }},
@@ -39,17 +39,14 @@ func TestRealEngineAPIIntegrations(t *testing.T) {
 			if key == "" {
 				t.Skipf("%s/%s is not set and private config has no credential", tc.keyEnv, tc.standardEnv)
 			}
-			if tc.name == "fofa" && integrationValue("UNIMAP_TEST_FOFA_EMAIL", "FOFA_EMAIL", "fofa_email") == "" {
-				t.Skip("FOFA email is not configured")
+			if tc.name == "fofa" && engine.FofaRequiresEmail(integrationFofaBaseURL()) && integrationValue("UNIMAP_TEST_FOFA_EMAIL", "FOFA_EMAIL", "fofa_email") == "" {
+				t.Skip("FOFA email is not configured for the official API")
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 			defer cancel()
 			adapter := tc.build(key)
 			if err := adapter.Authenticate(ctx); err != nil {
 				t.Fatalf("authenticate: %v", err)
-			}
-			if _, err := adapter.GetQuota(ctx); err != nil {
-				t.Fatalf("get quota: %v", err)
 			}
 			query := os.Getenv(tc.queryEnv)
 			if query == "" {
@@ -61,6 +58,9 @@ func TestRealEngineAPIIntegrations(t *testing.T) {
 			}
 			if result == nil {
 				t.Fatal("search returned nil result")
+			}
+			if _, err := adapter.GetQuota(ctx); err != nil {
+				t.Fatalf("get quota: %v", err)
 			}
 		})
 	}
@@ -122,6 +122,16 @@ func integrationValue(testEnv, standardEnv, configField string) string {
 	default:
 		return ""
 	}
+}
+
+func integrationFofaBaseURL() string {
+	if value := os.Getenv("UNIMAP_TEST_FOFA_BASE_URL"); value != "" {
+		return value
+	}
+	if value := os.Getenv("FOFA_BASE_URL"); value != "" {
+		return value
+	}
+	return loadIntegrationConfig().Engines.Fofa.BaseURL
 }
 
 func integrationFofaCookies() []engine.CookieConfig {

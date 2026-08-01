@@ -38,6 +38,20 @@ type CookieConfig struct {
 
 // NewFofaAdapter creates a new FOFA adapter
 func NewFofaAdapter(apiKey, email string) *FofaAdapter {
+	return NewFofaAdapterWithBaseURL(apiKey, email, "https://fofa.info")
+}
+
+// NewFofaAdapterWithBaseURL creates an API adapter for either the official
+// FOFA endpoint or a compatible third-party endpoint.
+func NewFofaAdapterWithBaseURL(apiKey, email, baseURL string) *FofaAdapter {
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if baseURL == "" {
+		baseURL = "https://fofa.info"
+	}
+	if !strings.HasSuffix(baseURL, "/api") {
+		baseURL += "/api"
+	}
+	requiresEmail := FofaRequiresEmail(baseURL)
 	return &FofaAdapter{
 		meta: EngineMeta{
 			Name:       "fofa",
@@ -59,11 +73,23 @@ Examples: ip="1.2.3.4", port="80", title="login", country="CN"`,
 		},
 		apiKey:   apiKey,
 		email:    email,
-		baseURL:  "https://fofa.info/api",
+		baseURL:  baseURL,
 		client:   resty.New().SetTimeout(30 * time.Second),
-		authed:   apiKey != "" && email != "",
+		authed:   apiKey != "" && (!requiresEmail || email != ""),
 		authMode: AuthModeAPIKey,
 	}
+}
+
+// FofaRequiresEmail reports whether baseURL points to the official FOFA
+// service. Official fofa.info hosts require an account email; compatible
+// third-party endpoints authenticate with the API key alone.
+func FofaRequiresEmail(baseURL string) bool {
+	u, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil || u.Hostname() == "" {
+		return true
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	return host == "fofa.info" || strings.HasSuffix(host, ".fofa.info")
 }
 
 // NewFofaAdapterWithCookie creates a new FOFA adapter with Cookie auth
@@ -129,7 +155,7 @@ func (f *FofaAdapter) Capabilities() EngineCapabilities {
 func (f *FofaAdapter) Authenticate(ctx context.Context) error {
 	switch f.authMode {
 	case AuthModeAPIKey:
-		if f.apiKey == "" || f.email == "" {
+		if f.apiKey == "" || (FofaRequiresEmail(f.baseURL) && f.email == "") {
 			return ErrAuthenticationFailed
 		}
 	case AuthModeCookie:
@@ -183,12 +209,14 @@ func (f *FofaAdapter) searchWithAPIKey(ctx context.Context, query string, opts S
 	httpReq := f.client.R().
 		SetContext(ctx).
 		SetQueryParam("qbase64", queryBase64).
-		SetQueryParam("email", f.email).
 		SetQueryParam("key", f.apiKey).
 		SetQueryParam("page", fmt.Sprintf("%d", opts.Page)).
 		SetQueryParam("size", fmt.Sprintf("%d", opts.PageSize)).
 		SetQueryParam("fields", "ip,port,protocol,host,title,server,header,country_name,region,city").
 		SetResult(&resp)
+	if f.email != "" {
+		httpReq.SetQueryParam("email", f.email)
+	}
 
 	httpResp, err := httpReq.Get(f.baseURL + "/v1/search/all")
 	if err != nil {
@@ -196,7 +224,7 @@ func (f *FofaAdapter) searchWithAPIKey(ctx context.Context, query string, opts S
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("fofa api returned status %d", httpResp.StatusCode())
+		return nil, fmt.Errorf("fofa api returned status %d: %s", httpResp.StatusCode(), SanitizeBody(httpResp.String()))
 	}
 
 	if resp.Error {
@@ -341,12 +369,14 @@ func (f *FofaAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 		Fcoin  int    `json:"fcoin"`
 	}
 
-	_, err := f.client.R().
+	httpReq := f.client.R().
 		SetContext(ctx).
-		SetQueryParam("email", f.email).
 		SetQueryParam("key", f.apiKey).
-		SetResult(&resp).
-		Get(f.baseURL + "/v1/info/my")
+		SetResult(&resp)
+	if f.email != "" {
+		httpReq.SetQueryParam("email", f.email)
+	}
+	_, err := httpReq.Get(f.baseURL + "/v1/info/my")
 
 	if err != nil {
 		return nil, RedactedRequestError("fofa quota request failed", err)

@@ -75,3 +75,35 @@ func TestSetCookiesAppliesDefaultDomainAndTTL(t *testing.T) {
 		t.Fatal("Hunter cookie adapter was not hot-updated")
 	}
 }
+
+func TestSetThirdPartyFofaAPIKeyWithoutEmail(t *testing.T) {
+	dir := t.TempDir()
+	registry := engine.NewEngineRegistry()
+	registry.Register("fofa", engine.NewFofaAdapterWithBaseURL("", "", "https://fafaapi.info"))
+	manager, err := credentials.NewManager(
+		credentials.NewStore(filepath.Join(dir, "credentials.enc"), filepath.Join(dir, "credentials.key")),
+		registry,
+		"",
+		map[string]string{"fofa": "https://fafaapi.info"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Close()
+
+	handler := NewHandler(nil, nil)
+	handler.SetRegistry(registry)
+	handler.SetCredentialManager(manager)
+	router := mux.NewRouter()
+	handler.RegisterRoutes(router, nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/v2/auth/fofa/apikey", strings.NewReader(`{"api_key":"top-secret"}`))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	adapter, _ := registry.GetAdapter("fofa")
+	if !adapter.IsAuthenticated() {
+		t.Fatal("third-party FOFA adapter was not hot-updated")
+	}
+}

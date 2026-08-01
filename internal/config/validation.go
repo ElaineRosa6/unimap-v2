@@ -3,6 +3,8 @@ package config
 import (
 	"fmt"
 	"strings"
+
+	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 )
 
 // validate 验证配置有效性
@@ -46,8 +48,11 @@ func (m *Manager) validate(config *Config) error {
 
 	if config.Engines.Fofa.Enabled {
 		if !config.Engines.Fofa.UseWebAPI {
-			if config.Engines.Fofa.APIKey == "" || config.Engines.Fofa.Email == "" {
-				return fmt.Errorf("fofa engine enabled but api_key or email not set")
+			if config.Engines.Fofa.APIKey == "" {
+				return fmt.Errorf("fofa engine enabled but api_key not set")
+			}
+			if engine.FofaRequiresEmail(config.Engines.Fofa.BaseURL) && config.Engines.Fofa.Email == "" {
+				return fmt.Errorf("fofa official API requires email")
 			}
 		}
 		if config.Engines.Fofa.BaseURL == "" {

@@ -79,6 +79,7 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 		credentials.NewStore(cfg.Web.Auth.CredentialStore, cfg.Web.Auth.CredentialKeyFile),
 		engineRegistry,
 		proxyURL,
+		map[string]string{"fofa": cfg.Engines.Fofa.BaseURL},
 	)
 	if err != nil {
 		return nil, fmt.Errorf("initialize credential manager: %w", err)
@@ -126,7 +127,7 @@ func buildEngineRegistry(cfg *config.Config) *engine.EngineRegistry {
 		if len(cfg.Engines.Fofa.Cookies) > 0 && cfg.Engines.Fofa.APIKey == "" {
 			registry.Register("fofa", engine.NewFofaAdapterWithCookie(toEngineCookies(cfg.Engines.Fofa.Cookies)))
 		} else {
-			registry.Register("fofa", engine.NewFofaAdapter(cfg.Engines.Fofa.APIKey, cfg.Engines.Fofa.Email))
+			registry.Register("fofa", engine.NewFofaAdapterWithBaseURL(cfg.Engines.Fofa.APIKey, cfg.Engines.Fofa.Email, cfg.Engines.Fofa.BaseURL))
 		}
 	}
 	if cfg.Engines.Hunter.Enabled {
