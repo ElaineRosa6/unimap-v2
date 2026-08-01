@@ -148,6 +148,7 @@ proxy:
 | 5 引擎 API 查询（API Key + Cookie 双模认证） | ✅ |
 | 4 种工作流模式（passive/active/aggressive/stealth） | ✅ |
 | 端口验证 + 风险标注（executor 管线已接通） | ✅ |
+| 资产验证 API（`POST /api/v2/verify`，真实 TCP/协议探测） | ✅ |
 | PDTools 工具链（aggressive 模式调 subfinder） | ✅ |
 | Skill API（/skill/v1/，API Key 鉴权） | ✅ |
 | 配额检查（额度耗尽自动跳过） | ✅ |

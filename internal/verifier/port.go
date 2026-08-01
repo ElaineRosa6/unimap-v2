@@ -195,7 +195,7 @@ func (v *PortVerifier) dialTCP(ctx context.Context, ip string, port int) (net.Co
 		Timeout: v.ConnectTimeout,
 	}
 
-	addr := fmt.Sprintf("%s:%d", ip, port)
+	addr := net.JoinHostPort(ip, fmt.Sprintf("%d", port))
 	conn, err := dialer.DialContext(ctx, "tcp", addr)
 
 	return conn, time.Since(start), err

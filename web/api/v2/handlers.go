@@ -1,7 +1,9 @@
 package v2
 
 import (
+	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"time"
 
@@ -9,11 +11,19 @@ import (
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/executor"
 	"github.com/ElaineRosa6/unimap-v2/internal/icp"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
 	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
 	"github.com/ElaineRosa6/unimap-v2/internal/processor"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
+	"github.com/ElaineRosa6/unimap-v2/internal/verifier"
 	"github.com/gorilla/mux"
 )
+
+const maxVerifyAssets = 1000
+
+type assetVerifier interface {
+	VerifyBatch(context.Context, []*model.Asset) []*model.Asset
+}
 
 // ServerInfo defines the interface for server information
 type ServerInfo interface {
@@ -30,13 +40,20 @@ type Handler struct {
 	executor       *executor.Executor
 	registry       *engine.EngineRegistry
 	processor      *processor.ResultProcessor
+	verifier       assetVerifier
 }
 
 func NewHandler(v2QueryService *service.V2QueryService, serverInfo ServerInfo) *Handler {
 	return &Handler{
 		v2QueryService: v2QueryService,
 		serverInfo:     serverInfo,
+		verifier:       verifier.NewPortVerifier(),
 	}
+}
+
+// SetVerifier overrides the asset verifier, primarily for custom deployments and tests.
+func (h *Handler) SetVerifier(v assetVerifier) {
+	h.verifier = v
 }
 
 // SetExecutor 设置执行器
@@ -659,17 +676,42 @@ func (h *Handler) handleVerify(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, http.StatusBadRequest, "missing_assets", "assets must be provided", nil)
 		return
 	}
+	if len(req.Assets) > maxVerifyAssets {
+		h.writeError(w, http.StatusBadRequest, "too_many_assets", "at most 1000 assets can be verified per request", nil)
+		return
+	}
+	if h.verifier == nil {
+		h.writeError(w, http.StatusServiceUnavailable, "verifier_not_available", "asset verifier is not configured", nil)
+		return
+	}
 
-	// TODO: Integrate with PortVerifier for actual verification
-	// For now, return placeholder response
-	results := make([]VerifyResultResponse, len(req.Assets))
+	assets := make([]*model.Asset, len(req.Assets))
 	for i, a := range req.Assets {
-		results[i] = VerifyResultResponse{
-			IP:       a.IP,
-			Port:     a.Port,
-			Verified: true, // Placeholder
-			Status:   "open",
+		if net.ParseIP(a.IP) == nil || a.Port < 1 || a.Port > 65535 {
+			h.writeError(w, http.StatusBadRequest, "invalid_asset", "each asset must contain a valid IP address and port (1-65535)", map[string]interface{}{"index": i})
+			return
 		}
+		assets[i] = &model.Asset{IP: a.IP, Port: a.Port}
+	}
+
+	verifiedAssets := h.verifier.VerifyBatch(r.Context(), assets)
+	results := make([]VerifyResultResponse, 0, len(verifiedAssets))
+	for _, asset := range verifiedAssets {
+		if asset == nil || asset.Verification == nil {
+			continue
+		}
+		verification := asset.Verification
+		results = append(results, VerifyResultResponse{
+			IP:             asset.IP,
+			Port:           asset.Port,
+			Verified:       verification.Status == string(verifier.StatusOpen),
+			Status:         verification.Status,
+			Confidence:     verification.Confidence,
+			ResponseTimeMs: verification.ResponseTimeMs,
+			Service:        verification.Service,
+			Version:        verification.Version,
+			VerifiedAt:     verification.VerifiedAt,
+		})
 	}
 
 	h.writeSuccess(w, map[string]interface{}{

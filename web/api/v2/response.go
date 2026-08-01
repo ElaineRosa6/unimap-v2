@@ -1,6 +1,8 @@
 package v2
 
 import (
+	"time"
+
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/executor"
 	"github.com/ElaineRosa6/unimap-v2/internal/processor"
@@ -157,10 +159,15 @@ type VerifyAssetRequest struct {
 
 // VerifyResultResponse represents verification result for an asset
 type VerifyResultResponse struct {
-	IP       string `json:"ip"`
-	Port     int    `json:"port"`
-	Verified bool   `json:"verified"`
-	Status   string `json:"status"`
+	IP             string    `json:"ip"`
+	Port           int       `json:"port"`
+	Verified       bool      `json:"verified"`
+	Status         string    `json:"status"`
+	Confidence     float64   `json:"confidence"`
+	ResponseTimeMs int64     `json:"response_time_ms"`
+	Service        string    `json:"service,omitempty"`
+	Version        string    `json:"version,omitempty"`
+	VerifiedAt     time.Time `json:"verified_at"`
 }
 
 // AuthStatusResponse represents authentication status for an engine
