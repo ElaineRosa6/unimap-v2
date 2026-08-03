@@ -27,3 +27,14 @@
 - auth/middleware.go:14 "硬编码凭据"：context key 字符串常量，误报。
 - skills/unimap-cyber-recon 路由不匹配：skills 目录已删除，发现失效。
 - .env.example / *_test.go "密钥"：占位符与测试夹具，误报。
+
+## 部署状态（2026-08-04 晚）
+
+- 提交：3e59d26（main），含本记录与 MEMORY.md 索引行。
+- 无运行实例可部署：腾讯云 132.232.231.41 无 unimap-v2 进程/容器/目录；
+  RackNerd 23.95.165.223:10087 不可达（连接超时）；memory 无部署记录。
+  修复将在下次构建/部署时生效。
+- 部署前复测：`go test ./...` 全绿（0 失败）。
+  备注：满并发跑全量时 TestQueryCache（internal/service）曾偶发失败一次，
+  单跑连续 5 次通过、随后全量复跑全绿——既有的负载敏感问题（查询超时参数为毫秒级），
+  与本次 cacheKey 修复无关。
