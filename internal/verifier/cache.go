@@ -1,6 +1,7 @@
 package verifier
 
 import (
+	"strconv"
 	"sync"
 	"time"
 
@@ -83,5 +84,5 @@ func (c *VerificationCache) Size() int {
 }
 
 func cacheKey(ip string, port int) string {
-	return ip + ":" + string(rune(port))
+	return ip + ":" + strconv.Itoa(port)
 }

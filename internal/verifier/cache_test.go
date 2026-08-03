@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
 	"github.com/ElaineRosa6/unimap-v2/internal/verifier"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestVerificationCache_SetAndGet(t *testing.T) {
@@ -65,4 +65,23 @@ func TestPortVerifier_DefaultConfig(t *testing.T) {
 
 	assert.Equal(t, verifier.StrategyFull, v.Mode)
 	assert.Equal(t, 100, v.Concurrency)
+}
+
+func TestVerificationCache_DistinctPortsNoKeyCollision(t *testing.T) {
+	cache := verifier.NewVerificationCache(1 * time.Hour)
+
+	// Ports in the UTF-16 surrogate range (55296-57343) used to collide:
+	// cacheKey encoded the port as string(rune(port)), and surrogate runes
+	// are invalid UTF-8, so every one of them became U+FFFD. Different
+	// ports then shared a single cache entry (cross-port cache poisoning).
+	cache.Set("1.2.3.4", 55296, &model.Verification{Status: "open"})
+	cache.Set("1.2.3.4", 55297, &model.Verification{Status: "closed"})
+
+	gotA, foundA := cache.Get("1.2.3.4", 55296)
+	gotB, foundB := cache.Get("1.2.3.4", 55297)
+	assert.True(t, foundA)
+	assert.True(t, foundB)
+	assert.Equal(t, "open", gotA.Status)
+	assert.Equal(t, "closed", gotB.Status)
+	assert.Equal(t, 2, cache.Size())
 }
