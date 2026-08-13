@@ -80,3 +80,4 @@ web/
 - [Optimization Plan](project_optimization.md) — 7-phase plan: safety fix -> engine unification -> UQL -> AI routing -> reliability -> orchestrator -> API
 - [Audit Closure 2026-07-23](audit_closure_20260723.md) — 全量复核：测试通过，路由存在且受 API key 保护
 - [Audit Fix 2026-08-04](audit_fix_cachekey_20260804.md) — verifier cacheKey 端口碰撞修复（string(rune(port)) → strconv.Itoa）+ 回归测试
+- [Audit Push 2026-08-05](audit_push_20260805.md) — main 已推送远端（含 cacheKey 修复），ahead 清零
