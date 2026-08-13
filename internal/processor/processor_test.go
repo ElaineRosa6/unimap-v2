@@ -249,7 +249,6 @@ func TestProcess_ErrorResults(t *testing.T) {
 func TestProcess_MergeInfo(t *testing.T) {
 	p := NewResultProcessor()
 
-	now := time.Now()
 	results := []*EngineRawResult{
 		{
 			Engine: "fofa",
@@ -305,7 +304,7 @@ func TestProcess_MergeInfo(t *testing.T) {
 	if asset.SourceCount != 2 {
 		t.Errorf("expected source count 2, got %d", asset.SourceCount)
 	}
-	if asset.FirstSeen.IsZero() || asset.FirstSeen.After(now) {
+	if asset.FirstSeen.IsZero() || asset.FirstSeen.After(time.Now()) {
 		t.Errorf("expected valid first_seen time, got %v", asset.FirstSeen)
 	}
 }
