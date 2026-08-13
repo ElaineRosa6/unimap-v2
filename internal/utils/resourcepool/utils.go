@@ -36,7 +36,7 @@ func WithTimeout(pool *Pool, timeout time.Duration) (Resource, error) {
 		resource Resource
 		err      error
 	})
-	
+
 	go func() {
 		resource, err := pool.Acquire()
 		resultCh <- struct {
@@ -44,7 +44,7 @@ func WithTimeout(pool *Pool, timeout time.Duration) (Resource, error) {
 			err      error
 		}{resource, err}
 	}()
-	
+
 	select {
 	case result := <-resultCh:
 		return result.resource, result.err

@@ -21,10 +21,10 @@ type ToolStatus struct {
 
 // InstallationReport is the result of CheckInstallation.
 type InstallationReport struct {
-	Tools         []ToolStatus `json:"tools"`
-	InstalledCount int         `json:"installed_count"`
-	TotalCount     int         `json:"total_count"`
-	AllInstalled   bool        `json:"all_installed"`
+	Tools          []ToolStatus `json:"tools"`
+	InstalledCount int          `json:"installed_count"`
+	TotalCount     int          `json:"total_count"`
+	AllInstalled   bool         `json:"all_installed"`
 }
 
 // allTools is the canonical list of supported PD tools.

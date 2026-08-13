@@ -3,8 +3,8 @@ package engine_test
 import (
 	"testing"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestEngineRegistry_RegisterAndGet(t *testing.T) {

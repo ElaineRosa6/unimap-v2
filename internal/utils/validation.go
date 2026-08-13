@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/microcosm-cc/bluemonday"
 	unierror "github.com/ElaineRosa6/unimap-v2/internal/error"
+	"github.com/microcosm-cc/bluemonday"
 )
 
 // ValidationError 验证错误

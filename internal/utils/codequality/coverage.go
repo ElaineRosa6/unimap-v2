@@ -13,14 +13,14 @@ import (
 
 // CoverageReport 测试覆盖率报告
 type CoverageReport struct {
-	FilePath    string
-	Coverage    float64
-	Functions   int
-	CoveredFunc int
-	Branches    int
+	FilePath      string
+	Coverage      float64
+	Functions     int
+	CoveredFunc   int
+	Branches      int
 	CoveredBranch int
-	Lines       int
-	CoveredLine int
+	Lines         int
+	CoveredLine   int
 }
 
 // CoverageAnalyzer 覆盖率分析器
@@ -82,7 +82,7 @@ func (ca *CoverageAnalyzer) analyzeCoverage(coverageFile string) ([]*CoverageRep
 
 	reports := make([]*CoverageReport, 0)
 	lines := strings.Split(string(data), "\n")
-	
+
 	currentReport := &CoverageReport{}
 	inFileSection := false
 
@@ -184,13 +184,13 @@ func (ca *CoverageAnalyzer) GetCoverageSummary(reports []*CoverageReport) map[st
 	}
 
 	return map[string]interface{}{
-		"total_files":           len(reports),
-		"total_lines":           totalLines,
-		"covered_lines":         totalCovered,
-		"line_coverage":         lineCoverage,
-		"total_branches":        totalBranches,
-		"covered_branches":      totalCoveredBranches,
-		"branch_coverage":       branchCoverage,
+		"total_files":      len(reports),
+		"total_lines":      totalLines,
+		"covered_lines":    totalCovered,
+		"line_coverage":    lineCoverage,
+		"total_branches":   totalBranches,
+		"covered_branches": totalCoveredBranches,
+		"branch_coverage":  branchCoverage,
 	}
 }
 
@@ -215,7 +215,7 @@ func (ca *CoverageAnalyzer) GenerateHTMLReport(coverageFile, outputDir string) e
 // GenerateJSONReport 生成JSON覆盖率报告
 func (ca *CoverageAnalyzer) GenerateJSONReport(reports []*CoverageReport, outputFile string) error {
 	summary := ca.GetCoverageSummary(reports)
-	
+
 	report := map[string]interface{}{
 		"summary": summary,
 		"details": reports,

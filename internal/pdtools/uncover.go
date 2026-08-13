@@ -27,11 +27,11 @@ type UncoverEntry struct {
 
 // UncoverOptions uncover 选项
 type UncoverOptions struct {
-	Engines  []string // 搜索引擎: shodan, censys, fofa, quake, hunter
-	Limit    int      // 结果数量限制
-	Timeout  int      // 超时秒数
-	Retries  int      // 重试次数
-	Proxy    string   // 代理
+	Engines []string // 搜索引擎: shodan, censys, fofa, quake, hunter
+	Limit   int      // 结果数量限制
+	Timeout int      // 超时秒数
+	Retries int      // 重试次数
+	Proxy   string   // 代理
 }
 
 // RunUncover 运行 uncover 进行暴露资产搜索

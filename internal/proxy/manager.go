@@ -12,8 +12,8 @@ type Config struct {
 	Enabled bool              `yaml:"enabled"`
 	HTTP    string            `yaml:"http"`
 	SOCKS5  string            `yaml:"socks5"`
-	Engines map[string]string `yaml:"engines"`  // 按引擎分别配置
-	PDTools map[string]string `yaml:"pdtools"`  // 按工具分别配置
+	Engines map[string]string `yaml:"engines"` // 按引擎分别配置
+	PDTools map[string]string `yaml:"pdtools"` // 按工具分别配置
 }
 
 // Manager 代理管理器

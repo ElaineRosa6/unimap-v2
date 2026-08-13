@@ -21,41 +21,41 @@ type ObjectPool interface {
 
 // PoolStats 对象池统计信息
 type PoolStats struct {
-	TotalObjects     int           // 总对象数
-	ActiveObjects    int           // 活跃对象数
-	IdleObjects      int           // 空闲对象数
-	AcquireCount     int64         // 获取次数
-	ReleaseCount     int64         // 释放次数
-	WaitCount        int64         // 等待次数
-	MaxWaitTime      time.Duration // 最大等待时间
-	TotalWaitTime    time.Duration // 总等待时间
-	AverageWaitTime  time.Duration // 平均等待时间
+	TotalObjects    int           // 总对象数
+	ActiveObjects   int           // 活跃对象数
+	IdleObjects     int           // 空闲对象数
+	AcquireCount    int64         // 获取次数
+	ReleaseCount    int64         // 释放次数
+	WaitCount       int64         // 等待次数
+	MaxWaitTime     time.Duration // 最大等待时间
+	TotalWaitTime   time.Duration // 总等待时间
+	AverageWaitTime time.Duration // 平均等待时间
 }
 
 // Config 对象池配置
 type Config struct {
-	MaxSize           int           // 最大对象数
-	InitialSize       int           // 初始对象数
-	MaxWaitTime       time.Duration // 最大等待时间
-	ObjectFactory     func() (interface{}, error) // 对象工厂函数
-	ObjectValidator   func(interface{}) bool      // 对象验证函数
-	ObjectDestroyer   func(interface{})           // 对象销毁函数
+	MaxSize         int                         // 最大对象数
+	InitialSize     int                         // 初始对象数
+	MaxWaitTime     time.Duration               // 最大等待时间
+	ObjectFactory   func() (interface{}, error) // 对象工厂函数
+	ObjectValidator func(interface{}) bool      // 对象验证函数
+	ObjectDestroyer func(interface{})           // 对象销毁函数
 }
 
 // SimpleObjectPool 简单对象池实现
 type SimpleObjectPool struct {
-	config         Config
-	pool           chan interface{}
-	mutex          sync.Mutex
-	stats          PoolStats
-	totalObjects   int
-	activeObjects  int
-	closed         bool
+	config        Config
+	pool          chan interface{}
+	mutex         sync.Mutex
+	stats         PoolStats
+	totalObjects  int
+	activeObjects int
+	closed        bool
 }
 
 // NewSimpleObjectPool 创建简单对象池
 func NewSimpleObjectPool(config Config) ObjectPool {
-	if config.MaxSize<= 0 {
+	if config.MaxSize <= 0 {
 		config.MaxSize = 10
 	}
 	if config.InitialSize <= 0 {
@@ -89,7 +89,7 @@ func NewSimpleObjectPool(config Config) ObjectPool {
 	}
 
 	// 预创建初始对象
-	for i := 0; i< config.InitialSize; i++ {
+	for i := 0; i < config.InitialSize; i++ {
 		obj, err := config.ObjectFactory()
 		if err != nil {
 			logger.Warnf("Failed to create initial object: %v", err)
@@ -109,7 +109,7 @@ func (p *SimpleObjectPool) Acquire() (interface{}, error) {
 	}
 
 	startTime := time.Now()
-	
+
 	select {
 	case obj := <-p.pool:
 		p.mutex.Lock()
@@ -135,7 +135,7 @@ func (p *SimpleObjectPool) Acquire() (interface{}, error) {
 	default:
 		// 池为空，尝试创建新对象
 		p.mutex.Lock()
-		if p.totalObjects< p.config.MaxSize {
+		if p.totalObjects < p.config.MaxSize {
 			p.mutex.Unlock()
 			return p.createNewObject()
 		}
@@ -153,7 +153,7 @@ func (p *SimpleObjectPool) Acquire() (interface{}, error) {
 			p.activeObjects++
 			p.stats.AcquireCount++
 			p.stats.TotalWaitTime += waitTime
-			if waitTime >p.stats.MaxWaitTime {
+			if waitTime > p.stats.MaxWaitTime {
 				p.stats.MaxWaitTime = waitTime
 			}
 			p.mutex.Unlock()
@@ -170,7 +170,7 @@ func (p *SimpleObjectPool) Acquire() (interface{}, error) {
 
 			return p.createNewObject()
 
-		case<-time.After(p.config.MaxWaitTime):
+		case <-time.After(p.config.MaxWaitTime):
 			p.mutex.Lock()
 			p.stats.WaitCount++
 			p.mutex.Unlock()

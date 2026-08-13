@@ -13,12 +13,12 @@ import (
 
 // ComplexityMetrics 代码复杂度指标
 type ComplexityMetrics struct {
-	FilePath       string
-	TotalFunctions int
-	HighComplexity int
+	FilePath          string
+	TotalFunctions    int
+	HighComplexity    int
 	AverageComplexity float64
-	MaxComplexity  int
-	Issues         []ComplexityIssue
+	MaxComplexity     int
+	Issues            []ComplexityIssue
 }
 
 // ComplexityIssue 复杂度问题
@@ -71,18 +71,18 @@ func (ca *ComplexityAnalyzer) AnalyzeFile(filePath string) (*ComplexityMetrics, 
 		if fn, ok := n.(*ast.FuncDecl); ok {
 			metrics.TotalFunctions++
 			complexity := ca.calculateComplexity(fn)
-			
+
 			if complexity > 0 {
 				metrics.AverageComplexity += float64(complexity)
-				
+
 				if complexity > metrics.MaxComplexity {
 					metrics.MaxComplexity = complexity
 				}
-				
+
 				// 检查是否超过阈值
 				if complexity >= ca.thresholds["high"] {
 					metrics.HighComplexity++
-					
+
 					severity := "low"
 					if complexity >= ca.thresholds["critical"] {
 						severity = "critical"
@@ -91,7 +91,7 @@ func (ca *ComplexityAnalyzer) AnalyzeFile(filePath string) (*ComplexityMetrics, 
 					} else if complexity >= ca.thresholds["medium"] {
 						severity = "medium"
 					}
-					
+
 					metrics.Issues = append(metrics.Issues, ComplexityIssue{
 						FunctionName: fn.Name.Name,
 						Line:         fset.Position(fn.Pos()).Line,
@@ -202,7 +202,7 @@ func (ca *ComplexityAnalyzer) GetSummary(metricsList []*ComplexityMetrics) map[s
 		totalHighComplexity += metrics.HighComplexity
 		totalIssues += len(metrics.Issues)
 		totalComplexity += metrics.AverageComplexity * float64(metrics.TotalFunctions)
-		
+
 		if metrics.MaxComplexity > maxComplexity {
 			maxComplexity = metrics.MaxComplexity
 		}

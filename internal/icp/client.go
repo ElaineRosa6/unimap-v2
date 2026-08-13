@@ -30,12 +30,12 @@ type QueryRequest struct {
 
 // QueryResponse ICP 查询响应
 type QueryResponse struct {
-	Domain    string `json:"domain"`
-	ICPNumber string `json:"icp_number"` // 备案号
+	Domain      string `json:"domain"`
+	ICPNumber   string `json:"icp_number"`   // 备案号
 	CompanyName string `json:"company_name"` // 单位名称
 	CompanyType string `json:"company_type"` // 单位性质
-	UpdateTime  string `json:"update_time"` // 审核时间
-	Status      string `json:"status"` // 备案状态
+	UpdateTime  string `json:"update_time"`  // 审核时间
+	Status      string `json:"status"`       // 备案状态
 }
 
 // Client ICP 查询客户端
@@ -58,7 +58,7 @@ func NewClient(config Config) *Client {
 		}).DialContext,
 		MaxIdleConns:          10,
 		IdleConnTimeout:       90 * time.Second,
-		TLSHandshakeTimeout:  10 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
 		ResponseHeaderTimeout: 10 * time.Second,
 	}
 

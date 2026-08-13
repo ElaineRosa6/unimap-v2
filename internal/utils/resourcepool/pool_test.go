@@ -15,14 +15,14 @@ type mockResource struct {
 	closed   bool
 }
 
-func (m *mockResource) ID() string                { return m.id }
-func (m *mockResource) Validate() bool            { return m.valid }
+func (m *mockResource) ID() string     { return m.id }
+func (m *mockResource) Validate() bool { return m.valid }
 func (m *mockResource) Close() error {
 	m.closed = true
 	return nil
 }
-func (m *mockResource) LastUsed() time.Time       { return m.lastUsed }
-func (m *mockResource) SetLastUsed(t time.Time)   { m.lastUsed = t }
+func (m *mockResource) LastUsed() time.Time     { return m.lastUsed }
+func (m *mockResource) SetLastUsed(t time.Time) { m.lastUsed = t }
 
 // mockFactory creates mock resources
 type mockFactory struct {

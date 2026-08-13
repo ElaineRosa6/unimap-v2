@@ -43,12 +43,12 @@ type ProtocolProbe struct {
 
 // PortVerifier verifies port liveness and identifies protocols
 type PortVerifier struct {
-	Mode            VerificationStrategy
-	ConnectTimeout  time.Duration
-	ReadTimeout     time.Duration
-	Concurrency     int
-	RateLimit       time.Duration
-	Probes          []ProtocolProbe
+	Mode           VerificationStrategy
+	ConnectTimeout time.Duration
+	ReadTimeout    time.Duration
+	Concurrency    int
+	RateLimit      time.Duration
+	Probes         []ProtocolProbe
 }
 
 // NewPortVerifier creates a new port verifier
@@ -59,7 +59,7 @@ func NewPortVerifier(opts ...func(*PortVerifier)) *PortVerifier {
 		ReadTimeout:    3 * time.Second,
 		Concurrency:    100,
 		RateLimit:      10 * time.Millisecond,
-		Probes:        DefaultProbes(),
+		Probes:         DefaultProbes(),
 	}
 
 	for _, opt := range opts {

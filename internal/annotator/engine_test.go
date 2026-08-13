@@ -4,13 +4,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/ElaineRosa6/unimap-v2/internal/annotator"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestAnnotationEngine_Annotate(t *testing.T) {
- eng := annotator.NewAnnotationEngine()
+	eng := annotator.NewAnnotationEngine()
 
 	asset := &model.Asset{
 		IP:           "1.2.3.4",
@@ -45,7 +45,7 @@ func TestAnnotationEngine_RiskAnnotation(t *testing.T) {
 		},
 	}
 
- result := eng.Annotate(asset)
+	result := eng.Annotate(asset)
 
 	assert.Equal(t, "critical", result.Annotations.RiskLevel)
 	assert.Contains(t, result.Annotations.RiskFactors, "exposed_database_service")
@@ -59,7 +59,7 @@ func TestAnnotationEngine_Freshness(t *testing.T) {
 		VerifiedTime: time.Now(),
 	}
 
- result := eng.Annotate(asset)
+	result := eng.Annotate(asset)
 
- assert.True(t, result.Annotations.Freshness >= 0.8)
+	assert.True(t, result.Annotations.Freshness >= 0.8)
 }

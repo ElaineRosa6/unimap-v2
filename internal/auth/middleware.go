@@ -10,7 +10,7 @@ import (
 type contextKey string
 
 const (
-	APIKeyIDKey         contextKey = "api_key_id"
+	APIKeyIDKey          contextKey = "api_key_id"
 	APIKeyPermissionsKey contextKey = "api_key_permissions"
 )
 

@@ -10,21 +10,21 @@ import (
 type ReleaseStrategy string
 
 const (
-	StrategyStable      ReleaseStrategy = "stable"
-	StrategyCanary      ReleaseStrategy = "canary"
-	StrategyBlueGreen   ReleaseStrategy = "blue_green"
-	StrategyRollout     ReleaseStrategy = "rollout"
+	StrategyStable    ReleaseStrategy = "stable"
+	StrategyCanary    ReleaseStrategy = "canary"
+	StrategyBlueGreen ReleaseStrategy = "blue_green"
+	StrategyRollout   ReleaseStrategy = "rollout"
 )
 
 // Version represents a deployed version.
 type Version struct {
-	ID          string    `json:"id"`
-	Name        string    `json:"name"`
-	StartTime   time.Time `json:"start_time"`
-	HealthScore float64   `json:"health_score"`
-	RequestCount int64    `json:"request_count"`
-	ErrorCount  int64     `json:"error_count"`
-	IsStable    bool      `json:"is_stable"`
+	ID           string    `json:"id"`
+	Name         string    `json:"name"`
+	StartTime    time.Time `json:"start_time"`
+	HealthScore  float64   `json:"health_score"`
+	RequestCount int64     `json:"request_count"`
+	ErrorCount   int64     `json:"error_count"`
+	IsStable     bool      `json:"is_stable"`
 }
 
 // CanaryConfig holds canary release configuration.
@@ -38,15 +38,15 @@ type CanaryConfig struct {
 
 // Manager handles gray release traffic routing.
 type Manager struct {
-	mu              sync.RWMutex
-	enabled         bool
-	strategy        ReleaseStrategy
-	stableVersion   *Version
-	canaryVersion   *Version
-	canaryPercent   int           // 0-100 percent of traffic to canary
-	config          *CanaryConfig
-	metricsMu       sync.RWMutex
-	versionMetrics  map[string]*VersionMetrics
+	mu             sync.RWMutex
+	enabled        bool
+	strategy       ReleaseStrategy
+	stableVersion  *Version
+	canaryVersion  *Version
+	canaryPercent  int // 0-100 percent of traffic to canary
+	config         *CanaryConfig
+	metricsMu      sync.RWMutex
+	versionMetrics map[string]*VersionMetrics
 }
 
 // VersionMetrics tracks per-version metrics.
@@ -62,7 +62,7 @@ type VersionMetrics struct {
 // NewManager creates a new gray release manager.
 func NewManager(config *CanaryConfig) *Manager {
 	m := &Manager{
-		strategy: StrategyStable,
+		strategy:       StrategyStable,
 		versionMetrics: make(map[string]*VersionMetrics),
 	}
 	if config != nil {

@@ -65,10 +65,10 @@ func TestProcess_ReliabilityLevels(t *testing.T) {
 
 	// Test different source counts
 	tests := []struct {
-		name           string
-		sourceCount    int
-		verified       bool
-		expectedLevel  ReliabilityLevel
+		name          string
+		sourceCount   int
+		verified      bool
+		expectedLevel ReliabilityLevel
 	}{
 		{"single source, not verified", 1, false, ReliabilityL0},
 		{"single source, verified", 1, true, ReliabilityL1},
@@ -232,8 +232,8 @@ func TestProcess_ErrorResults(t *testing.T) {
 			Duration: 100,
 		},
 		{
-			Engine: "hunter",
-			Error:  fmt.Errorf("connection refused"),
+			Engine:   "hunter",
+			Error:    fmt.Errorf("connection refused"),
 			Duration: 50,
 		},
 	}

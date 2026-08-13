@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/redis/go-redis/v9"
 	"github.com/ElaineRosa6/unimap-v2/internal/logger"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/redis/go-redis/v9"
 )
 
 // QueryCache 查询缓存接口

@@ -229,20 +229,20 @@ func TestGetSummary(t *testing.T) {
 	t.Run("aggregates metrics", func(t *testing.T) {
 		metrics := []*ComplexityMetrics{
 			{
-				FilePath:        "a.go",
-				TotalFunctions:  2,
-				HighComplexity:  1,
+				FilePath:          "a.go",
+				TotalFunctions:    2,
+				HighComplexity:    1,
 				AverageComplexity: 5.0,
-				MaxComplexity:   10,
-				Issues:          []ComplexityIssue{{Severity: "high"}},
+				MaxComplexity:     10,
+				Issues:            []ComplexityIssue{{Severity: "high"}},
 			},
 			{
-				FilePath:        "b.go",
-				TotalFunctions:  3,
-				HighComplexity:  2,
+				FilePath:          "b.go",
+				TotalFunctions:    3,
+				HighComplexity:    2,
 				AverageComplexity: 3.0,
-				MaxComplexity:   8,
-				Issues:          []ComplexityIssue{{Severity: "medium"}, {Severity: "low"}},
+				MaxComplexity:     8,
+				Issues:            []ComplexityIssue{{Severity: "medium"}, {Severity: "low"}},
 			},
 		}
 
@@ -290,17 +290,17 @@ func TestGetCoverageSummary(t *testing.T) {
 	t.Run("aggregates coverage", func(t *testing.T) {
 		reports := []*CoverageReport{
 			{
-				FilePath:    "a.go",
-				Lines:       100,
-				CoveredLine: 80,
-				Branches:    20,
+				FilePath:      "a.go",
+				Lines:         100,
+				CoveredLine:   80,
+				Branches:      20,
 				CoveredBranch: 10,
 			},
 			{
-				FilePath:    "b.go",
-				Lines:       50,
-				CoveredLine: 25,
-				Branches:    10,
+				FilePath:      "b.go",
+				Lines:         50,
+				CoveredLine:   25,
+				Branches:      10,
 				CoveredBranch: 5,
 			},
 		}

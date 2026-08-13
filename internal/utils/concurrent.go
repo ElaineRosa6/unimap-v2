@@ -8,7 +8,7 @@ import (
 )
 
 type WorkerPool struct {
-	workers    int
+	workers   int
 	tasks     chan func() error
 	errChan   chan error
 	wg        sync.WaitGroup
@@ -33,8 +33,8 @@ func NewWorkerPool(workers int, bufferSize int) *WorkerPool {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	return &WorkerPool{
-		workers:  workers,
-		tasks:    make(chan func() error, bufferSize),
+		workers: workers,
+		tasks:   make(chan func() error, bufferSize),
 		errChan: make(chan error, bufferSize),
 		ctx:     ctx,
 		cancel:  cancel,
@@ -153,10 +153,10 @@ func (p *WorkerPool) Stats() WorkerPoolStats {
 	defer p.mu.RUnlock()
 
 	return WorkerPoolStats{
-		Workers:  p.workers,
-		Active:   int(atomic.LoadInt32(&p.active)),
+		Workers:   p.workers,
+		Active:    int(atomic.LoadInt32(&p.active)),
 		Completed: int(atomic.LoadInt32(&p.completed)),
-		Failed:   int(atomic.LoadInt32(&p.failed)),
+		Failed:    int(atomic.LoadInt32(&p.failed)),
 	}
 }
 
@@ -168,19 +168,19 @@ type WorkerPoolStats struct {
 }
 
 type RateLimiter struct {
-	mu       sync.Mutex
-	tokens   int
-	max      int
-	refillMs int64
+	mu         sync.Mutex
+	tokens     int
+	max        int
+	refillMs   int64
 	lastRefill int64
 }
 
 func NewRateLimiter(maxRequests int, refillMs int64) *RateLimiter {
 	return &RateLimiter{
-		tokens:      maxRequests,
-		max:         maxRequests,
-		refillMs:    refillMs,
-		lastRefill:  nowMs(),
+		tokens:     maxRequests,
+		max:        maxRequests,
+		refillMs:   refillMs,
+		lastRefill: nowMs(),
 	}
 }
 

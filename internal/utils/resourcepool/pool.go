@@ -11,16 +11,16 @@ import (
 type Resource interface {
 	// ID 返回资源唯一标识
 	ID() string
-	
+
 	// Validate 验证资源是否有效
 	Validate() bool
-	
+
 	// Close 关闭资源
 	Close() error
-	
+
 	// LastUsed 返回最后使用时间
 	LastUsed() time.Time
-	
+
 	// SetLastUsed 设置最后使用时间
 	SetLastUsed(time.Time)
 }
@@ -29,19 +29,19 @@ type Resource interface {
 type PoolConfig struct {
 	// MaxSize 最大资源数量
 	MaxSize int
-	
+
 	// MinSize 最小资源数量
 	MinSize int
-	
+
 	// MaxIdleTime 最大空闲时间
 	MaxIdleTime time.Duration
-	
+
 	// ValidateInterval 验证间隔
 	ValidateInterval time.Duration
-	
+
 	// CreateTimeout 创建超时时间
 	CreateTimeout time.Duration
-	
+
 	// Name 资源池名称
 	Name string
 }
@@ -50,23 +50,23 @@ type PoolConfig struct {
 type ResourceFactory interface {
 	// Create 创建新资源
 	Create() (Resource, error)
-	
+
 	// Validate 验证资源有效性
 	Validate(resource Resource) bool
 }
 
 // Pool 资源池
 type Pool struct {
-	config     PoolConfig
-	factory    ResourceFactory
-	resources  chan Resource
-	inUse      map[string]Resource
-	mutex      sync.RWMutex
-	closed     bool
-	metrics    *PoolMetrics
-	cleanupTicker *time.Ticker
+	config         PoolConfig
+	factory        ResourceFactory
+	resources      chan Resource
+	inUse          map[string]Resource
+	mutex          sync.RWMutex
+	closed         bool
+	metrics        *PoolMetrics
+	cleanupTicker  *time.Ticker
 	validateTicker *time.Ticker
-	stopChan   chan struct{}
+	stopChan       chan struct{}
 }
 
 // PoolMetrics 资源池指标
@@ -98,22 +98,22 @@ func NewPool(config PoolConfig, factory ResourceFactory) *Pool {
 	if config.Name == "" {
 		config.Name = "resource-pool"
 	}
-	
+
 	pool := &Pool{
-		config:     config,
-		factory:    factory,
-		resources:  make(chan Resource, config.MaxSize),
-		inUse:      make(map[string]Resource),
-		metrics:    &PoolMetrics{},
-		stopChan:   make(chan struct{}),
+		config:    config,
+		factory:   factory,
+		resources: make(chan Resource, config.MaxSize),
+		inUse:     make(map[string]Resource),
+		metrics:   &PoolMetrics{},
+		stopChan:  make(chan struct{}),
 	}
-	
+
 	// 预创建最小数量的资源
 	pool.precreateResources()
-	
+
 	// 启动清理和验证任务
 	pool.startMaintenance()
-	
+
 	return pool
 }
 
@@ -274,7 +274,7 @@ func (p *Pool) Close() {
 func (p *Pool) GetMetrics() *PoolMetrics {
 	p.mutex.RLock()
 	defer p.mutex.RUnlock()
-	
+
 	return &PoolMetrics{
 		TotalCreated:   p.metrics.TotalCreated,
 		TotalDestroyed: p.metrics.TotalDestroyed,
@@ -288,20 +288,20 @@ func (p *Pool) GetMetrics() *PoolMetrics {
 func (p *Pool) GetStats() map[string]interface{} {
 	p.mutex.RLock()
 	defer p.mutex.RUnlock()
-	
+
 	return map[string]interface{}{
-		"name":               p.config.Name,
-		"max_size":           p.config.MaxSize,
-		"min_size":           p.config.MinSize,
-		"available":          len(p.resources),
-		"in_use":             len(p.inUse),
-		"total":              len(p.resources) + len(p.inUse),
-		"closed":             p.closed,
-		"total_created":      p.metrics.TotalCreated,
-		"total_destroyed":    p.metrics.TotalDestroyed,
-		"total_acquired":     p.metrics.TotalAcquired,
-		"total_released":     p.metrics.TotalReleased,
-		"total_errors":       p.metrics.TotalErrors,
+		"name":            p.config.Name,
+		"max_size":        p.config.MaxSize,
+		"min_size":        p.config.MinSize,
+		"available":       len(p.resources),
+		"in_use":          len(p.inUse),
+		"total":           len(p.resources) + len(p.inUse),
+		"closed":          p.closed,
+		"total_created":   p.metrics.TotalCreated,
+		"total_destroyed": p.metrics.TotalDestroyed,
+		"total_acquired":  p.metrics.TotalAcquired,
+		"total_released":  p.metrics.TotalReleased,
+		"total_errors":    p.metrics.TotalErrors,
 	}
 }
 
@@ -309,7 +309,7 @@ func (p *Pool) GetStats() map[string]interface{} {
 func (p *Pool) getCurrentSize() int {
 	p.mutex.RLock()
 	defer p.mutex.RUnlock()
-	
+
 	return len(p.resources) + len(p.inUse)
 }
 
@@ -327,7 +327,7 @@ func (p *Pool) startMaintenance() {
 			}
 		}
 	}()
-	
+
 	// 验证资源有效性
 	p.validateTicker = time.NewTicker(p.config.ValidateInterval)
 	go func() {

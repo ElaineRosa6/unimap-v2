@@ -123,10 +123,10 @@ type RiskAnnotator struct {
 
 // RiskRule defines a risk assessment rule
 type RiskRule struct {
-	Name        string
-	Condition   func(asset *model.Asset) bool
-	RiskLevel   string
-	RiskFactor  string
+	Name       string
+	Condition  func(asset *model.Asset) bool
+	RiskLevel  string
+	RiskFactor string
 }
 
 // NewRiskAnnotator creates a new risk annotator

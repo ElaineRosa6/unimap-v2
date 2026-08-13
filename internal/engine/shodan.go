@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/go-resty/resty/v2"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/go-resty/resty/v2"
 )
 
 type ShodanAdapter struct {
@@ -27,14 +27,14 @@ func NewShodanAdapter(apiKey string) *ShodanAdapter {
 			QuerySyntax: `Supports: ip, port, hostname, os, org, isp, country, city, net, product, version, vuln, http.title, http.html, http.server, ssl, etc.
 Examples: port:80, country:CN, hostname:example.com, http.title:"login", product:nginx`,
 			RateLimit: RateLimitConfig{
-				QPS:              1,
+				QPS:               1,
 				RequestsPerMinute: 5,
-				RequestsPerDay:   100,
+				RequestsPerDay:    100,
 			},
 			CostModel: CostModel{
-				CostPerQuery:  1.0,
-				CostPerAsset:  0.01,
-				FreeQuota:     100,
+				CostPerQuery: 1.0,
+				CostPerAsset: 0.01,
+				FreeQuota:    100,
 			},
 			Enabled: true,
 		},
@@ -53,14 +53,14 @@ func (s *ShodanAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
 		Name: "Shodan",
 		QuerySyntax: QuerySyntaxInfo{
-			Operators:      `ip, port, hostname, os, org, isp, country, city, net, product, version, vuln, http.title, http.html, http.server, http.status, ssl, before, after`,
-			FieldFormat:    `filter:value`,
-			ExampleSimple:  `port:80`,
+			Operators:       `ip, port, hostname, os, org, isp, country, city, net, product, version, vuln, http.title, http.html, http.server, http.status, ssl, before, after`,
+			FieldFormat:     `filter:value`,
+			ExampleSimple:   `port:80`,
 			ExampleCombined: `port:80 country:US http.title:"login"`,
-			Notes:          "Shodan uses filter:value syntax, supports logical operators (AND implicit, OR), negation (-), wildcards (*)",
+			Notes:           "Shodan uses filter:value syntax, supports logical operators (AND implicit, OR), negation (-), wildcards (*)",
 		},
 		SupportedFields: []string{"ip", "port", "hostname", "os", "org", "isp", "country", "city", "net", "product", "version", "vuln", "http.title", "http.html", "http.server", "http.status", "ssl.cert.subject", "ssl.cert.issuer"},
-		Strengths:      []string{"Comprehensive port scanning data", "Service fingerprinting", "Vulnerability detection (vuln filter)", "SSL certificate search", "Internet-wide scanning"},
+		Strengths:       []string{"Comprehensive port scanning data", "Service fingerprinting", "Vulnerability detection (vuln filter)", "SSL certificate search", "Internet-wide scanning"},
 		RateLimit:       s.meta.RateLimit,
 		CostModel:       s.meta.CostModel,
 	}
@@ -115,19 +115,19 @@ func (s *ShodanAdapter) Search(ctx context.Context, query string, opts SearchOpt
 
 	var resp struct {
 		Matches []struct {
-			IP        string            `json:"ip_str"`
-			Port      int               `json:"port"`
-			Transport string            `json:"transport"`
-			Hostnames []string          `json:"hostnames"`
-			Domain    string            `json:"domain"`
-			Title     string            `json:"title"`
-			Server    string            `json:"server"`
+			IP        string   `json:"ip_str"`
+			Port      int      `json:"port"`
+			Transport string   `json:"transport"`
+			Hostnames []string `json:"hostnames"`
+			Domain    string   `json:"domain"`
+			Title     string   `json:"title"`
+			Server    string   `json:"server"`
 			HTTP      struct {
-				Title  string            `json:"title"`
-				Server string            `json:"server"`
-				Status int               `json:"status"`
+				Title   string            `json:"title"`
+				Server  string            `json:"server"`
+				Status  int               `json:"status"`
 				Headers map[string]string `json:"headers"`
-				HTML   string            `json:"html"`
+				HTML    string            `json:"html"`
 			} `json:"http"`
 			Country string `json:"country_code"`
 			Region  string `json:"region_code"`
@@ -226,16 +226,16 @@ func (s *ShodanAdapter) Search(ctx context.Context, query string, opts SearchOpt
 			Source:     "shodan",
 			Sources:    []string{"shodan"},
 			Extra: map[string]interface{}{
-				"country":      m.Country,
-				"region":       m.Region,
-				"city":         m.City,
-				"asn":          m.ASN,
-				"org":          m.Org,
-				"isp":          m.ISP,
-				"os":           m.OS,
-				"product":      m.Product,
-				"version":      m.Version,
-				"hostnames":    m.Hostnames,
+				"country":   m.Country,
+				"region":    m.Region,
+				"city":      m.City,
+				"asn":       m.ASN,
+				"org":       m.Org,
+				"isp":       m.ISP,
+				"os":        m.OS,
+				"product":   m.Product,
+				"version":   m.Version,
+				"hostnames": m.Hostnames,
 			},
 		}
 
@@ -247,7 +247,7 @@ func (s *ShodanAdapter) Search(ctx context.Context, query string, opts SearchOpt
 		Total:  resp.Total,
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"shodan"},
-			Channel:      "api",
+			Channel:       "api",
 			ExecutionTime: httpResp.Time(),
 		},
 		QuotaUsed: map[string]float64{
@@ -259,8 +259,8 @@ func (s *ShodanAdapter) Search(ctx context.Context, query string, opts SearchOpt
 func (s *ShodanAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	if !s.authed {
 		return &QuotaStatus{
-			Engine:      "shodan",
-			HasAPIKey:   false,
+			Engine:          "shodan",
+			HasAPIKey:       false,
 			IsBrowserLogged: false,
 		}, nil
 	}
@@ -285,18 +285,18 @@ func (s *ShodanAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 
 	if httpResp.StatusCode() != http.StatusOK {
 		return &QuotaStatus{
-			Engine:      "shodan",
-			HasAPIKey:   true,
+			Engine:          "shodan",
+			HasAPIKey:       true,
 			IsBrowserLogged: false,
 		}, nil
 	}
 
 	return &QuotaStatus{
-		Engine:        "shodan",
-		HasAPIKey:     true,
-		APIKeyBalance: float64(resp.Credits),
+		Engine:          "shodan",
+		HasAPIKey:       true,
+		APIKeyBalance:   float64(resp.Credits),
 		IsBrowserLogged: false,
-		LastCheckTime: time.Now(),
+		LastCheckTime:   time.Now(),
 	}, nil
 }
 

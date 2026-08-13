@@ -13,13 +13,13 @@ import (
 
 // ShutdownManager 优雅关闭管理器
 type ShutdownManager struct {
-	ctx       context.Context
-	cancel    context.CancelFunc
-	signals   chan os.Signal
-	wg        sync.WaitGroup
-	handlers  []ShutdownHandler
-	mu        sync.RWMutex
-	timeout   time.Duration
+	ctx      context.Context
+	cancel   context.CancelFunc
+	signals  chan os.Signal
+	wg       sync.WaitGroup
+	handlers []ShutdownHandler
+	mu       sync.RWMutex
+	timeout  time.Duration
 }
 
 // ShutdownHandler 关闭处理函数类型

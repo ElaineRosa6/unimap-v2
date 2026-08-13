@@ -160,8 +160,8 @@ func (m *AuthManager) GetAuthStatus(ctx context.Context) map[string]*engine.Quot
 		quotaStatus, err := adapter.GetQuota(ctx)
 		if err != nil {
 			status[engineName] = &engine.QuotaStatus{
-				Engine:        engineName,
-				HasAPIKey:     false,
+				Engine:          engineName,
+				HasAPIKey:       false,
 				IsBrowserLogged: false,
 			}
 			continue

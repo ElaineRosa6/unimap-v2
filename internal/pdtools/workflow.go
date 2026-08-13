@@ -8,12 +8,12 @@ import (
 
 // WorkflowRequest 工作流请求
 type WorkflowRequest struct {
-	Target    string        `json:"target"`
-	Mode      ScanMode      `json:"mode"`
-	Scenario  ScanScenario  `json:"scenario"`
-	Tools     []ToolType    `json:"tools"`
-	Proxy     string        `json:"proxy,omitempty"`
-	OutputDir string        `json:"output_dir,omitempty"`
+	Target    string       `json:"target"`
+	Mode      ScanMode     `json:"mode"`
+	Scenario  ScanScenario `json:"scenario"`
+	Tools     []ToolType   `json:"tools"`
+	Proxy     string       `json:"proxy,omitempty"`
+	OutputDir string       `json:"output_dir,omitempty"`
 }
 
 // WorkflowResponse 工作流响应

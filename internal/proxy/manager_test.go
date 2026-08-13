@@ -121,7 +121,7 @@ func TestGetEngineProxy(t *testing.T) {
 		Enabled: true,
 		HTTP:    "http://default:8080",
 		Engines: map[string]string{
-			"fofa":  "http://fofa-proxy:8080",
+			"fofa":   "http://fofa-proxy:8080",
 			"hunter": "http://hunter-proxy:8080",
 		},
 	}

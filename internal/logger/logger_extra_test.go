@@ -165,9 +165,9 @@ func TestInit_FileCreationFails(t *testing.T) {
 
 func TestInit_AsyncEnabled(t *testing.T) {
 	cfg := Config{
-		Level:    LevelInfo,
-		Encoding: "console",
-		Async:    true,
+		Level:      LevelInfo,
+		Encoding:   "console",
+		Async:      true,
 		BufferSize: 256,
 	}
 	Init(cfg)
@@ -184,7 +184,7 @@ func TestInit_AsyncEnabled(t *testing.T) {
 func TestSync(t *testing.T) {
 	// Skip this test as it fails in containerized environments
 	t.Skip("Skipping TestSync due to environment limitations")
-	
+
 	cfg := Config{Level: LevelInfo, Encoding: "console"}
 	Init(cfg)
 

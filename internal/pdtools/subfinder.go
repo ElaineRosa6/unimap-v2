@@ -8,7 +8,7 @@ import (
 
 // SubfinderResult subfinder 执行结果
 type SubfinderResult struct {
-	Domain      string   `json:"domain"`
+	Domain     string   `json:"domain"`
 	Subdomains []string `json:"subdomains"`
 	Count      int      `json:"count"`
 }
@@ -53,9 +53,9 @@ func (m *Manager) RunSubfinder(ctx context.Context, domain string, opts Subfinde
 	subdomains := parseOutputLines(result.RawOutput)
 
 	return &SubfinderResult{
-		Domain:      domain,
+		Domain:     domain,
 		Subdomains: subdomains,
-		Count:       len(subdomains),
+		Count:      len(subdomains),
 	}, nil
 }
 
@@ -82,8 +82,8 @@ func (m *Manager) RunSubfinderFromFile(ctx context.Context, targetFile string, o
 	subdomains := parseOutputLines(result.RawOutput)
 
 	return &SubfinderResult{
-		Domain:      fmt.Sprintf("file:%s", targetFile),
+		Domain:     fmt.Sprintf("file:%s", targetFile),
 		Subdomains: subdomains,
-		Count:       len(subdomains),
+		Count:      len(subdomains),
 	}, nil
 }

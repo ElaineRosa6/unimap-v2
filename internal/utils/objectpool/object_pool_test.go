@@ -24,9 +24,9 @@ func TestNewSimpleObjectPool(t *testing.T) {
 	t.Run("respects provided values", func(t *testing.T) {
 		factoryCalled := false
 		pool := NewSimpleObjectPool(Config{
-			MaxSize:       5,
-			InitialSize:   3,
-			MaxWaitTime:   time.Second,
+			MaxSize:     5,
+			InitialSize: 3,
+			MaxWaitTime: time.Second,
 			ObjectFactory: func() (interface{}, error) {
 				factoryCalled = true
 				return "obj", nil
@@ -160,7 +160,7 @@ func TestPoolClose(t *testing.T) {
 	t.Run("release destroys objects on closed pool", func(t *testing.T) {
 		destroyCount := 0
 		pool := NewSimpleObjectPool(Config{
-			MaxSize: 10,
+			MaxSize:       10,
 			ObjectFactory: func() (interface{}, error) { return "obj", nil },
 			ObjectDestroyer: func(obj interface{}) {
 				destroyCount++

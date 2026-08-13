@@ -9,9 +9,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/natefinch/lumberjack"
 	unierror "github.com/ElaineRosa6/unimap-v2/internal/error"
 	"github.com/ElaineRosa6/unimap-v2/internal/requestid"
+	"github.com/natefinch/lumberjack"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )
