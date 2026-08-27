@@ -141,15 +141,37 @@ func TestQueryCache(t *testing.T) {
 	assert.Equal(t, first.Assets, second.Assets)
 
 	// Callers must not be able to mutate the cached object graph.
-	require.NotEmpty(t, first.ProcessedAssets)
+	// Do not assert Assets[0]: processor used to emit equal-score assets in
+	// map-iteration order, so [0] may be 10.0.0.1 or 10.0.0.2. Isolation is
+	// proven by the cached IP *set* remaining the originals, not the mutants.
+	require.Len(t, first.Assets, 2)
+	require.Len(t, first.ProcessedAssets, 2)
+	require.Len(t, second.Assets, 2)
+	require.Len(t, second.ProcessedAssets, 2)
 	first.Assets[0].IP = "mutated"
 	first.ProcessedAssets[0].IP = "mutated"
 	second.Assets[0].IP = "mutated-again"
 	second.ProcessedAssets[0].IP = "mutated-again"
 	third, err := svc.ExecuteNativeQuery(context.Background(), queries, 50)
 	require.NoError(t, err)
-	assert.Equal(t, "10.0.0.1", third.Assets[0].IP)
-	assert.Equal(t, "10.0.0.1", third.ProcessedAssets[0].IP)
+	require.Len(t, third.Assets, 2)
+	require.Len(t, third.ProcessedAssets, 2)
+
+	wantIPs := []string{"10.0.0.1", "10.0.0.2"}
+	gotAssets := make([]string, len(third.Assets))
+	for i := range third.Assets {
+		gotAssets[i] = third.Assets[i].IP
+	}
+	gotProcessed := make([]string, len(third.ProcessedAssets))
+	for i, asset := range third.ProcessedAssets {
+		gotProcessed[i] = asset.IP
+	}
+	assert.ElementsMatch(t, wantIPs, gotAssets)
+	assert.ElementsMatch(t, wantIPs, gotProcessed)
+	assert.NotContains(t, gotAssets, "mutated")
+	assert.NotContains(t, gotAssets, "mutated-again")
+	assert.NotContains(t, gotProcessed, "mutated")
+	assert.NotContains(t, gotProcessed, "mutated-again")
 	assert.Equal(t, 1, mock.calls())
 }
 

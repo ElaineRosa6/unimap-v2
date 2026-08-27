@@ -308,3 +308,29 @@ func TestProcess_MergeInfo(t *testing.T) {
 		t.Errorf("expected valid first_seen time, got %v", asset.FirstSeen)
 	}
 }
+
+func TestProcess_EqualScoreOrderIsDeterministic(t *testing.T) {
+	p := NewResultProcessor()
+	results := []*EngineRawResult{
+		{
+			Engine: "mock",
+			Assets: []model.UnifiedAsset{
+				{IP: "10.0.0.2", Port: 443, Protocol: "https"},
+				{IP: "10.0.0.1", Port: 80, Protocol: "http"},
+			},
+		},
+	}
+
+	for i := 0; i < 20; i++ {
+		processed := p.Process(results)
+		if len(processed) != 2 {
+			t.Fatalf("run %d: expected 2 assets, got %d", i, len(processed))
+		}
+		if processed[0].IP != "10.0.0.1" || processed[1].IP != "10.0.0.2" {
+			t.Fatalf("run %d: expected IP-sorted order, got %s then %s", i, processed[0].IP, processed[1].IP)
+		}
+		if processed[0].Port != 80 || processed[1].Port != 443 {
+			t.Fatalf("run %d: unexpected ports %d, %d", i, processed[0].Port, processed[1].Port)
+		}
+	}
+}
