@@ -26,12 +26,20 @@ func (p *ResultProcessor) Process(results []*EngineRawResult) []*ProcessedAsset 
 	// Step 2: Calculate reliability for each asset
 	processed := p.calculateReliability(assetMap)
 
-	// Step 3: Sort by reliability (descending) then by source count
+	// Step 3: Sort by reliability (descending), then source count, then IP/port.
+	// calculateReliability ranges a map, so equal-score assets otherwise permute
+	// across runs (CI TestQueryCache saw Assets[0]==10.0.0.2 instead of 10.0.0.1).
 	sort.Slice(processed, func(i, j int) bool {
 		if processed[i].Reliability != processed[j].Reliability {
 			return processed[i].Reliability > processed[j].Reliability
 		}
-		return processed[i].SourceCount > processed[j].SourceCount
+		if processed[i].SourceCount != processed[j].SourceCount {
+			return processed[i].SourceCount > processed[j].SourceCount
+		}
+		if processed[i].IP != processed[j].IP {
+			return processed[i].IP < processed[j].IP
+		}
+		return processed[i].Port < processed[j].Port
 	})
 
 	return processed

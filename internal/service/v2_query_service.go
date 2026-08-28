@@ -298,7 +298,9 @@ func (s *V2QueryService) Execute(ctx context.Context, req QueryRequest) (*QueryR
 		s.putCached(key, resp)
 	}
 
-	return resp, nil
+	// Always return a deep copy so callers cannot mutate the cached graph
+	// (or the executor's ProcessedAsset pointers) through the response.
+	return cloneQueryResponse(resp), nil
 }
 
 // Preview returns the deterministic local execution plan without authentication,
