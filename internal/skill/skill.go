@@ -4,6 +4,8 @@ import (
 	"context"
 	"reflect"
 	"time"
+
+	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 )
 
 type Skill interface {
@@ -204,7 +206,7 @@ type QuotaSkill struct {
 
 type EngineRegistry interface {
 	ListAdapters() []string
-	GetAdapter(name string) (interface{}, error)
+	GetAdapter(name string) (engine.EngineAdapter, error)
 }
 
 func NewQuotaSkill(qm QuotaManager, er EngineRegistry) *QuotaSkill {
@@ -333,8 +335,8 @@ func (s *EngineSkill) Execute(ctx context.Context, params map[string]interface{}
 	}, nil
 }
 
-func (s *EngineSkill) getAdapterInfo(adapter interface{}) map[string]interface{} {
-	meta := s.getMeta(adapter)
+func (s *EngineSkill) getAdapterInfo(adapter engine.EngineAdapter) map[string]interface{} {
+	meta := adapter.Meta()
 	return map[string]interface{}{
 		"name":         meta.Name,
 		"type":         meta.Type,
@@ -352,41 +354,6 @@ func (s *EngineSkill) getAdapterInfo(adapter interface{}) map[string]interface{}
 		},
 		"enabled": meta.Enabled,
 	}
-}
-
-type MetaGetter interface {
-	Meta() interface{}
-}
-
-func (s *EngineSkill) getMeta(adapter interface{}) MetaInfo {
-	if mg, ok := adapter.(MetaGetter); ok {
-		if m, ok := mg.Meta().(MetaInfo); ok {
-			return m
-		}
-	}
-	return MetaInfo{}
-}
-
-type MetaInfo struct {
-	Name        string
-	Type        string
-	AuthMethod  string
-	QuerySyntax string
-	RateLimit   RateLimitInfo
-	CostModel   CostModelInfo
-	Enabled     bool
-}
-
-type RateLimitInfo struct {
-	QPS               int
-	RequestsPerMinute int
-	RequestsPerDay    int
-}
-
-type CostModelInfo struct {
-	CostPerQuery float64
-	CostPerAsset float64
-	FreeQuota    int
 }
 
 func (s *EngineSkill) GetSchema() SkillSchema {

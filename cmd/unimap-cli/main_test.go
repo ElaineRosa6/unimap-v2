@@ -58,3 +58,9 @@ func TestCLIUsesUnifiedQueryContract(t *testing.T) {
 	require.Len(t, response.ProcessedAssets, 1)
 	assert.Equal(t, "L0", response.ProcessedAssets[0].Reliability.String())
 }
+
+func TestLoadConfigReturnsErrorForMissingFile(t *testing.T) {
+	cfg, err := loadConfig(filepath.Join(t.TempDir(), "missing.yaml"))
+	require.Error(t, err)
+	assert.Nil(t, cfg)
+}

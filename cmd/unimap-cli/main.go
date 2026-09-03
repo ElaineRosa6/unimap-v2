@@ -13,6 +13,7 @@ import (
 	"github.com/ElaineRosa6/unimap-v2/internal/config"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
+	skillruntime "github.com/ElaineRosa6/unimap-v2/internal/runtime"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
 )
 
@@ -51,9 +52,14 @@ func main() {
 
 	cfgManager := config.NewManager(*configPath)
 	if err := cfgManager.Load(); err != nil {
-		fmt.Fprintf(os.Stderr, "Warning: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
 	}
 	cfg := cfgManager.GetConfig()
+	if cfg == nil {
+		fmt.Fprintln(os.Stderr, "Error: config manager returned no configuration")
+		os.Exit(1)
+	}
 
 	registry := buildRegistry(cfg)
 	engines := strings.Split(*eng, ",")
@@ -117,32 +123,30 @@ func executeQuery(ctx context.Context, registry *engine.EngineRegistry, queries 
 }
 
 func buildRegistry(cfg *config.Config) *engine.EngineRegistry {
-	r := engine.NewEngineRegistry()
-	if cfg.Engines.Fofa.Enabled {
-		r.Register("fofa", engine.NewFofaAdapterWithBaseURL(cfg.Engines.Fofa.APIKey, cfg.Engines.Fofa.Email, cfg.Engines.Fofa.BaseURL))
+	return skillruntime.BuildEngineRegistry(cfg)
+}
+
+func loadConfig(path string) (*config.Config, error) {
+	cfgManager := config.NewManager(path)
+	if err := cfgManager.Load(); err != nil {
+		return nil, err
 	}
-	if cfg.Engines.Hunter.Enabled {
-		r.Register("hunter", engine.NewHunterAdapter(cfg.Engines.Hunter.APIKey))
+	cfg := cfgManager.GetConfig()
+	if cfg == nil {
+		return nil, fmt.Errorf("config manager returned no configuration")
 	}
-	if cfg.Engines.Quake.Enabled {
-		r.Register("quake", engine.NewQuakeAdapter(cfg.Engines.Quake.APIKey))
-	}
-	if cfg.Engines.Zoomeye.Enabled {
-		r.Register("zoomeye", engine.NewZoomEyeAdapter(cfg.Engines.Zoomeye.APIKey))
-	}
-	if cfg.Engines.Shodan.Enabled {
-		r.Register("shodan", engine.NewShodanAdapter(cfg.Engines.Shodan.APIKey))
-	}
-	return r
+	return cfg, nil
 }
 
 func runEngines(args []string) {
 	fs := flag.NewFlagSet("engines", flag.ExitOnError)
 	configPath := fs.String("c", "configs/config.yaml", "Config file path")
 	fs.Parse(args)
-	cfgManager := config.NewManager(*configPath)
-	cfgManager.Load()
-	cfg := cfgManager.GetConfig()
+	cfg, err := loadConfig(*configPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
 	type info struct {
 		Name    string
 		Enabled bool
@@ -190,15 +194,21 @@ func runQuota(args []string) {
 	fs := flag.NewFlagSet("quota", flag.ExitOnError)
 	configPath := fs.String("c", "configs/config.yaml", "Config file path")
 	fs.Parse(args)
-	cfgManager := config.NewManager(*configPath)
-	cfgManager.Load()
-	cfg := cfgManager.GetConfig()
+	cfg, err := loadConfig(*configPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
 	registry := buildRegistry(cfg)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	quotas := registry.GetQuotaStatus(ctx)
 	fmt.Printf("%-12s %-10s %-15s\n", "ENGINE", "HAS_KEY", "BALANCE")
-	for name, q := range quotas {
+	for _, name := range registry.ListAdapters() {
+		q, ok := quotas[name]
+		if !ok || q == nil {
+			continue
+		}
 		balance := fmt.Sprintf("%.0f", q.APIKeyBalance)
 		if !q.HasAPIKey {
 			balance = "-"

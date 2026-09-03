@@ -12,6 +12,7 @@ import (
 
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	skillruntime "github.com/ElaineRosa6/unimap-v2/internal/runtime"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
 	"github.com/ElaineRosa6/unimap-v2/internal/skill"
 	v2 "github.com/ElaineRosa6/unimap-v2/web/api/v2"
@@ -65,7 +66,7 @@ func TestAPIAndSkillShareQueryContractAndCache(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &apiBody))
 
-	querySkill := skill.NewQuerySkill(&queryServiceAdapter{svc: facade}, nil)
+	querySkill := skill.NewQuerySkill(skillruntime.NewQueryServiceAdapter(facade), nil)
 	result, err := querySkill.Execute(context.Background(), map[string]interface{}{
 		"query": "port=443", "engines": []string{"mock"}, "max_assets": 10,
 	})

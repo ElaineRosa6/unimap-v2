@@ -351,7 +351,13 @@ func (s *V2QueryService) GetEngineCapabilities(engineName string) (*engine.Engin
 	return &capabilities, nil
 }
 
-// GetQuotaStatus returns quota status for all authenticated engines.
+// GetQuotaStatus returns quota status for all registered engines.
 func (s *V2QueryService) GetQuotaStatus(ctx context.Context) map[string]*engine.QuotaStatus {
 	return s.engineRegistry.GetQuotaStatus(ctx)
+}
+
+// GetQuotaStatusFor returns one engine's quota status and preserves the
+// distinction between an absent adapter and a failed remote quota request.
+func (s *V2QueryService) GetQuotaStatusFor(ctx context.Context, engineName string) (*engine.QuotaStatus, error) {
+	return s.engineRegistry.GetQuotaStatusFor(ctx, engineName)
 }

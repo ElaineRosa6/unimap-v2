@@ -1,10 +1,12 @@
 package engine_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestEngineRegistry_RegisterAndGet(t *testing.T) {
@@ -81,4 +83,28 @@ func TestQuakeAdapter_Meta(t *testing.T) {
 
 	assert.Equal(t, "quake", meta.Name)
 	assert.Equal(t, engine.EngineTypeBoth, meta.Type)
+}
+
+func TestEngineRegistry_GetQuotaStatusIncludesRegisteredUnauthenticatedAdapter(t *testing.T) {
+	registry := engine.NewEngineRegistry()
+	registry.Register("fofa", engine.NewFofaAdapter("", ""))
+
+	status := registry.GetQuotaStatus(context.Background())
+	quota, ok := status["fofa"]
+	require.True(t, ok)
+	assert.Equal(t, "fofa", quota.Engine)
+	assert.False(t, quota.HasAPIKey)
+	assert.False(t, quota.IsBrowserLogged)
+}
+
+func TestEngineRegistry_GetQuotaStatusForDistinguishesMissingAdapter(t *testing.T) {
+	registry := engine.NewEngineRegistry()
+	registry.Register("fofa", engine.NewFofaAdapter("", ""))
+
+	quota, err := registry.GetQuotaStatusFor(context.Background(), "fofa")
+	require.NoError(t, err)
+	assert.Equal(t, "fofa", quota.Engine)
+
+	_, err = registry.GetQuotaStatusFor(context.Background(), "missing")
+	assert.ErrorIs(t, err, engine.ErrAdapterNotFound)
 }

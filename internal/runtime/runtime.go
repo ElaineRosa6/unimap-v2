@@ -1,0 +1,231 @@
+// Package runtime assembles the application-level dependencies shared by the
+// HTTP server, CLI, and Skill transports.
+package runtime
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/ElaineRosa6/unimap-v2/internal/config"
+	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/service"
+	"github.com/ElaineRosa6/unimap-v2/internal/skill"
+)
+
+// BuildEngineRegistry constructs enabled engine adapters using the same
+// authentication and proxy rules for every application surface.
+func BuildEngineRegistry(cfg *config.Config) *engine.EngineRegistry {
+	registry := engine.NewEngineRegistry()
+	if cfg == nil {
+		return registry
+	}
+
+	if cfg.Engines.Fofa.Enabled {
+		if len(cfg.Engines.Fofa.Cookies) > 0 && cfg.Engines.Fofa.APIKey == "" {
+			registry.Register("fofa", engine.NewFofaAdapterWithCookie(ToEngineCookies(cfg.Engines.Fofa.Cookies)))
+		} else {
+			registry.Register("fofa", engine.NewFofaAdapterWithBaseURL(
+				cfg.Engines.Fofa.APIKey,
+				cfg.Engines.Fofa.Email,
+				cfg.Engines.Fofa.BaseURL,
+			))
+		}
+	}
+	if cfg.Engines.Hunter.Enabled {
+		if len(cfg.Engines.Hunter.Cookies) > 0 && cfg.Engines.Hunter.APIKey == "" {
+			registry.Register("hunter", engine.NewHunterAdapterWithCookie(ToEngineCookies(cfg.Engines.Hunter.Cookies)))
+		} else {
+			registry.Register("hunter", engine.NewHunterAdapter(cfg.Engines.Hunter.APIKey))
+		}
+	}
+	if cfg.Engines.Quake.Enabled {
+		if len(cfg.Engines.Quake.Cookies) > 0 && cfg.Engines.Quake.APIKey == "" {
+			registry.Register("quake", engine.NewQuakeAdapterWithCookie(ToEngineCookies(cfg.Engines.Quake.Cookies)))
+		} else {
+			registry.Register("quake", engine.NewQuakeAdapter(cfg.Engines.Quake.APIKey))
+		}
+	}
+	if cfg.Engines.Zoomeye.Enabled {
+		if len(cfg.Engines.Zoomeye.Cookies) > 0 && cfg.Engines.Zoomeye.APIKey == "" {
+			registry.Register("zoomeye", engine.NewZoomEyeAdapterWithCookie(ToEngineCookies(cfg.Engines.Zoomeye.Cookies)))
+		} else {
+			registry.Register("zoomeye", engine.NewZoomEyeAdapter(cfg.Engines.Zoomeye.APIKey))
+		}
+	}
+	if cfg.Engines.Shodan.Enabled {
+		registry.Register("shodan", engine.NewShodanAdapter(cfg.Engines.Shodan.APIKey))
+	}
+
+	if proxyURL := ConfiguredProxyURL(cfg); proxyURL != "" {
+		registry.SetProxyAll(proxyURL)
+	}
+	return registry
+}
+
+// ConfiguredProxyURL returns the configured global proxy, if enabled.
+func ConfiguredProxyURL(cfg *config.Config) string {
+	if cfg == nil || !cfg.Proxy.Enabled {
+		return ""
+	}
+	if cfg.Proxy.HTTP != "" {
+		return cfg.Proxy.HTTP
+	}
+	return cfg.Proxy.SOCKS5
+}
+
+// ConfiguredBaseURLs returns the configured endpoint roots for credential
+// restoration and future adapter factories. Empty values are retained so the
+// caller can distinguish an omitted value from a different engine name.
+func ConfiguredBaseURLs(cfg *config.Config) map[string]string {
+	baseURLs := make(map[string]string)
+	if cfg == nil {
+		return baseURLs
+	}
+	baseURLs["fofa"] = cfg.Engines.Fofa.BaseURL
+	baseURLs["hunter"] = cfg.Engines.Hunter.BaseURL
+	baseURLs["quake"] = cfg.Engines.Quake.BaseURL
+	baseURLs["zoomeye"] = cfg.Engines.Zoomeye.BaseURL
+	baseURLs["shodan"] = cfg.Engines.Shodan.BaseURL
+	return baseURLs
+}
+
+// ToEngineCookies converts configuration cookies to adapter cookies.
+func ToEngineCookies(cookies []config.Cookie) []engine.CookieConfig {
+	result := make([]engine.CookieConfig, len(cookies))
+	for i, cookie := range cookies {
+		result[i] = engine.CookieConfig{
+			Name:     cookie.Name,
+			Value:    cookie.Value,
+			Domain:   cookie.Domain,
+			Path:     cookie.Path,
+			HTTPOnly: cookie.HTTPOnly,
+			Secure:   cookie.Secure,
+		}
+	}
+	return result
+}
+
+// BuildSkillRegistry wires the Skill transport to the same service facade and
+// engine registry used by the HTTP API and CLI.
+func BuildSkillRegistry(queryService *service.V2QueryService, registry *engine.EngineRegistry) *skill.SkillRegistry {
+	if registry == nil {
+		registry = engine.NewEngineRegistry()
+	}
+	skillRegistry := skill.NewSkillRegistry()
+	queryAdapter := NewQueryServiceAdapter(queryService)
+	quotaAdapter := NewQuotaManagerAdapter(registry)
+	engineAdapter := NewEngineRegistryAdapter(registry)
+	skillRegistry.Register(skill.NewQuerySkill(queryAdapter, quotaAdapter))
+	skillRegistry.Register(skill.NewQuotaSkill(quotaAdapter, engineAdapter))
+	skillRegistry.Register(skill.NewEngineSkill(engineAdapter))
+	return skillRegistry
+}
+
+// QueryServiceAdapter adapts the application query facade to the Skill
+// interface while preserving the legacy single-query broadcast contract.
+type QueryServiceAdapter struct {
+	svc *service.V2QueryService
+}
+
+func NewQueryServiceAdapter(svc *service.V2QueryService) *QueryServiceAdapter {
+	return &QueryServiceAdapter{svc: svc}
+}
+
+func (a *QueryServiceAdapter) ExecuteQuery(ctx context.Context, query string, engines []string, pageSize int) (interface{}, []string, map[string]int, error) {
+	if a.svc == nil {
+		return nil, nil, nil, fmt.Errorf("query service is not configured")
+	}
+	queries := make(map[string]string, len(engines))
+	for _, name := range engines {
+		queries[name] = query
+	}
+	resp, err := a.svc.ExecuteNativeQuery(ctx, queries, pageSize)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return resp.Assets, resp.Errors, resp.EngineStats, nil
+}
+
+func (a *QueryServiceAdapter) ResolveEngines(engines []string) []string {
+	if a.svc == nil {
+		return nil
+	}
+	available := a.svc.GetAvailableEngines()
+	if len(engines) == 0 {
+		return available
+	}
+	resolved := make([]string, 0, len(engines))
+	for _, name := range engines {
+		for _, availableName := range available {
+			if name == availableName {
+				resolved = append(resolved, name)
+			}
+		}
+	}
+	return resolved
+}
+
+// QuotaManagerAdapter exposes registry quota operations to Skill tools.
+type QuotaManagerAdapter struct {
+	registry *engine.EngineRegistry
+}
+
+func NewQuotaManagerAdapter(registry *engine.EngineRegistry) *QuotaManagerAdapter {
+	return &QuotaManagerAdapter{registry: registry}
+}
+
+func (a *QuotaManagerAdapter) CheckQuota(engineName string) (bool, string) {
+	adapter, err := a.registry.GetAdapter(engineName)
+	if err != nil {
+		return false, "engine not found"
+	}
+	if !adapter.IsAuthenticated() {
+		return false, "engine not authenticated"
+	}
+	return true, ""
+}
+
+func (a *QuotaManagerAdapter) ConsumeQuota(string, int) error { return nil }
+
+func (a *QuotaManagerAdapter) GetQuotaStatus(engineName string) (map[string]interface{}, error) {
+	quota, err := a.registry.GetQuotaStatusFor(context.Background(), engineName)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]interface{}{
+		"engine":            quota.Engine,
+		"has_api_key":       quota.HasAPIKey,
+		"api_key_balance":   quota.APIKeyBalance,
+		"is_browser_logged": quota.IsBrowserLogged,
+		"last_check_time":   quota.LastCheckTime,
+		"expires_at":        quota.ExpiresAt,
+	}, nil
+}
+
+// EngineRegistryAdapter exposes the typed adapter contract to Skill tools.
+type EngineRegistryAdapter struct {
+	registry *engine.EngineRegistry
+}
+
+func NewEngineRegistryAdapter(registry *engine.EngineRegistry) *EngineRegistryAdapter {
+	return &EngineRegistryAdapter{registry: registry}
+}
+
+func (a *EngineRegistryAdapter) ListAdapters() []string {
+	if a.registry == nil {
+		return nil
+	}
+	return a.registry.ListAdapters()
+}
+
+func (a *EngineRegistryAdapter) GetAdapter(name string) (engine.EngineAdapter, error) {
+	if a.registry == nil {
+		return nil, fmt.Errorf("engine registry is not configured")
+	}
+	adapter, err := a.registry.GetAdapter(strings.ToLower(strings.TrimSpace(name)))
+	if err != nil {
+		return nil, fmt.Errorf("engine %s not found: %w", name, err)
+	}
+	return adapter, nil
+}
