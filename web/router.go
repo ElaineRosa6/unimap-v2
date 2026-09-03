@@ -70,6 +70,16 @@ func (r *Router) RegisterRoutes() http.Handler {
 		mainMux.Handle("/mcp/v1/", skillHandler)
 	}
 
+	// Standard MCP Streamable HTTP lives at /mcp. Keep it separate from the
+	// custom Skill REST API and its legacy /mcp/v1/ compatibility alias.
+	if r.server.mcpHandler != nil {
+		var mcpHandler http.Handler = r.server.mcpHandler
+		if r.server.apiAuth != nil {
+			mcpHandler = r.server.apiAuth.RequireAPIKey(string(auth.PermissionAPIExecute))(mcpHandler)
+		}
+		mainMux.Handle("/mcp", mcpHandler)
+	}
+
 	return mainMux
 }
 

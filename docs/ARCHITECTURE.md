@@ -9,7 +9,7 @@ UniMap v2 是面向 AI Agent 的网络空间资产侦察执行服务：AI Agent 
 ## 统一查询管线
 
 ```text
-HTTP API / Skill(MCP compatibility) / CLI
+HTTP API / Standard MCP / Skill REST compatibility / CLI
                      │
                      ▼
              V2QueryService facade
@@ -52,7 +52,8 @@ HTTP API / Skill(MCP compatibility) / CLI
 | `internal/annotator/` | 新鲜度、风险、交叉验证与地理标注 |
 | `internal/credentials/` | AES-256-GCM 凭据文件、Cookie TTL、热替换与重启恢复 |
 | `internal/auth/` | API Key 哈希存储和 api:read/api:execute/api:write/admin 权限 |
-| `internal/skill/` | `/skill/v1/` 工具协议；`/mcp/v1/` 兼容映射 |
+| `internal/skill/` | Skill 描述、参数校验与执行 facade；提供 `/skill/v1/` 及 `/mcp/v1/` REST |
+| `internal/mcpserver/` | 基于官方 SDK 的标准 MCP Streamable HTTP 适配；复用同一 Skill Registry |
 | `internal/pdtools/` | 外部 ProjectDiscovery CLI 检测、调用与工作流 |
 | `web/api/v2/` | REST DTO、权限分组、同步/异步查询、验证和管理端点 |
 | `cmd/unimap-web/` | 8449 Web 服务入口 |
@@ -70,6 +71,8 @@ HTTP API / Skill(MCP compatibility) / CLI
 
 - 异步查询：`POST /api/v2/query/async` 创建任务，任务支持状态、进度事件、超时和取消。
 - 路由预览：`GET|POST /api/v2/route/preview` 仅读取本地 Registry/Meta，不发起认证、配额或搜索请求。
+- 标准 MCP：`/mcp` 由官方 MCP SDK 提供 Streamable HTTP，会话与工具发现复用已启用 Skill；请求按 `api:execute` 鉴权后直接进入 Skill facade。
+- Skill 兼容面：`/skill/v1/*` 是稳定 REST 接口，`/mcp/v1/*` 保留为旧版 REST 映射，不与标准 `/mcp` 混用。
 - OpenAPI：规范源文件为 `docs/openapi.yaml`，编译进二进制并由 `/openapi.yaml` 提供。
 - ICP/PDTools：经独立 API 进入相应 client/manager，不绕过服务鉴权。
 

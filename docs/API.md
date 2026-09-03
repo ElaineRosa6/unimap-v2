@@ -2,7 +2,7 @@
 
 > Base URL: `http://localhost:8449`
 
-`GET /health` 与 `GET /openapi.yaml` 是公开的运行探针和规范端点；其余 `/api/v2`、`/skill/v1`、`/mcp/v1` 路由按下述 API Key scope 鉴权，不再叠加遗留 Admin Token。
+`GET /health` 与 `GET /openapi.yaml` 是公开的运行探针和规范端点；其余 `/api/v2`、`/skill/v1`、`/mcp`、`/mcp/v1` 路由按下述 API Key scope 鉴权，不再叠加遗留 Admin Token。
 
 ## 认证与权限
 
@@ -121,6 +121,14 @@ Cookie 请求：
 | GET | `/skill/v1/schema` |
 | GET | `/skill/v1/schema/{name}` |
 
+## 标准 MCP
+
+标准 MCP Streamable HTTP 端点为 `/mcp`，由官方 MCP SDK 提供。它从同一个启用 Skill Registry 发布工具描述和 JSON Schema，并将工具调用交给对应 Skill；因此 `/mcp`、Skill REST 与 CLI 共享查询 facade、配额、缓存和引擎执行路径。
+
+`/mcp` 的所有请求要求 `api:execute`。客户端应使用支持 Streamable HTTP 的 MCP 客户端连接该端点；工具列表包含当前启用的 Skill。工具执行失败会作为工具结果返回，协议层错误仍由 MCP 传输层处理。
+
+`/mcp/v1/*` 继续提供旧版 Skill REST 映射，用于现有集成迁移；它不是标准 MCP 传输端点。
+
 ## 结果持久化
 
 启用 `persistence.enabled` 后，每次非缓存查询都会在 `persistence.directory` 写入权限受限的 JSON 快照。`retention_days` 控制保留时间，`max_records` 控制文件总数。
@@ -141,4 +149,4 @@ Cookie 请求：
 
 ## OpenAPI
 
-规范源文件为 [`docs/openapi.yaml`](openapi.yaml)，服务同时在 `GET /openapi.yaml` 提供编译进二进制的 OpenAPI 3.1 文档，覆盖 v2、Skill 与 MCP 兼容路由、权限和错误信封。
+规范源文件为 [`docs/openapi.yaml`](openapi.yaml)，服务同时在 `GET /openapi.yaml` 提供编译进二进制的 OpenAPI 3.1 文档，覆盖 v2、标准 MCP、Skill 与 MCP 兼容路由、权限和错误信封。

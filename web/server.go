@@ -15,7 +15,9 @@ import (
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/icp"
 	"github.com/ElaineRosa6/unimap-v2/internal/logger"
+	"github.com/ElaineRosa6/unimap-v2/internal/mcpserver"
 	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
+	skillruntime "github.com/ElaineRosa6/unimap-v2/internal/runtime"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
 	"github.com/ElaineRosa6/unimap-v2/internal/skill"
 )
@@ -30,6 +32,7 @@ type Server struct {
 	apiAuth           *auth.AuthMiddleware
 	apiKeyManager     *auth.APIKeyManager
 	skillAPI          *skill.SkillAPIServer
+	mcpHandler        http.Handler
 	pdTools           *pdtools.Manager
 	icpClient         *icp.Client
 	engineRegistry    *engine.EngineRegistry
@@ -45,7 +48,7 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 	if apiKeyStore == "" {
 		apiKeyStore = config.DefaultAPIKeyStorePath
 	}
-	engineRegistry := buildEngineRegistry(cfg)
+	engineRegistry := skillruntime.BuildEngineRegistry(cfg)
 
 	// 创建 V2 查询服务
 	v2QueryService := service.NewV2QueryService(engineRegistry)
@@ -64,31 +67,25 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 	pdTools := buildPDToolsManager(cfg)
 	v2QueryService.SetPDTools(pdTools)
 
-	proxyURL := configuredProxyURL(cfg)
+	proxyURL := skillruntime.ConfiguredProxyURL(cfg)
 	if proxyURL != "" {
 		pdTools.SetProxy(proxyURL)
-		engineRegistry.SetProxyAll(proxyURL)
 	}
 	credentialManager, err := credentials.NewManager(
 		credentials.NewStore(cfg.Web.Auth.CredentialStore, cfg.Web.Auth.CredentialKeyFile),
 		engineRegistry,
 		proxyURL,
-		map[string]string{"fofa": cfg.Engines.Fofa.BaseURL},
+		skillruntime.ConfiguredBaseURLs(cfg),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("initialize credential manager: %w", err)
 	}
 
 	// 初始化 Skill API Server
-	skillRegistry := skill.NewSkillRegistry()
-	querySvcAdapter := &queryServiceAdapter{svc: v2QueryService}
-	quotaMgrAdapter := &quotaManagerAdapter{registry: engineRegistry}
-	engineRegAdapter := &engineRegistryAdapter{registry: engineRegistry}
-	skillRegistry.Register(skill.NewQuerySkill(querySvcAdapter, quotaMgrAdapter))
-	skillRegistry.Register(skill.NewQuotaSkill(quotaMgrAdapter, engineRegAdapter))
-	skillRegistry.Register(skill.NewEngineSkill(engineRegAdapter))
+	skillRegistry := skillruntime.BuildSkillRegistry(v2QueryService, engineRegistry)
 	skillAPI := skill.NewSkillAPIServer(skillRegistry)
 	skillAPI.RegisterRoutes()
+	mcpHandler := mcpserver.NewHandler(skillRegistry)
 
 	shutdownCtx, shutdownCancel := context.WithCancel(context.Background())
 
@@ -99,6 +96,7 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 		configManager:     cfgManager,
 		v2QueryService:    v2QueryService,
 		skillAPI:          skillAPI,
+		mcpHandler:        mcpHandler,
 		pdTools:           pdTools,
 		icpClient:         icpClient,
 		engineRegistry:    engineRegistry,
@@ -113,42 +111,6 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 	return srv, nil
 }
 
-func buildEngineRegistry(cfg *config.Config) *engine.EngineRegistry {
-	registry := engine.NewEngineRegistry()
-	if cfg.Engines.Fofa.Enabled {
-		if len(cfg.Engines.Fofa.Cookies) > 0 && cfg.Engines.Fofa.APIKey == "" {
-			registry.Register("fofa", engine.NewFofaAdapterWithCookie(toEngineCookies(cfg.Engines.Fofa.Cookies)))
-		} else {
-			registry.Register("fofa", engine.NewFofaAdapterWithBaseURL(cfg.Engines.Fofa.APIKey, cfg.Engines.Fofa.Email, cfg.Engines.Fofa.BaseURL))
-		}
-	}
-	if cfg.Engines.Hunter.Enabled {
-		if len(cfg.Engines.Hunter.Cookies) > 0 && cfg.Engines.Hunter.APIKey == "" {
-			registry.Register("hunter", engine.NewHunterAdapterWithCookie(toEngineCookies(cfg.Engines.Hunter.Cookies)))
-		} else {
-			registry.Register("hunter", engine.NewHunterAdapter(cfg.Engines.Hunter.APIKey))
-		}
-	}
-	if cfg.Engines.Quake.Enabled {
-		if len(cfg.Engines.Quake.Cookies) > 0 && cfg.Engines.Quake.APIKey == "" {
-			registry.Register("quake", engine.NewQuakeAdapterWithCookie(toEngineCookies(cfg.Engines.Quake.Cookies)))
-		} else {
-			registry.Register("quake", engine.NewQuakeAdapter(cfg.Engines.Quake.APIKey))
-		}
-	}
-	if cfg.Engines.Zoomeye.Enabled {
-		if len(cfg.Engines.Zoomeye.Cookies) > 0 && cfg.Engines.Zoomeye.APIKey == "" {
-			registry.Register("zoomeye", engine.NewZoomEyeAdapterWithCookie(toEngineCookies(cfg.Engines.Zoomeye.Cookies)))
-		} else {
-			registry.Register("zoomeye", engine.NewZoomEyeAdapter(cfg.Engines.Zoomeye.APIKey))
-		}
-	}
-	if cfg.Engines.Shodan.Enabled {
-		registry.Register("shodan", engine.NewShodanAdapter(cfg.Engines.Shodan.APIKey))
-	}
-	return registry
-}
-
 func buildPDToolsManager(cfg *config.Config) *pdtools.Manager {
 	tool := func(enabled bool, binaryPath string, extraArgs []string, timeout int) pdtools.ToolConfig {
 		return pdtools.ToolConfig{Enabled: enabled, BinaryPath: binaryPath, ExtraArgs: extraArgs, Timeout: timeout}
@@ -159,16 +121,6 @@ func buildPDToolsManager(cfg *config.Config) *pdtools.Manager {
 		Httpx:     tool(cfg.PDTools.Httpx.Enabled, cfg.PDTools.Httpx.BinaryPath, cfg.PDTools.Httpx.ExtraArgs, cfg.PDTools.Httpx.Timeout),
 		Nuclei:    tool(cfg.PDTools.Nuclei.Enabled, cfg.PDTools.Nuclei.BinaryPath, cfg.PDTools.Nuclei.ExtraArgs, cfg.PDTools.Nuclei.Timeout),
 	})
-}
-
-func configuredProxyURL(cfg *config.Config) string {
-	if !cfg.Proxy.Enabled {
-		return ""
-	}
-	if cfg.Proxy.HTTP != "" {
-		return cfg.Proxy.HTTP
-	}
-	return cfg.Proxy.SOCKS5
 }
 
 func corsMiddleware(allowedOrigins []string, allowedMethods []string, allowedHeaders []string, allowCredentials bool, maxAge int) func(http.Handler) http.Handler {
@@ -323,14 +275,6 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		s.shutdownCancel()
 	}
 	return s.httpServer.Shutdown(ctx)
-}
-
-func toEngineCookies(cookies []config.Cookie) []engine.CookieConfig {
-	result := make([]engine.CookieConfig, len(cookies))
-	for i, cookie := range cookies {
-		result[i] = engine.CookieConfig{Name: cookie.Name, Value: cookie.Value, Domain: cookie.Domain, Path: cookie.Path, HTTPOnly: cookie.HTTPOnly, Secure: cookie.Secure}
-	}
-	return result
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {

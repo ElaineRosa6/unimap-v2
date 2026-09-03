@@ -3,7 +3,10 @@ package skill
 import (
 	"context"
 	"reflect"
+	"sort"
 	"time"
+
+	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 )
 
 type Skill interface {
@@ -16,18 +19,31 @@ type Skill interface {
 }
 
 type SkillSchema struct {
-	Name        string            `json:"name"`
-	Description string            `json:"description"`
-	Parameters  []ParameterSchema `json:"parameters"`
-	Returns     ReturnSchema      `json:"returns"`
+	Name                 string              `json:"name"`
+	Description          string              `json:"description"`
+	Parameters           []ParameterSchema   `json:"parameters"`
+	Returns              ReturnSchema        `json:"returns"`
+	RequiredAlternatives []SchemaAlternative `json:"required_alternatives,omitempty"`
+}
+
+// SchemaAlternative describes one valid root-level input shape. Property
+// constraints are scoped to this alternative so a legacy query can still be
+// combined with an empty queries map without making the schema reject it.
+type SchemaAlternative struct {
+	Required              []string       `json:"required,omitempty"`
+	PropertyMinProperties map[string]int `json:"property_min_properties,omitempty"`
 }
 
 type ParameterSchema struct {
-	Name        string      `json:"name"`
-	Type        string      `json:"type"`
-	Description string      `json:"description"`
-	Required    bool        `json:"required"`
-	Default     interface{} `json:"default,omitempty"`
+	Name                     string      `json:"name"`
+	Type                     string      `json:"type"`
+	Description              string      `json:"description"`
+	Required                 bool        `json:"required"`
+	Default                  interface{} `json:"default,omitempty"`
+	ItemsType                string      `json:"items_type,omitempty"`
+	AdditionalPropertiesType string      `json:"additional_properties_type,omitempty"`
+	MinProperties            int         `json:"min_properties,omitempty"`
+	MinLength                int         `json:"min_length,omitempty"`
 }
 
 type ReturnSchema struct {
@@ -52,6 +68,7 @@ type QuerySkill struct {
 
 type QueryService interface {
 	ExecuteQuery(context.Context, string, []string, int) (interface{}, []string, map[string]int, error)
+	ExecuteNativeQuery(context.Context, map[string]string, int) (interface{}, []string, map[string]int, error)
 	ResolveEngines(engines []string) []string
 }
 
@@ -80,13 +97,31 @@ func (s *QuerySkill) Version() string {
 }
 
 func (s *QuerySkill) Execute(ctx context.Context, params map[string]interface{}) (interface{}, error) {
+	maxAssets := s.getInt(params, "max_assets", 1000)
+	nativeQueries, queriesProvided, err := s.getStringMap(params, "queries")
+	if err != nil {
+		return nil, err
+	}
+	if queriesProvided && len(nativeQueries) > 0 {
+		engines := sortedQueryNames(nativeQueries)
+		allowed, reason := s.checkQuota(engines)
+		if !allowed {
+			return nil, ErrQuotaExceeded(reason)
+		}
+
+		assets, errors, engineStats, err := s.queryService.ExecuteNativeQuery(ctx, nativeQueries, maxAssets)
+		if err != nil {
+			return nil, err
+		}
+		return s.queryResult(assets, errors, engineStats), nil
+	}
+
 	query, ok := params["query"].(string)
 	if !ok || query == "" {
 		return nil, ErrMissingParameter("query")
 	}
 
 	engines := s.queryService.ResolveEngines(s.getStringSlice(params, "engines"))
-	maxAssets := s.getInt(params, "max_assets", 1000)
 
 	allowed, reason := s.checkQuota(engines)
 	if !allowed {
@@ -98,12 +133,16 @@ func (s *QuerySkill) Execute(ctx context.Context, params map[string]interface{})
 		return nil, err
 	}
 
+	return s.queryResult(assets, errors, engineStats), nil
+}
+
+func (s *QuerySkill) queryResult(assets interface{}, errors []string, engineStats map[string]int) map[string]interface{} {
 	return map[string]interface{}{
 		"assets":       assets,
 		"total":        len(s.toAssetList(assets)),
 		"engine_stats": engineStats,
 		"errors":       errors,
-	}, nil
+	}
 }
 
 func (s *QuerySkill) GetSchema() SkillSchema {
@@ -114,8 +153,16 @@ func (s *QuerySkill) GetSchema() SkillSchema {
 			{
 				Name:        "query",
 				Type:        "string",
-				Description: "Search query in engine-native syntax",
-				Required:    true,
+				Description: "Legacy query in engine-native syntax; used with optional engines",
+				Required:    false,
+				MinLength:   1,
+			},
+			{
+				Name:                     "queries",
+				Type:                     "object",
+				Description:              "Map of engine names to engine-native queries; a non-empty map takes precedence over query",
+				Required:                 false,
+				AdditionalPropertiesType: "string",
 			},
 			{
 				Name:        "engines",
@@ -123,6 +170,7 @@ func (s *QuerySkill) GetSchema() SkillSchema {
 				Description: "List of engines to query (fofa, hunter, quake, zoomeye)",
 				Required:    false,
 				Default:     []string{"fofa"},
+				ItemsType:   "string",
 			},
 			{
 				Name:        "max_assets",
@@ -135,6 +183,13 @@ func (s *QuerySkill) GetSchema() SkillSchema {
 		Returns: ReturnSchema{
 			Type:        "object",
 			Description: "Search results with assets and statistics",
+		},
+		RequiredAlternatives: []SchemaAlternative{
+			{Required: []string{"query"}},
+			{
+				Required:              []string{"queries"},
+				PropertyMinProperties: map[string]int{"queries": 1},
+			},
 		},
 	}
 }
@@ -172,6 +227,43 @@ func (s *QuerySkill) getStringSlice(params map[string]interface{}, key string) [
 	return []string{}
 }
 
+func (s *QuerySkill) getStringMap(params map[string]interface{}, key string) (map[string]string, bool, error) {
+	raw, exists := params[key]
+	if !exists || raw == nil {
+		return nil, false, nil
+	}
+
+	switch value := raw.(type) {
+	case map[string]string:
+		result := make(map[string]string, len(value))
+		for name, query := range value {
+			result[name] = query
+		}
+		return result, true, nil
+	case map[string]interface{}:
+		result := make(map[string]string, len(value))
+		for name, query := range value {
+			text, ok := query.(string)
+			if !ok {
+				return nil, true, ErrInvalidParameter(key)
+			}
+			result[name] = text
+		}
+		return result, true, nil
+	default:
+		return nil, true, ErrInvalidParameter(key)
+	}
+}
+
+func sortedQueryNames(queries map[string]string) []string {
+	names := make([]string, 0, len(queries))
+	for name := range queries {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
 func (s *QuerySkill) getInt(params map[string]interface{}, key string, defaultVal int) int {
 	if v, ok := params[key].(float64); ok {
 		return int(v)
@@ -204,7 +296,7 @@ type QuotaSkill struct {
 
 type EngineRegistry interface {
 	ListAdapters() []string
-	GetAdapter(name string) (interface{}, error)
+	GetAdapter(name string) (engine.EngineAdapter, error)
 }
 
 func NewQuotaSkill(qm QuotaManager, er EngineRegistry) *QuotaSkill {
@@ -333,8 +425,8 @@ func (s *EngineSkill) Execute(ctx context.Context, params map[string]interface{}
 	}, nil
 }
 
-func (s *EngineSkill) getAdapterInfo(adapter interface{}) map[string]interface{} {
-	meta := s.getMeta(adapter)
+func (s *EngineSkill) getAdapterInfo(adapter engine.EngineAdapter) map[string]interface{} {
+	meta := adapter.Meta()
 	return map[string]interface{}{
 		"name":         meta.Name,
 		"type":         meta.Type,
@@ -352,41 +444,6 @@ func (s *EngineSkill) getAdapterInfo(adapter interface{}) map[string]interface{}
 		},
 		"enabled": meta.Enabled,
 	}
-}
-
-type MetaGetter interface {
-	Meta() interface{}
-}
-
-func (s *EngineSkill) getMeta(adapter interface{}) MetaInfo {
-	if mg, ok := adapter.(MetaGetter); ok {
-		if m, ok := mg.Meta().(MetaInfo); ok {
-			return m
-		}
-	}
-	return MetaInfo{}
-}
-
-type MetaInfo struct {
-	Name        string
-	Type        string
-	AuthMethod  string
-	QuerySyntax string
-	RateLimit   RateLimitInfo
-	CostModel   CostModelInfo
-	Enabled     bool
-}
-
-type RateLimitInfo struct {
-	QPS               int
-	RequestsPerMinute int
-	RequestsPerDay    int
-}
-
-type CostModelInfo struct {
-	CostPerQuery float64
-	CostPerAsset float64
-	FreeQuota    int
 }
 
 func (s *EngineSkill) GetSchema() SkillSchema {
@@ -446,12 +503,14 @@ func (r *SkillRegistry) List() []string {
 	for name := range r.skills {
 		names = append(names, name)
 	}
+	sort.Strings(names)
 	return names
 }
 
 func (r *SkillRegistry) ListEnabled() []Skill {
 	enabled := make([]Skill, 0)
-	for _, skill := range r.skills {
+	for _, name := range r.List() {
+		skill := r.skills[name]
 		if skill.IsEnabled() {
 			enabled = append(enabled, skill)
 		}
@@ -472,6 +531,13 @@ func ErrMissingParameter(name string) error {
 	return &SkillError{
 		Code:    "MISSING_PARAMETER",
 		Message: "missing required parameter: " + name,
+	}
+}
+
+func ErrInvalidParameter(name string) error {
+	return &SkillError{
+		Code:    "INVALID_PARAMETER",
+		Message: "invalid parameter: " + name,
 	}
 }
 

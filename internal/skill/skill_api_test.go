@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -94,4 +95,41 @@ func TestSkillAPI_ExecuteMissingName(t *testing.T) {
 	require.NotNil(t, resp.Error)
 	assert.Equal(t, "MISSING_NAME", resp.Error.Code)
 	assert.Contains(t, resp.Error.Message, "name")
+}
+
+func TestSkillAPI_ListToolsUsesDeterministicSharedDescriptors(t *testing.T) {
+	registry := skill.NewSkillRegistry()
+	registry.Register(skill.NewEngineSkill(engine.NewEngineRegistry()))
+	registry.Register(skill.NewQuerySkill(nil, nil))
+	registry.Register(skill.NewQuotaSkill(nil, engine.NewEngineRegistry()))
+	server := skill.NewSkillAPIServer(registry)
+	server.RegisterRoutes()
+
+	req := httptest.NewRequest(http.MethodGet, "/skill/v1/tools", nil)
+	rec := httptest.NewRecorder()
+	server.Handler().ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	resp := decodeResponse(t, rec)
+	data := resp.Data.(map[string]interface{})
+	tools := data["tools"].([]interface{})
+	require.Len(t, tools, 3)
+	assert.Equal(t, "check_quota", tools[0].(map[string]interface{})["name"])
+	assert.Equal(t, "get_engine_info", tools[1].(map[string]interface{})["name"])
+	assert.Equal(t, "query_assets", tools[2].(map[string]interface{})["name"])
+
+	queryTool := tools[2].(map[string]interface{})
+	assert.Equal(t, "2.0.0", queryTool["annotations"].(map[string]interface{})["version"])
+	inputSchema := queryTool["inputSchema"].(map[string]interface{})
+	properties := inputSchema["properties"].(map[string]interface{})
+	queries := properties["queries"].(map[string]interface{})
+	assert.Equal(t, "object", queries["type"])
+	_, hasGlobalMinProperties := queries["minProperties"]
+	assert.False(t, hasGlobalMinProperties)
+	assert.Equal(t, "string", queries["additionalProperties"].(map[string]interface{})["type"])
+	assert.Equal(t, float64(1000), properties["max_assets"].(map[string]interface{})["default"])
+	assert.Equal(t, "string", properties["engines"].(map[string]interface{})["items"].(map[string]interface{})["type"])
+	anyOf := inputSchema["anyOf"].([]interface{})
+	assert.Len(t, anyOf, 2)
+	assert.Equal(t, float64(1), anyOf[1].(map[string]interface{})["properties"].(map[string]interface{})["queries"].(map[string]interface{})["minProperties"])
 }

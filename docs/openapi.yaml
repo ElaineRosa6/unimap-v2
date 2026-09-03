@@ -16,6 +16,7 @@ tags:
   - name: Credentials
   - name: Tools
   - name: Skill
+  - name: MCP
 paths:
   /api/v2/query:
     post:
@@ -140,6 +141,23 @@ paths:
     post: {$ref: '#/components/pathItems/SkillEndpoint'}
   /mcp/v1/schema:
     get: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /mcp:
+    post:
+      tags: [MCP]
+      summary: Standard MCP Streamable HTTP message endpoint
+      description: Requires api:execute. The endpoint is implemented by the MCP SDK and exposes the enabled Skill tools.
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses: {'200': {description: MCP response or stream}, '400': {description: Invalid MCP request}, '401': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}}
+    get:
+      tags: [MCP]
+      summary: Open a standard MCP Streamable HTTP stream
+      description: Requires api:execute.
+      responses: {'200': {description: MCP event stream}, '401': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}}
+    delete:
+      tags: [MCP]
+      summary: Terminate a standard MCP session
+      description: Requires api:execute.
+      responses: {'200': {description: Session terminated}, '401': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer}
@@ -159,7 +177,7 @@ components:
       responses: {'200': {description: Success}, '400': {$ref: '#/components/responses/Error'}, '503': {$ref: '#/components/responses/Error'}}
     SkillEndpoint:
       tags: [Skill]
-      summary: Skill API operation; /mcp/v1 is a compatibility prefix
+      summary: Skill REST API operation
       description: Requires api:execute.
       responses: {'200': {description: Success}, '400': {$ref: '#/components/responses/Error'}}
   requestBodies:

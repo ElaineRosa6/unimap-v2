@@ -80,17 +80,7 @@ func (s *SkillAPIServer) listTools(w http.ResponseWriter, r *http.Request) {
 	toolList := make([]ToolInfo, len(tools))
 
 	for i, sk := range tools {
-		schema := sk.GetSchema()
-		inputSchema := s.buildInputSchema(schema)
-
-		toolList[i] = ToolInfo{
-			Name:        sk.Name(),
-			Description: sk.Description(),
-			InputSchema: inputSchema,
-			Annotations: map[string]string{
-				"version": sk.Version(),
-			},
-		}
+		toolList[i] = toolInfoFromDescriptor(DescribeSkill(sk))
 	}
 
 	s.writeResponse(w, SkillAPIResponse{
@@ -112,18 +102,10 @@ func (s *SkillAPIServer) getTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	schema := sk.GetSchema()
 	s.writeResponse(w, SkillAPIResponse{
 		Success: true,
 		Data: map[string]interface{}{
-			"tool": ToolInfo{
-				Name:        sk.Name(),
-				Description: sk.Description(),
-				InputSchema: s.buildInputSchema(schema),
-				Annotations: map[string]string{
-					"version": sk.Version(),
-				},
-			},
+			"tool": toolInfoFromDescriptor(DescribeSkill(sk)),
 		},
 	})
 }
@@ -230,31 +212,15 @@ func (s *SkillAPIServer) executeSkill(ctx context.Context, name string, args map
 	return sk.Execute(ctx, args)
 }
 
-func (s *SkillAPIServer) buildInputSchema(schema SkillSchema) json.RawMessage {
-	properties := make(map[string]interface{})
-	required := make([]string, 0)
-
-	for _, param := range schema.Parameters {
-		properties[param.Name] = map[string]interface{}{
-			"type":        param.Type,
-			"description": param.Description,
-		}
-		if param.Required {
-			required = append(required, param.Name)
-		}
+func toolInfoFromDescriptor(descriptor ToolDescriptor) ToolInfo {
+	return ToolInfo{
+		Name:        descriptor.Name,
+		Description: descriptor.Description,
+		InputSchema: descriptor.InputSchema,
+		Annotations: map[string]string{
+			"version": descriptor.Version,
+		},
 	}
-
-	inputSchema := map[string]interface{}{
-		"type":       "object",
-		"properties": properties,
-	}
-
-	if len(required) > 0 {
-		inputSchema["required"] = required
-	}
-
-	data, _ := json.Marshal(inputSchema)
-	return data
 }
 
 func (s *SkillAPIServer) writeResponse(w http.ResponseWriter, resp SkillAPIResponse) {

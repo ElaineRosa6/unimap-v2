@@ -317,9 +317,13 @@ func (h *Handler) handleQueryTask(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleQuota(w http.ResponseWriter, r *http.Request) {
 	quotaStatus := h.v2QueryService.GetQuotaStatus(r.Context())
-
-	quotas := make([]QuotaResponse, 0, len(quotaStatus))
-	for _, q := range quotaStatus {
+	engines := h.v2QueryService.GetAvailableEngines()
+	quotas := make([]QuotaResponse, 0, len(engines))
+	for _, engineName := range engines {
+		q, ok := quotaStatus[engineName]
+		if !ok || q == nil {
+			continue
+		}
 		quotas = append(quotas, QuotaResponse{
 			Engine:          q.Engine,
 			HasAPIKey:       q.HasAPIKey,
@@ -328,16 +332,6 @@ func (h *Handler) handleQuota(w http.ResponseWriter, r *http.Request) {
 			LastCheckTime:   q.LastCheckTime.Unix(),
 			ExpiresAt:       q.ExpiresAt.Unix(),
 		})
-	}
-
-	if len(quotas) == 0 {
-		engines := h.v2QueryService.GetAvailableEngines()
-		for _, e := range engines {
-			quotas = append(quotas, QuotaResponse{
-				Engine:    e,
-				HasAPIKey: false,
-			})
-		}
 	}
 
 	h.writeSuccess(w, map[string]interface{}{
@@ -350,11 +344,13 @@ func (h *Handler) handleQuotaEngine(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	engineName := strings.ToLower(vars["engine"])
 
-	quotaStatus := h.v2QueryService.GetQuotaStatus(r.Context())
-
-	q, ok := quotaStatus[engineName]
-	if !ok {
+	q, err := h.v2QueryService.GetQuotaStatusFor(r.Context(), engineName)
+	if errors.Is(err, engine.ErrAdapterNotFound) {
 		h.writeError(w, http.StatusNotFound, "engine_not_found", "engine "+engineName+" not found", nil)
+		return
+	}
+	if err != nil {
+		h.writeError(w, http.StatusBadGateway, "quota_query_failed", "quota query for engine "+engineName+" failed", nil)
 		return
 	}
 

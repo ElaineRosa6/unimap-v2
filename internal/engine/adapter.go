@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"errors"
+	"sort"
 	"sync"
 	"time"
 
@@ -191,6 +193,7 @@ func (r *EngineRegistry) ListAdapters() []string {
 	for name := range r.adapters {
 		names = append(names, name)
 	}
+	sort.Strings(names)
 	return names
 }
 
@@ -212,6 +215,7 @@ func (r *EngineRegistry) ListAuthenticated() []string {
 			names = append(names, name)
 		}
 	}
+	sort.Strings(names)
 	return names
 }
 
@@ -226,24 +230,39 @@ func (r *EngineRegistry) GetCapabilities() map[string]EngineCapabilities {
 	return capabilities
 }
 
-// GetQuotaStatus returns quota status for all authenticated adapters
+// GetQuotaStatus returns quota status for all registered adapters. Adapters
+// without credentials return their local unauthenticated status without a
+// remote request.
 func (r *EngineRegistry) GetQuotaStatus(ctx context.Context) map[string]*QuotaStatus {
-	r.mu.RLock()
-	adapters := make(map[string]EngineAdapter, len(r.adapters))
-	for name, adapter := range r.adapters {
-		adapters[name] = adapter
-	}
-	r.mu.RUnlock()
 	status := make(map[string]*QuotaStatus)
-	for name, adapter := range adapters {
-		if adapter.IsAuthenticated() {
-			quota, err := adapter.GetQuota(ctx)
-			if err == nil {
-				status[name] = quota
-			}
+	for _, name := range r.ListAdapters() {
+		quota, err := r.GetQuotaStatusFor(ctx, name)
+		if err == nil {
+			status[name] = quota
 		}
 	}
 	return status
+}
+
+// GetQuotaStatusFor returns the quota status for one registered adapter.
+// ErrAdapterNotFound is reserved for an absent adapter; remote quota errors
+// are returned unchanged so callers can report them separately.
+func (r *EngineRegistry) GetQuotaStatusFor(ctx context.Context, name string) (*QuotaStatus, error) {
+	adapter, err := r.GetAdapter(name)
+	if err != nil {
+		return nil, err
+	}
+	quota, err := adapter.GetQuota(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if quota == nil {
+		return nil, errors.New("engine returned nil quota status")
+	}
+	if quota.Engine == "" {
+		quota.Engine = name
+	}
+	return quota, nil
 }
 
 // SetProxyAll configures the given proxy on every registered adapter.

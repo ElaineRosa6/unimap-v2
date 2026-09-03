@@ -12,6 +12,7 @@ import (
 
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	skillruntime "github.com/ElaineRosa6/unimap-v2/internal/runtime"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
 	"github.com/ElaineRosa6/unimap-v2/internal/skill"
 	v2 "github.com/ElaineRosa6/unimap-v2/web/api/v2"
@@ -65,7 +66,7 @@ func TestAPIAndSkillShareQueryContractAndCache(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &apiBody))
 
-	querySkill := skill.NewQuerySkill(&queryServiceAdapter{svc: facade}, nil)
+	querySkill := skill.NewQuerySkill(skillruntime.NewQueryServiceAdapter(facade), nil)
 	result, err := querySkill.Execute(context.Background(), map[string]interface{}{
 		"query": "port=443", "engines": []string{"mock"}, "max_assets": 10,
 	})
@@ -77,4 +78,13 @@ func TestAPIAndSkillShareQueryContractAndCache(t *testing.T) {
 	assert.Equal(t, 1, skillBody["total"])
 	assert.Equal(t, map[string]int{"mock": 1}, skillBody["engine_stats"])
 	assert.Equal(t, int32(1), atomic.LoadInt32(&adapter.calls), "Skill must reuse the facade cache instead of issuing a second remote query")
+
+	nativeResult, err := querySkill.Execute(context.Background(), map[string]interface{}{
+		"queries":    map[string]interface{}{"mock": "port=443"},
+		"max_assets": 10,
+	})
+	require.NoError(t, err)
+	nativeBody := nativeResult.(map[string]interface{})
+	assert.Equal(t, 1, nativeBody["total"])
+	assert.Equal(t, int32(1), atomic.LoadInt32(&adapter.calls), "native Skill queries must converge on the same facade cache")
 }
