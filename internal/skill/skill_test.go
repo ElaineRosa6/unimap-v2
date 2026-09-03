@@ -2,6 +2,7 @@ package skill_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
@@ -27,4 +28,131 @@ func TestEngineSkillReturnsTypedAdapterMetadata(t *testing.T) {
 	rateLimit, ok := info["rate_limit"].(map[string]interface{})
 	require.True(t, ok)
 	assert.Equal(t, 5, rateLimit["qps"])
+}
+
+type queryServiceSpy struct {
+	legacyCalls  int
+	nativeCalls  int
+	nativeQuery  map[string]string
+	resolved     []string
+	legacyQuery  string
+	legacyEngine []string
+}
+
+func (s *queryServiceSpy) ExecuteQuery(_ context.Context, query string, engines []string, _ int) (interface{}, []string, map[string]int, error) {
+	s.legacyCalls++
+	s.legacyQuery = query
+	s.legacyEngine = append([]string(nil), engines...)
+	return []interface{}{"legacy-asset"}, nil, map[string]int{"legacy": 1}, nil
+}
+
+func (s *queryServiceSpy) ExecuteNativeQuery(_ context.Context, queries map[string]string, _ int) (interface{}, []string, map[string]int, error) {
+	s.nativeCalls++
+	s.nativeQuery = make(map[string]string, len(queries))
+	for name, query := range queries {
+		s.nativeQuery[name] = query
+	}
+	return []interface{}{"native-asset"}, nil, map[string]int{"fofa": 1, "hunter": 1}, nil
+}
+
+func (s *queryServiceSpy) ResolveEngines(engines []string) []string {
+	if len(engines) > 0 {
+		return append([]string(nil), engines...)
+	}
+	return append([]string(nil), s.resolved...)
+}
+
+type quotaSpy struct {
+	checked []string
+}
+
+func (s *quotaSpy) CheckQuota(engineName string) (bool, string) {
+	s.checked = append(s.checked, engineName)
+	return true, ""
+}
+
+func (s *quotaSpy) GetQuotaStatus(string) (map[string]interface{}, error) {
+	return map[string]interface{}{}, nil
+}
+
+func TestQuerySkillNativeQueriesAreAuthoritative(t *testing.T) {
+	queryService := &queryServiceSpy{}
+	quota := &quotaSpy{}
+	querySkill := skill.NewQuerySkill(queryService, quota)
+
+	result, err := querySkill.Execute(context.Background(), map[string]interface{}{
+		"query":   "legacy query must not be used",
+		"engines": []string{"legacy"},
+		"queries": map[string]interface{}{
+			"hunter": "web.title=TARGET",
+			"fofa":   "title=TARGET",
+		},
+		"max_assets": 7,
+	})
+	require.NoError(t, err)
+
+	assert.Equal(t, 0, queryService.legacyCalls)
+	assert.Equal(t, 1, queryService.nativeCalls)
+	assert.Equal(t, map[string]string{
+		"fofa":   "title=TARGET",
+		"hunter": "web.title=TARGET",
+	}, queryService.nativeQuery)
+	assert.Equal(t, []string{"fofa", "hunter"}, quota.checked, "quota checks must be deterministic")
+	assert.Equal(t, 1, result.(map[string]interface{})["total"])
+}
+
+func TestQuerySkillLegacyQueryAndMissingContract(t *testing.T) {
+	queryService := &queryServiceSpy{resolved: []string{"mock"}}
+	querySkill := skill.NewQuerySkill(queryService, nil)
+
+	_, err := querySkill.Execute(context.Background(), map[string]interface{}{"query": "port=443"})
+	require.NoError(t, err)
+	assert.Equal(t, 1, queryService.legacyCalls)
+	assert.Equal(t, "port=443", queryService.legacyQuery)
+	assert.Equal(t, []string{"mock"}, queryService.legacyEngine)
+
+	_, err = querySkill.Execute(context.Background(), map[string]interface{}{})
+	require.Error(t, err)
+	assert.Equal(t, "MISSING_PARAMETER", err.(*skill.SkillError).Code)
+}
+
+type registryTestSkill struct {
+	name    string
+	enabled bool
+}
+
+func (s registryTestSkill) Name() string        { return s.name }
+func (s registryTestSkill) Description() string { return s.name }
+func (s registryTestSkill) Version() string     { return "test" }
+func (s registryTestSkill) Execute(context.Context, map[string]interface{}) (interface{}, error) {
+	return nil, nil
+}
+func (s registryTestSkill) GetSchema() skill.SkillSchema { return skill.SkillSchema{Name: s.name} }
+func (s registryTestSkill) IsEnabled() bool              { return s.enabled }
+
+func TestSkillRegistryAndDescriptorAreDeterministic(t *testing.T) {
+	registry := skill.NewSkillRegistry()
+	registry.Register(registryTestSkill{name: "zeta", enabled: true})
+	registry.Register(registryTestSkill{name: "alpha", enabled: true})
+	registry.Register(registryTestSkill{name: "beta", enabled: false})
+
+	assert.Equal(t, []string{"alpha", "beta", "zeta"}, registry.List())
+	enabled := registry.ListEnabled()
+	require.Len(t, enabled, 2)
+	assert.Equal(t, "alpha", enabled[0].Name())
+	assert.Equal(t, "zeta", enabled[1].Name())
+
+	descriptor := skill.DescribeSkill(skill.NewQuerySkill(nil, nil))
+	assert.Equal(t, "query_assets", descriptor.Name)
+	assert.Equal(t, "2.0.0", descriptor.Version)
+	var schema map[string]interface{}
+	require.NoError(t, json.Unmarshal(descriptor.InputSchema, &schema))
+	properties := schema["properties"].(map[string]interface{})
+	assert.Equal(t, "object", properties["queries"].(map[string]interface{})["type"])
+	assert.Equal(t, float64(1000), properties["max_assets"].(map[string]interface{})["default"])
+	if required, exists := schema["required"]; exists {
+		assert.NotContains(t, required, "query")
+	} else {
+		assert.NotContains(t, schema, "required")
+	}
 }

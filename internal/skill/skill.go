@@ -3,6 +3,7 @@ package skill
 import (
 	"context"
 	"reflect"
+	"sort"
 	"time"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
@@ -54,6 +55,7 @@ type QuerySkill struct {
 
 type QueryService interface {
 	ExecuteQuery(context.Context, string, []string, int) (interface{}, []string, map[string]int, error)
+	ExecuteNativeQuery(context.Context, map[string]string, int) (interface{}, []string, map[string]int, error)
 	ResolveEngines(engines []string) []string
 }
 
@@ -82,13 +84,31 @@ func (s *QuerySkill) Version() string {
 }
 
 func (s *QuerySkill) Execute(ctx context.Context, params map[string]interface{}) (interface{}, error) {
+	maxAssets := s.getInt(params, "max_assets", 1000)
+	nativeQueries, queriesProvided, err := s.getStringMap(params, "queries")
+	if err != nil {
+		return nil, err
+	}
+	if queriesProvided && len(nativeQueries) > 0 {
+		engines := sortedQueryNames(nativeQueries)
+		allowed, reason := s.checkQuota(engines)
+		if !allowed {
+			return nil, ErrQuotaExceeded(reason)
+		}
+
+		assets, errors, engineStats, err := s.queryService.ExecuteNativeQuery(ctx, nativeQueries, maxAssets)
+		if err != nil {
+			return nil, err
+		}
+		return s.queryResult(assets, errors, engineStats), nil
+	}
+
 	query, ok := params["query"].(string)
 	if !ok || query == "" {
 		return nil, ErrMissingParameter("query")
 	}
 
 	engines := s.queryService.ResolveEngines(s.getStringSlice(params, "engines"))
-	maxAssets := s.getInt(params, "max_assets", 1000)
 
 	allowed, reason := s.checkQuota(engines)
 	if !allowed {
@@ -100,12 +120,16 @@ func (s *QuerySkill) Execute(ctx context.Context, params map[string]interface{})
 		return nil, err
 	}
 
+	return s.queryResult(assets, errors, engineStats), nil
+}
+
+func (s *QuerySkill) queryResult(assets interface{}, errors []string, engineStats map[string]int) map[string]interface{} {
 	return map[string]interface{}{
 		"assets":       assets,
 		"total":        len(s.toAssetList(assets)),
 		"engine_stats": engineStats,
 		"errors":       errors,
-	}, nil
+	}
 }
 
 func (s *QuerySkill) GetSchema() SkillSchema {
@@ -116,8 +140,14 @@ func (s *QuerySkill) GetSchema() SkillSchema {
 			{
 				Name:        "query",
 				Type:        "string",
-				Description: "Search query in engine-native syntax",
-				Required:    true,
+				Description: "Legacy query in engine-native syntax; used with optional engines",
+				Required:    false,
+			},
+			{
+				Name:        "queries",
+				Type:        "object",
+				Description: "Map of engine names to engine-native queries; a non-empty map takes precedence over query",
+				Required:    false,
 			},
 			{
 				Name:        "engines",
@@ -172,6 +202,43 @@ func (s *QuerySkill) getStringSlice(params map[string]interface{}, key string) [
 		return result
 	}
 	return []string{}
+}
+
+func (s *QuerySkill) getStringMap(params map[string]interface{}, key string) (map[string]string, bool, error) {
+	raw, exists := params[key]
+	if !exists || raw == nil {
+		return nil, false, nil
+	}
+
+	switch value := raw.(type) {
+	case map[string]string:
+		result := make(map[string]string, len(value))
+		for name, query := range value {
+			result[name] = query
+		}
+		return result, true, nil
+	case map[string]interface{}:
+		result := make(map[string]string, len(value))
+		for name, query := range value {
+			text, ok := query.(string)
+			if !ok {
+				return nil, true, ErrInvalidParameter(key)
+			}
+			result[name] = text
+		}
+		return result, true, nil
+	default:
+		return nil, true, ErrInvalidParameter(key)
+	}
+}
+
+func sortedQueryNames(queries map[string]string) []string {
+	names := make([]string, 0, len(queries))
+	for name := range queries {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 func (s *QuerySkill) getInt(params map[string]interface{}, key string, defaultVal int) int {
@@ -413,12 +480,14 @@ func (r *SkillRegistry) List() []string {
 	for name := range r.skills {
 		names = append(names, name)
 	}
+	sort.Strings(names)
 	return names
 }
 
 func (r *SkillRegistry) ListEnabled() []Skill {
 	enabled := make([]Skill, 0)
-	for _, skill := range r.skills {
+	for _, name := range r.List() {
+		skill := r.skills[name]
 		if skill.IsEnabled() {
 			enabled = append(enabled, skill)
 		}
@@ -439,6 +508,13 @@ func ErrMissingParameter(name string) error {
 	return &SkillError{
 		Code:    "MISSING_PARAMETER",
 		Message: "missing required parameter: " + name,
+	}
+}
+
+func ErrInvalidParameter(name string) error {
+	return &SkillError{
+		Code:    "INVALID_PARAMETER",
+		Message: "invalid parameter: " + name,
 	}
 }
 

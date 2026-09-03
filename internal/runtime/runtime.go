@@ -147,6 +147,19 @@ func (a *QueryServiceAdapter) ExecuteQuery(ctx context.Context, query string, en
 	return resp.Assets, resp.Errors, resp.EngineStats, nil
 }
 
+// ExecuteNativeQuery forwards an engine-specific query map to the shared
+// facade without rewriting or broadcasting any query values.
+func (a *QueryServiceAdapter) ExecuteNativeQuery(ctx context.Context, queries map[string]string, pageSize int) (interface{}, []string, map[string]int, error) {
+	if a.svc == nil {
+		return nil, nil, nil, fmt.Errorf("query service is not configured")
+	}
+	resp, err := a.svc.ExecuteNativeQuery(ctx, queries, pageSize)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return resp.Assets, resp.Errors, resp.EngineStats, nil
+}
+
 func (a *QueryServiceAdapter) ResolveEngines(engines []string) []string {
 	if a.svc == nil {
 		return nil

@@ -78,4 +78,13 @@ func TestAPIAndSkillShareQueryContractAndCache(t *testing.T) {
 	assert.Equal(t, 1, skillBody["total"])
 	assert.Equal(t, map[string]int{"mock": 1}, skillBody["engine_stats"])
 	assert.Equal(t, int32(1), atomic.LoadInt32(&adapter.calls), "Skill must reuse the facade cache instead of issuing a second remote query")
+
+	nativeResult, err := querySkill.Execute(context.Background(), map[string]interface{}{
+		"queries":    map[string]interface{}{"mock": "port=443"},
+		"max_assets": 10,
+	})
+	require.NoError(t, err)
+	nativeBody := nativeResult.(map[string]interface{})
+	assert.Equal(t, 1, nativeBody["total"])
+	assert.Equal(t, int32(1), atomic.LoadInt32(&adapter.calls), "native Skill queries must converge on the same facade cache")
 }
