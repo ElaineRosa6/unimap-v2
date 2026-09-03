@@ -122,6 +122,14 @@ func TestSkillAPI_ListToolsUsesDeterministicSharedDescriptors(t *testing.T) {
 	assert.Equal(t, "2.0.0", queryTool["annotations"].(map[string]interface{})["version"])
 	inputSchema := queryTool["inputSchema"].(map[string]interface{})
 	properties := inputSchema["properties"].(map[string]interface{})
-	assert.Equal(t, "object", properties["queries"].(map[string]interface{})["type"])
+	queries := properties["queries"].(map[string]interface{})
+	assert.Equal(t, "object", queries["type"])
+	_, hasGlobalMinProperties := queries["minProperties"]
+	assert.False(t, hasGlobalMinProperties)
+	assert.Equal(t, "string", queries["additionalProperties"].(map[string]interface{})["type"])
 	assert.Equal(t, float64(1000), properties["max_assets"].(map[string]interface{})["default"])
+	assert.Equal(t, "string", properties["engines"].(map[string]interface{})["items"].(map[string]interface{})["type"])
+	anyOf := inputSchema["anyOf"].([]interface{})
+	assert.Len(t, anyOf, 2)
+	assert.Equal(t, float64(1), anyOf[1].(map[string]interface{})["properties"].(map[string]interface{})["queries"].(map[string]interface{})["minProperties"])
 }

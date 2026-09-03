@@ -39,6 +39,20 @@ func BuildInputSchema(schema SkillSchema) json.RawMessage {
 		if param.Default != nil {
 			property["default"] = param.Default
 		}
+		if param.ItemsType != "" {
+			property["items"] = map[string]interface{}{"type": param.ItemsType}
+		}
+		if param.AdditionalPropertiesType != "" {
+			property["additionalProperties"] = map[string]interface{}{
+				"type": param.AdditionalPropertiesType,
+			}
+		}
+		if param.MinProperties > 0 {
+			property["minProperties"] = param.MinProperties
+		}
+		if param.MinLength > 0 {
+			property["minLength"] = param.MinLength
+		}
 		properties[param.Name] = property
 		if param.Required {
 			required = append(required, param.Name)
@@ -51,6 +65,36 @@ func BuildInputSchema(schema SkillSchema) json.RawMessage {
 	}
 	if len(required) > 0 {
 		inputSchema["required"] = required
+	}
+	if len(schema.RequiredAlternatives) > 0 {
+		anyOf := make([]interface{}, 0, len(schema.RequiredAlternatives))
+		for _, alternative := range schema.RequiredAlternatives {
+			if len(alternative.Required) == 0 && len(alternative.PropertyMinProperties) == 0 {
+				continue
+			}
+
+			branch := make(map[string]interface{})
+			if len(alternative.Required) > 0 {
+				branch["required"] = alternative.Required
+			}
+			if len(alternative.PropertyMinProperties) > 0 {
+				branchProperties := make(map[string]interface{})
+				for name, minProperties := range alternative.PropertyMinProperties {
+					if minProperties > 0 {
+						branchProperties[name] = map[string]interface{}{
+							"minProperties": minProperties,
+						}
+					}
+				}
+				if len(branchProperties) > 0 {
+					branch["properties"] = branchProperties
+				}
+			}
+			anyOf = append(anyOf, branch)
+		}
+		if len(anyOf) > 0 {
+			inputSchema["anyOf"] = anyOf
+		}
 	}
 
 	data, err := json.Marshal(inputSchema)

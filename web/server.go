@@ -15,6 +15,7 @@ import (
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/icp"
 	"github.com/ElaineRosa6/unimap-v2/internal/logger"
+	"github.com/ElaineRosa6/unimap-v2/internal/mcpserver"
 	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
 	skillruntime "github.com/ElaineRosa6/unimap-v2/internal/runtime"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
@@ -31,6 +32,7 @@ type Server struct {
 	apiAuth           *auth.AuthMiddleware
 	apiKeyManager     *auth.APIKeyManager
 	skillAPI          *skill.SkillAPIServer
+	mcpHandler        http.Handler
 	pdTools           *pdtools.Manager
 	icpClient         *icp.Client
 	engineRegistry    *engine.EngineRegistry
@@ -83,6 +85,7 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 	skillRegistry := skillruntime.BuildSkillRegistry(v2QueryService, engineRegistry)
 	skillAPI := skill.NewSkillAPIServer(skillRegistry)
 	skillAPI.RegisterRoutes()
+	mcpHandler := mcpserver.NewHandler(skillRegistry)
 
 	shutdownCtx, shutdownCancel := context.WithCancel(context.Background())
 
@@ -93,6 +96,7 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 		configManager:     cfgManager,
 		v2QueryService:    v2QueryService,
 		skillAPI:          skillAPI,
+		mcpHandler:        mcpHandler,
 		pdTools:           pdTools,
 		icpClient:         icpClient,
 		engineRegistry:    engineRegistry,

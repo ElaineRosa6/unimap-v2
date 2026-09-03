@@ -167,6 +167,7 @@ proxy:
 | API / Skill / CLI 统一 Executor 管线与等价契约测试 | ✅ |
 | 异步查询（任务状态、进度事件、取消、超时） | ✅ |
 | 无远端请求的路由预览 | ✅ |
+| 标准 MCP Streamable HTTP（`/mcp`） | ✅ |
 | OpenAPI 3.1（`/openapi.yaml`） | ✅ |
 | Docker 非 root、只读根与重启恢复验收脚本 | ✅ |
 | Apache-2.0 许可证 | ✅ |
@@ -178,7 +179,8 @@ proxy:
 - [真实引擎集成测试](docs/REAL_ENGINE_INTEGRATION.md)
 - [闭环清单与验收证据（2026-08-02）](docs/NEXT_STEPS_20260802.md)
 - [OpenAPI 3.1](docs/openapi.yaml)
-- Skill API 端点：`/skill/v1/tools`、`/skill/v1/execute`（需 API Key 鉴权）
+- 标准 MCP 端点：`/mcp`（需 `api:execute`）；Skill REST 端点：`/skill/v1/tools`、`/skill/v1/execute`
+- 兼容端点：`/mcp/v1/*`（旧版 Skill REST 映射）
 
 Docker 发布验收：`pwsh scripts/verify-docker.ps1`（Windows Docker）或 `sh scripts/verify-docker.sh`。脚本会验证非 root、健康检查、只读根文件系统、凭据/结果重启恢复，并自动清理测试资源。
 

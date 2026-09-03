@@ -111,6 +111,20 @@ func TestQuerySkillLegacyQueryAndMissingContract(t *testing.T) {
 	assert.Equal(t, "port=443", queryService.legacyQuery)
 	assert.Equal(t, []string{"mock"}, queryService.legacyEngine)
 
+	_, err = querySkill.Execute(context.Background(), map[string]interface{}{
+		"query":   "title=login",
+		"queries": map[string]interface{}{},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 2, queryService.legacyCalls, "an empty native map falls back to the legacy query")
+	assert.Equal(t, "title=login", queryService.legacyQuery)
+
+	_, err = querySkill.Execute(context.Background(), map[string]interface{}{
+		"queries": map[string]interface{}{},
+	})
+	require.Error(t, err)
+	assert.Equal(t, "MISSING_PARAMETER", err.(*skill.SkillError).Code)
+
 	_, err = querySkill.Execute(context.Background(), map[string]interface{}{})
 	require.Error(t, err)
 	assert.Equal(t, "MISSING_PARAMETER", err.(*skill.SkillError).Code)
@@ -148,11 +162,18 @@ func TestSkillRegistryAndDescriptorAreDeterministic(t *testing.T) {
 	var schema map[string]interface{}
 	require.NoError(t, json.Unmarshal(descriptor.InputSchema, &schema))
 	properties := schema["properties"].(map[string]interface{})
-	assert.Equal(t, "object", properties["queries"].(map[string]interface{})["type"])
+	queries := properties["queries"].(map[string]interface{})
+	assert.Equal(t, "object", queries["type"])
+	_, hasGlobalMinProperties := queries["minProperties"]
+	assert.False(t, hasGlobalMinProperties, "empty queries must remain valid when query is supplied")
+	assert.Equal(t, "string", queries["additionalProperties"].(map[string]interface{})["type"])
 	assert.Equal(t, float64(1000), properties["max_assets"].(map[string]interface{})["default"])
-	if required, exists := schema["required"]; exists {
-		assert.NotContains(t, required, "query")
-	} else {
-		assert.NotContains(t, schema, "required")
-	}
+	assert.Equal(t, "string", properties["engines"].(map[string]interface{})["items"].(map[string]interface{})["type"])
+	assert.Equal(t, float64(1), properties["query"].(map[string]interface{})["minLength"])
+	anyOf := schema["anyOf"].([]interface{})
+	require.Len(t, anyOf, 2)
+	assert.Equal(t, []interface{}{"query"}, anyOf[0].(map[string]interface{})["required"])
+	queriesBranch := anyOf[1].(map[string]interface{})
+	assert.Equal(t, []interface{}{"queries"}, queriesBranch["required"])
+	assert.Equal(t, float64(1), queriesBranch["properties"].(map[string]interface{})["queries"].(map[string]interface{})["minProperties"])
 }

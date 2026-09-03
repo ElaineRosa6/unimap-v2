@@ -19,18 +19,31 @@ type Skill interface {
 }
 
 type SkillSchema struct {
-	Name        string            `json:"name"`
-	Description string            `json:"description"`
-	Parameters  []ParameterSchema `json:"parameters"`
-	Returns     ReturnSchema      `json:"returns"`
+	Name                 string              `json:"name"`
+	Description          string              `json:"description"`
+	Parameters           []ParameterSchema   `json:"parameters"`
+	Returns              ReturnSchema        `json:"returns"`
+	RequiredAlternatives []SchemaAlternative `json:"required_alternatives,omitempty"`
+}
+
+// SchemaAlternative describes one valid root-level input shape. Property
+// constraints are scoped to this alternative so a legacy query can still be
+// combined with an empty queries map without making the schema reject it.
+type SchemaAlternative struct {
+	Required              []string       `json:"required,omitempty"`
+	PropertyMinProperties map[string]int `json:"property_min_properties,omitempty"`
 }
 
 type ParameterSchema struct {
-	Name        string      `json:"name"`
-	Type        string      `json:"type"`
-	Description string      `json:"description"`
-	Required    bool        `json:"required"`
-	Default     interface{} `json:"default,omitempty"`
+	Name                     string      `json:"name"`
+	Type                     string      `json:"type"`
+	Description              string      `json:"description"`
+	Required                 bool        `json:"required"`
+	Default                  interface{} `json:"default,omitempty"`
+	ItemsType                string      `json:"items_type,omitempty"`
+	AdditionalPropertiesType string      `json:"additional_properties_type,omitempty"`
+	MinProperties            int         `json:"min_properties,omitempty"`
+	MinLength                int         `json:"min_length,omitempty"`
 }
 
 type ReturnSchema struct {
@@ -142,12 +155,14 @@ func (s *QuerySkill) GetSchema() SkillSchema {
 				Type:        "string",
 				Description: "Legacy query in engine-native syntax; used with optional engines",
 				Required:    false,
+				MinLength:   1,
 			},
 			{
-				Name:        "queries",
-				Type:        "object",
-				Description: "Map of engine names to engine-native queries; a non-empty map takes precedence over query",
-				Required:    false,
+				Name:                     "queries",
+				Type:                     "object",
+				Description:              "Map of engine names to engine-native queries; a non-empty map takes precedence over query",
+				Required:                 false,
+				AdditionalPropertiesType: "string",
 			},
 			{
 				Name:        "engines",
@@ -155,6 +170,7 @@ func (s *QuerySkill) GetSchema() SkillSchema {
 				Description: "List of engines to query (fofa, hunter, quake, zoomeye)",
 				Required:    false,
 				Default:     []string{"fofa"},
+				ItemsType:   "string",
 			},
 			{
 				Name:        "max_assets",
@@ -167,6 +183,13 @@ func (s *QuerySkill) GetSchema() SkillSchema {
 		Returns: ReturnSchema{
 			Type:        "object",
 			Description: "Search results with assets and statistics",
+		},
+		RequiredAlternatives: []SchemaAlternative{
+			{Required: []string{"query"}},
+			{
+				Required:              []string{"queries"},
+				PropertyMinProperties: map[string]int{"queries": 1},
+			},
 		},
 	}
 }
