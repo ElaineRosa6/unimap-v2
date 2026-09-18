@@ -12,46 +12,56 @@ import (
 type Config struct {
 	Engines struct {
 		Quake struct {
-			Enabled bool     `yaml:"enabled"`
-			APIKey  string   `yaml:"api_key"`
-			BaseURL string   `yaml:"base_url"`
-			QPS     int      `yaml:"qps"`
-			Timeout int      `yaml:"timeout"`
-			Cookies []Cookie `yaml:"cookies"`
+			Enabled     bool         `yaml:"enabled"`
+			APIKey      string       `yaml:"api_key"`
+			BaseURL     string       `yaml:"base_url"`
+			QPS         int          `yaml:"qps"`
+			Timeout     int          `yaml:"timeout"`
+			Cookies     []Cookie     `yaml:"cookies"`
+			QuotaGroup  string       `yaml:"quota_group"`
+			Credentials []Credential `yaml:"credentials"`
 		} `yaml:"quake"`
 		Zoomeye struct {
-			Enabled bool     `yaml:"enabled"`
-			APIKey  string   `yaml:"api_key"`
-			BaseURL string   `yaml:"base_url"`
-			QPS     int      `yaml:"qps"`
-			Timeout int      `yaml:"timeout"`
-			Cookies []Cookie `yaml:"cookies"`
+			Enabled     bool         `yaml:"enabled"`
+			APIKey      string       `yaml:"api_key"`
+			BaseURL     string       `yaml:"base_url"`
+			QPS         int          `yaml:"qps"`
+			Timeout     int          `yaml:"timeout"`
+			Cookies     []Cookie     `yaml:"cookies"`
+			QuotaGroup  string       `yaml:"quota_group"`
+			Credentials []Credential `yaml:"credentials"`
 		} `yaml:"zoomeye"`
 		Hunter struct {
-			Enabled bool     `yaml:"enabled"`
-			APIKey  string   `yaml:"api_key"`
-			BaseURL string   `yaml:"base_url"`
-			QPS     int      `yaml:"qps"`
-			Timeout int      `yaml:"timeout"`
-			Cookies []Cookie `yaml:"cookies"`
+			Enabled     bool         `yaml:"enabled"`
+			APIKey      string       `yaml:"api_key"`
+			BaseURL     string       `yaml:"base_url"`
+			QPS         int          `yaml:"qps"`
+			Timeout     int          `yaml:"timeout"`
+			Cookies     []Cookie     `yaml:"cookies"`
+			QuotaGroup  string       `yaml:"quota_group"`
+			Credentials []Credential `yaml:"credentials"`
 		} `yaml:"hunter"`
 		Fofa struct {
-			Enabled   bool     `yaml:"enabled"`
-			APIKey    string   `yaml:"api_key"`
-			Email     string   `yaml:"email"`
-			BaseURL   string   `yaml:"base_url"`
-			WebURL    string   `yaml:"web_url"`
-			QPS       int      `yaml:"qps"`
-			Timeout   int      `yaml:"timeout"`
-			UseWebAPI bool     `yaml:"use_web_api"`
-			Cookies   []Cookie `yaml:"cookies"`
+			Enabled     bool         `yaml:"enabled"`
+			APIKey      string       `yaml:"api_key"`
+			Email       string       `yaml:"email"`
+			BaseURL     string       `yaml:"base_url"`
+			WebURL      string       `yaml:"web_url"`
+			QPS         int          `yaml:"qps"`
+			Timeout     int          `yaml:"timeout"`
+			UseWebAPI   bool         `yaml:"use_web_api"`
+			Cookies     []Cookie     `yaml:"cookies"`
+			QuotaGroup  string       `yaml:"quota_group"`
+			Credentials []Credential `yaml:"credentials"`
 		} `yaml:"fofa"`
 		Shodan struct {
-			Enabled bool   `yaml:"enabled"`
-			APIKey  string `yaml:"api_key"`
-			BaseURL string `yaml:"base_url"`
-			QPS     int    `yaml:"qps"`
-			Timeout int    `yaml:"timeout"`
+			Enabled     bool         `yaml:"enabled"`
+			APIKey      string       `yaml:"api_key"`
+			BaseURL     string       `yaml:"base_url"`
+			QPS         int          `yaml:"qps"`
+			Timeout     int          `yaml:"timeout"`
+			QuotaGroup  string       `yaml:"quota_group"`
+			Credentials []Credential `yaml:"credentials"`
 		} `yaml:"shodan"`
 	} `yaml:"engines"`
 
@@ -144,6 +154,27 @@ type Cookie struct {
 	Path     string `yaml:"path"`
 	HTTPOnly bool   `yaml:"http_only"`
 	Secure   bool   `yaml:"secure"`
+}
+
+// Credential 是配置文件里的一个池成员。
+//
+// 它和引擎结构体上的 api_key 是两种东西：api_key 是 legacy 槽位，旧接口
+// （/api/v2/auth/{engine}/apikey）改的就是它；credentials 里的每一项都是一个
+// 独立槽位，按书写顺序参与选择。二者可以同时存在，顺序是 legacy 槽位在前、
+// credentials 依次在后，互不覆盖。
+type Credential struct {
+	// ID 是可选的稳定槽位标识。留空时按 "engine#序号" 生成；填了就按填的来，
+	// 跨重启保持不变，池子的冷却记忆因此认得出同一把 Key。
+	ID     string `yaml:"id"`
+	APIKey string `yaml:"api_key"`
+	// Email 只对需要账号邮箱的引擎（官方 FOFA）有意义。
+	Email string `yaml:"email"`
+	// Account 是可选归属信息，仅用于说明这份凭据属于哪个账号。
+	Account string `yaml:"account"`
+	// QuotaGroup 给"共用同一份额度"的成员命名。同组的成员中有一个被限流或
+	// 被判额度耗尽时，池子会跳过整组，不会靠换同组另一把 Key 把同一笔账再花
+	// 一遍。留空表示范围未知，池子退回有限次尝试。
+	QuotaGroup string `yaml:"quota_group"`
 }
 
 // Manager 配置管理器

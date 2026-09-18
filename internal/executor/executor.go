@@ -59,6 +59,9 @@ type EngineResultStats struct {
 	// Cost is the consumption evidence the engine itself reported for this call;
 	// known=false is the explicit unknown, not a zero charge.
 	Cost engine.SearchCost `json:"cost"`
+	// CredentialID names the credential slot behind the engine when it runs as a
+	// pool (config credentials or the legacy slot). Empty for a single adapter.
+	CredentialID string `json:"credential_id,omitempty"`
 }
 
 // Executor executes queries across multiple engines
@@ -269,11 +272,12 @@ func (e *Executor) executeSingle(ctx context.Context, query EngineQuery, pageSiz
 	assets := e.convertAssets(result.Assets, query.Engine)
 
 	return &processor.EngineRawResult{
-		Engine:     query.Engine,
-		Assets:     assets,
-		Duration:   time.Since(start).Milliseconds(),
-		Pagination: result.Pagination,
-		Cost:       result.Cost,
+		Engine:       query.Engine,
+		Assets:       assets,
+		Duration:     time.Since(start).Milliseconds(),
+		Pagination:   result.Pagination,
+		Cost:         result.Cost,
+		CredentialID: result.CredentialID,
 	}
 }
 
@@ -395,11 +399,12 @@ func (e *Executor) buildEngineStats(results []*processor.EngineRawResult) map[st
 	stats := make(map[string]*EngineResultStats)
 	for _, r := range results {
 		s := &EngineResultStats{
-			Engine:      r.Engine,
-			TotalAssets: len(r.Assets),
-			Duration:    r.Duration,
-			Pagination:  r.Pagination,
-			Cost:        r.Cost,
+			Engine:       r.Engine,
+			TotalAssets:  len(r.Assets),
+			Duration:     r.Duration,
+			Pagination:   r.Pagination,
+			Cost:         r.Cost,
+			CredentialID: r.CredentialID,
 		}
 		if r.Error != nil {
 			s.Error = r.Error.Error()

@@ -8,7 +8,9 @@ import (
 	"strings"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/config"
+	"github.com/ElaineRosa6/unimap-v2/internal/credentials"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/engine/pool"
 	"github.com/ElaineRosa6/unimap-v2/internal/executor"
 	"github.com/ElaineRosa6/unimap-v2/internal/health"
 	"github.com/ElaineRosa6/unimap-v2/internal/icp"
@@ -26,40 +28,13 @@ func BuildEngineRegistry(cfg *config.Config) *engine.EngineRegistry {
 		return registry
 	}
 
-	if cfg.Engines.Fofa.Enabled {
-		if len(cfg.Engines.Fofa.Cookies) > 0 && cfg.Engines.Fofa.APIKey == "" {
-			registry.Register("fofa", engine.NewFofaAdapterWithCookie(ToEngineCookies(cfg.Engines.Fofa.Cookies)))
-		} else {
-			registry.Register("fofa", engine.NewFofaAdapterWithBaseURL(
-				cfg.Engines.Fofa.APIKey,
-				cfg.Engines.Fofa.Email,
-				cfg.Engines.Fofa.BaseURL,
-			))
+	baseURLs := ConfiguredBaseURLs(cfg)
+	records := ConfiguredCredentialRecords(cfg)
+	for _, name := range EngineNames {
+		if !EngineEnabled(cfg, name) {
+			continue
 		}
-	}
-	if cfg.Engines.Hunter.Enabled {
-		if len(cfg.Engines.Hunter.Cookies) > 0 && cfg.Engines.Hunter.APIKey == "" {
-			registry.Register("hunter", engine.NewHunterAdapterWithCookie(ToEngineCookies(cfg.Engines.Hunter.Cookies)))
-		} else {
-			registry.Register("hunter", engine.NewHunterAdapter(cfg.Engines.Hunter.APIKey))
-		}
-	}
-	if cfg.Engines.Quake.Enabled {
-		if len(cfg.Engines.Quake.Cookies) > 0 && cfg.Engines.Quake.APIKey == "" {
-			registry.Register("quake", engine.NewQuakeAdapterWithCookie(ToEngineCookies(cfg.Engines.Quake.Cookies)))
-		} else {
-			registry.Register("quake", engine.NewQuakeAdapter(cfg.Engines.Quake.APIKey))
-		}
-	}
-	if cfg.Engines.Zoomeye.Enabled {
-		if len(cfg.Engines.Zoomeye.Cookies) > 0 && cfg.Engines.Zoomeye.APIKey == "" {
-			registry.Register("zoomeye", engine.NewZoomEyeAdapterWithCookie(ToEngineCookies(cfg.Engines.Zoomeye.Cookies)))
-		} else {
-			registry.Register("zoomeye", engine.NewZoomEyeAdapter(cfg.Engines.Zoomeye.APIKey))
-		}
-	}
-	if cfg.Engines.Shodan.Enabled {
-		registry.Register("shodan", engine.NewShodanAdapter(cfg.Engines.Shodan.APIKey))
+		registry.Register(name, buildEngineAdapter(name, records[name], baseURLs))
 	}
 
 	if proxyURL := ConfiguredProxyURL(cfg); proxyURL != "" {
@@ -93,6 +68,130 @@ func ConfiguredBaseURLs(cfg *config.Config) map[string]string {
 	baseURLs["zoomeye"] = cfg.Engines.Zoomeye.BaseURL
 	baseURLs["shodan"] = cfg.Engines.Shodan.BaseURL
 	return baseURLs
+}
+
+// EngineNames 是装配顺序。写死顺序而不是遍历 map，是为了让注册表、日志和测试
+// 看到的引擎次序每次都一样。
+var EngineNames = []string{"fofa", "hunter", "quake", "zoomeye", "shodan"}
+
+// EngineEnabled 报告配置里这台引擎是否启用。
+func EngineEnabled(cfg *config.Config, name string) bool {
+	if cfg == nil {
+		return false
+	}
+	switch name {
+	case "fofa":
+		return cfg.Engines.Fofa.Enabled
+	case "hunter":
+		return cfg.Engines.Hunter.Enabled
+	case "quake":
+		return cfg.Engines.Quake.Enabled
+	case "zoomeye":
+		return cfg.Engines.Zoomeye.Enabled
+	case "shodan":
+		return cfg.Engines.Shodan.Enabled
+	default:
+		return false
+	}
+}
+
+// ConfiguredCredentialRecords 把配置文件里的凭据整理成每引擎的有序槽位列表：
+// legacy 槽位（api_key，或只有 Cookie 时的 Cookie 通道）排在最前，后面依次是
+// credentials 列表。runtime 与 credentials.Manager 都用这份结果，配置文件因此
+// 只有一种解释。
+func ConfiguredCredentialRecords(cfg *config.Config) map[string][]credentials.Record {
+	records := make(map[string][]credentials.Record, len(EngineNames))
+	if cfg == nil {
+		return records
+	}
+	records["fofa"] = append(
+		[]credentials.Record{legacyCredentialRecord("fofa", cfg.Engines.Fofa.APIKey, cfg.Engines.Fofa.Email, cfg.Engines.Fofa.Cookies, cfg.Engines.Fofa.QuotaGroup)},
+		listedCredentialRecords("fofa", cfg.Engines.Fofa.Credentials)...,
+	)
+	records["hunter"] = append(
+		[]credentials.Record{legacyCredentialRecord("hunter", cfg.Engines.Hunter.APIKey, "", cfg.Engines.Hunter.Cookies, cfg.Engines.Hunter.QuotaGroup)},
+		listedCredentialRecords("hunter", cfg.Engines.Hunter.Credentials)...,
+	)
+	records["quake"] = append(
+		[]credentials.Record{legacyCredentialRecord("quake", cfg.Engines.Quake.APIKey, "", cfg.Engines.Quake.Cookies, cfg.Engines.Quake.QuotaGroup)},
+		listedCredentialRecords("quake", cfg.Engines.Quake.Credentials)...,
+	)
+	records["zoomeye"] = append(
+		[]credentials.Record{legacyCredentialRecord("zoomeye", cfg.Engines.Zoomeye.APIKey, "", cfg.Engines.Zoomeye.Cookies, cfg.Engines.Zoomeye.QuotaGroup)},
+		listedCredentialRecords("zoomeye", cfg.Engines.Zoomeye.Credentials)...,
+	)
+	records["shodan"] = append(
+		[]credentials.Record{legacyCredentialRecord("shodan", cfg.Engines.Shodan.APIKey, "", nil, cfg.Engines.Shodan.QuotaGroup)},
+		listedCredentialRecords("shodan", cfg.Engines.Shodan.Credentials)...,
+	)
+	return records
+}
+
+// legacyCredentialRecord 生成 legacy 槽位。两者都配时以 api_key 为准，与本次
+// 改动前 BuildEngineRegistry 的选择一致；只有 Cookie 时才切到 Cookie 通道。
+func legacyCredentialRecord(name, apiKey, email string, cookies []config.Cookie, quotaGroup string) credentials.Record {
+	record := credentials.Record{
+		ID:         credentials.LegacyCredentialID(name),
+		Engine:     name,
+		Method:     "api_key",
+		APIKey:     strings.TrimSpace(apiKey),
+		Email:      strings.TrimSpace(email),
+		QuotaGroup: strings.TrimSpace(quotaGroup),
+	}
+	if record.APIKey == "" && len(cookies) > 0 {
+		record.Method = "cookie"
+		record.Cookies = ToEngineCookies(cookies)
+	}
+	return record
+}
+
+// listedCredentialRecords 生成 credentials 列表对应的槽位。id 留空时按
+// "engine#序号" 生成，槽位因此在同一份配置下始终稳定。
+func listedCredentialRecords(name string, listed []config.Credential) []credentials.Record {
+	records := make([]credentials.Record, 0, len(listed))
+	for index, item := range listed {
+		record := credentials.Record{
+			ID:         credentials.SlotCredentialID(name, index),
+			Engine:     name,
+			Method:     "api_key",
+			APIKey:     strings.TrimSpace(item.APIKey),
+			Email:      strings.TrimSpace(item.Email),
+			Account:    strings.TrimSpace(item.Account),
+			QuotaGroup: strings.TrimSpace(item.QuotaGroup),
+		}
+		if id := strings.TrimSpace(item.ID); id != "" {
+			record.ID = id
+		}
+		records = append(records, record)
+	}
+	return records
+}
+
+// buildEngineAdapter 把配置里的槽位装成一台引擎。有可用凭据时注册的是池子；
+// 一个都没有时注册未认证的普通适配器——引擎仍然"在列表里"，只是没认证，
+// 这和"这台引擎不存在"是两件事。
+func buildEngineAdapter(name string, records []credentials.Record, baseURLs map[string]string) engine.EngineAdapter {
+	members := make([]pool.Member, 0, len(records))
+	for _, record := range records {
+		if strings.TrimSpace(record.APIKey) == "" && len(record.Cookies) == 0 {
+			continue
+		}
+		adapter, err := credentials.BuildAdapter(record, baseURLs)
+		if err != nil {
+			// 配置校验已经拦下未知引擎与空槽位；能走到这里说明配置与适配器
+			// 实现不同步，退回未认证适配器比让整个进程起不来更合适。
+			continue
+		}
+		members = append(members, pool.Member{ID: record.ID, Adapter: adapter, QuotaGroup: record.QuotaGroup})
+	}
+	if len(members) == 0 {
+		return credentials.EmptyAdapter(name, baseURLs)
+	}
+	pooled, err := pool.New(name, members, pool.Options{})
+	if err != nil {
+		return credentials.EmptyAdapter(name, baseURLs)
+	}
+	return pooled
 }
 
 // ToEngineCookies converts configuration cookies to adapter cookies.
@@ -229,8 +328,10 @@ func (a *QuotaManagerAdapter) CheckQuota(engineName string) (bool, string) {
 
 func (a *QuotaManagerAdapter) ConsumeQuota(string, int) error { return nil }
 
-func (a *QuotaManagerAdapter) GetQuotaStatus(engineName string) (map[string]interface{}, error) {
-	quota, err := a.registry.GetQuotaStatusFor(context.Background(), engineName)
+// GetQuotaStatus 用调用方的 context 查询配额：一次配额查询就是一次网络请求，
+// 它必须和请求一起被取消，而不是拿着 Background 在上游超时之后继续跑。
+func (a *QuotaManagerAdapter) GetQuotaStatus(ctx context.Context, engineName string) (map[string]interface{}, error) {
+	quota, err := a.registry.GetQuotaStatusFor(ctx, engineName)
 	if err != nil {
 		return nil, err
 	}

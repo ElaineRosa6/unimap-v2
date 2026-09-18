@@ -125,7 +125,9 @@ paths:
     post:
       tags: [Credentials]
       summary: Encrypt, persist, and hot-apply an engine API key
-      description: Requires api:write.
+      description: |-
+        Requires api:write. Replaces the engine's legacy credential slot (engine#legacy) only;
+        members listed under engines.<engine>.credentials are left untouched.
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [api_key], properties: {api_key: {type: string, writeOnly: true}, email: {type: string}}}}}}
       responses: {'200': {description: Credential updated}, '400': {$ref: '#/components/responses/Error'}}
   /api/v2/auth/{engine}/cookies:
@@ -133,7 +135,9 @@ paths:
     post:
       tags: [Credentials]
       summary: Encrypt, persist, and hot-apply revocable cookies
-      description: Requires api:write.
+      description: |-
+        Requires api:write. Replaces the engine's legacy credential slot (engine#legacy) only;
+        members listed under engines.<engine>.credentials are left untouched.
       responses: {'200': {description: Cookies updated}, '400': {$ref: '#/components/responses/Error'}}
   /api/v2/icp/query:
     post: {$ref: '#/components/pathItems/ExecuteEndpoint'}
@@ -345,6 +349,7 @@ components:
         error: {type: string, description: Why this engine contributed nothing}
         pagination: {$ref: '#/components/schemas/Pagination'}
         cost: {$ref: '#/components/schemas/SearchCost'}
+        credential_id: {type: string, description: "Which credential slot served this call (engine#legacy or a configured credentials[].id); omitted when the engine runs on a single adapter"}
     SearchCost:
       type: object
       description: |

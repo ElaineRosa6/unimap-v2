@@ -175,6 +175,11 @@ type SearchResult struct {
 	Stats      *SearchStats
 	Cost       SearchCost
 	Error      string
+	// CredentialID names the pool slot that actually served this call. It is
+	// empty when the adapter is used directly (no pool). A caller that records
+	// consumption or errors must attribute them to this id: after a key switch,
+	// "which key paid for this" is not the same question as "which engine ran".
+	CredentialID string
 }
 
 // SearchCost is what this repository knows about what one search call

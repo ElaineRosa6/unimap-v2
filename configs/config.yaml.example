@@ -13,6 +13,13 @@ engines:
         qps: 3
         timeout: 30
         use_web_api: false # true 时改为调用网页接口，可省略 api_key
+        # quota_group: "org-a" # 可选：api_key 所属的额度组，同组凭据共用一份额度，见下
+        # credentials: # 可选：api_key 之外的更多凭据，按书写顺序依次使用
+        #   - id: "fofa-backup" # 可选：稳定槽位标识，留空按 fofa#0、fofa#1 生成
+        #     api_key: "${FOFA_API_KEY_2}"
+        #     email: "ops@example.test"
+        #     account: "ops" # 可选，仅作说明
+        #     quota_group: "org-b" # 同组里有一个被限流或额度耗尽就整组跳过
         # cookies: 仅当 api_key 为空时使用，来自已登录的浏览器会话
         # cookies:
         #   - name: "fofa_token"

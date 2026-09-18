@@ -187,14 +187,15 @@ func (z *ZoomEyeAdapter) searchWithAPIKey(ctx context.Context, query string, opt
 
 	httpResp, err := httpReq.Post(z.baseURL + "/v2/search")
 	if err != nil {
-		return nil, fmt.Errorf("zoomeye api request failed: %w", err)
+		return nil, SearchFailure("zoomeye", 0, "", RedactedRequestError("zoomeye api request failed", err))
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("zoomeye api returned status %d: %s", httpResp.StatusCode(), SanitizeBody(httpResp.String()))
+		return nil, SearchFailure("zoomeye", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
 	}
 	if resp.Code != 60000 {
-		return nil, fmt.Errorf("zoomeye api error %d (%s): %s", resp.Code, resp.Error, SanitizeBody(resp.Message))
+		return nil, SearchFailure("zoomeye", statusFromCode(resp.Code),
+			fmt.Sprintf("code %d (%s): %s", resp.Code, resp.Error, SanitizeBody(resp.Message)), nil)
 	}
 
 	assets := parseZoomEyeV2Results(resp.Data)
@@ -353,11 +354,11 @@ func (z *ZoomEyeAdapter) searchWithCookie(ctx context.Context, query string, opt
 	// 网页版 API 端点
 	httpResp, err := httpReq.Get(z.baseURL + "/search")
 	if err != nil {
-		return nil, fmt.Errorf("zoomeye web api request failed: %w", err)
+		return nil, SearchFailure("zoomeye", 0, "", RedactedRequestError("zoomeye web api request failed", err))
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("zoomeye web api returned status %d", httpResp.StatusCode())
+		return nil, SearchFailure("zoomeye", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
 	}
 
 	assets := z.parseResults(resp.Matches)
@@ -462,10 +463,10 @@ func (z *ZoomEyeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 		Get(z.baseURL + "/resources-info")
 
 	if err != nil {
-		return nil, RedactedRequestError("zoomeye quota request failed", err)
+		return nil, SearchFailure("zoomeye", 0, "", RedactedRequestError("zoomeye quota request failed", err))
 	}
 	if resp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("zoomeye quota api returned status %d", resp.StatusCode())
+		return nil, SearchFailure("zoomeye", resp.StatusCode(), SanitizeBody(string(resp.Body())), nil)
 	}
 	balance, err := parseZoomEyeQuota(resp.Body())
 	if err != nil {
@@ -498,7 +499,7 @@ func parseZoomEyeQuota(body []byte) (float64, error) {
 		return 0, fmt.Errorf("decode zoomeye quota response: %w", err)
 	}
 	if resp.Code != 0 && resp.Code != 60000 {
-		return 0, fmt.Errorf("zoomeye quota api error %d: %s", resp.Code, SanitizeBody(resp.Message))
+		return 0, SearchFailure("zoomeye", statusFromCode(resp.Code), SanitizeBody(resp.Message), nil)
 	}
 	if len(resp.Plan) > 0 && resp.Plan[0] == '{' {
 		var legacy struct {

@@ -86,11 +86,13 @@ func (s *ShodanAdapter) Authenticate(ctx context.Context) error {
 		Get(s.baseURL + "/api-info")
 
 	if err != nil {
-		return RedactedRequestError("shodan auth check failed", err)
+		return SearchFailure("shodan", 0, "", RedactedRequestError("shodan auth check failed", err))
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return ErrAuthenticationFailed
+		// 认证检查失败也可能就是 401/403/5xx：把状态码带上，池子才知道
+		// 这次是"这把 Key 不认"还是"上游现在不行"。
+		return SearchFailure("shodan", httpResp.StatusCode(), "", nil)
 	}
 
 	s.authed = true
@@ -148,15 +150,15 @@ func (s *ShodanAdapter) Search(ctx context.Context, query string, opts SearchOpt
 		Get(s.baseURL + "/shodan/host/search")
 
 	if err != nil {
-		return nil, RedactedRequestError("shodan api request failed", err)
+		return nil, SearchFailure("shodan", 0, "", RedactedRequestError("shodan api request failed", err))
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("shodan api returned status %d", httpResp.StatusCode())
+		return nil, SearchFailure("shodan", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
 	}
 
 	if resp.Error != "" {
-		return nil, fmt.Errorf("shodan api error: %s", resp.Error)
+		return nil, BusinessFailure("shodan", resp.Error)
 	}
 
 	assets := make([]*model.Asset, 0, len(resp.Matches))
@@ -276,13 +278,13 @@ func (s *ShodanAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 		Get(s.baseURL + "/api-info")
 
 	if err != nil {
-		return nil, RedactedRequestError("shodan quota request failed", err)
+		return nil, SearchFailure("shodan", 0, "", RedactedRequestError("shodan quota request failed", err))
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
 		// 过去这里返回零余额且不带 error，调用方会把"配额接口挂了"读成
 		// "余额为 0 已耗尽"。查不到就是查不到，直接用 error 表示未知。
-		return nil, fmt.Errorf("shodan quota api returned status %d", httpResp.StatusCode())
+		return nil, SearchFailure("shodan", httpResp.StatusCode(), "", nil)
 	}
 
 	return &QuotaStatus{

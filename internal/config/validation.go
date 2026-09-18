@@ -2,7 +2,9 @@ package config
 
 import (
 	"fmt"
+	"strings"
 
+	"github.com/ElaineRosa6/unimap-v2/internal/credentials"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 )
 
@@ -47,11 +49,20 @@ func (m *Manager) validate(config *Config) error {
 
 	if config.Engines.Fofa.Enabled {
 		if !config.Engines.Fofa.UseWebAPI {
-			if config.Engines.Fofa.APIKey == "" {
+			// 有凭据列表时，api_key 可以为空：池子里的成员同样能完成查询。
+			// 两者都没有才是配置残缺。
+			if strings.TrimSpace(config.Engines.Fofa.APIKey) == "" && !hasListedCredential(config.Engines.Fofa.Credentials) {
 				return fmt.Errorf("fofa engine enabled but api_key not set")
 			}
-			if engine.FofaRequiresEmail(config.Engines.Fofa.BaseURL) && config.Engines.Fofa.Email == "" {
-				return fmt.Errorf("fofa official API requires email")
+			if engine.FofaRequiresEmail(config.Engines.Fofa.BaseURL) {
+				if strings.TrimSpace(config.Engines.Fofa.APIKey) != "" && strings.TrimSpace(config.Engines.Fofa.Email) == "" {
+					return fmt.Errorf("fofa official API requires email")
+				}
+				for index, credential := range config.Engines.Fofa.Credentials {
+					if strings.TrimSpace(credential.Email) == "" {
+						return fmt.Errorf("fofa official API requires email for credentials[%d]", index)
+					}
+				}
 			}
 		}
 		if config.Engines.Fofa.BaseURL == "" {
@@ -87,5 +98,54 @@ func (m *Manager) validate(config *Config) error {
 
 	// Web 鉴权由 API Key 承担（web.auth.api_key_store），没有需要在此校验的开关。
 
+	if err := validateCredentialLists(config); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// hasListedCredential 报告凭据列表里是否有至少一项带 Key 的成员。
+func hasListedCredential(credentials []Credential) bool {
+	for _, credential := range credentials {
+		if strings.TrimSpace(credential.APIKey) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// validateCredentialLists 检查各引擎的 credentials 列表。槽位 id 重复会让
+// "哪把 Key 正在冷却"无从回答；空槽位只会被运行期静默丢弃。这两类问题都应该
+// 在配置加载时就被拒绝，而不是等到查询失败。
+func validateCredentialLists(config *Config) error {
+	engines := []struct {
+		name        string
+		credentials []Credential
+	}{
+		{"quake", config.Engines.Quake.Credentials},
+		{"zoomeye", config.Engines.Zoomeye.Credentials},
+		{"hunter", config.Engines.Hunter.Credentials},
+		{"fofa", config.Engines.Fofa.Credentials},
+		{"shodan", config.Engines.Shodan.Credentials},
+	}
+	for _, entry := range engines {
+		// legacy 槽位是旧接口约定的位置；列表里再出现同一个 id，会让"这个槽位
+		// 是谁"没有答案。
+		seen := map[string]bool{credentials.LegacyCredentialID(entry.name): true}
+		for index, credential := range entry.credentials {
+			if strings.TrimSpace(credential.APIKey) == "" {
+				return fmt.Errorf("%s engine credentials[%d] must set api_key", entry.name, index)
+			}
+			id := strings.TrimSpace(credential.ID)
+			if id == "" {
+				id = fmt.Sprintf("%s#%d", entry.name, index)
+			}
+			if seen[id] {
+				return fmt.Errorf("%s engine credentials has duplicate id %q", entry.name, id)
+			}
+			seen[id] = true
+		}
+	}
 	return nil
 }

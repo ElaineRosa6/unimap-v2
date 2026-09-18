@@ -19,7 +19,7 @@ func TestSetAPIKeyEncryptsAndHotUpdatesAdapter(t *testing.T) {
 	storePath := filepath.Join(dir, "credentials.enc")
 	registry := engine.NewEngineRegistry()
 	registry.Register("fofa", engine.NewFofaAdapter("", ""))
-	manager, err := credentials.NewManager(credentials.NewStore(storePath, filepath.Join(dir, "credentials.key")), registry, "")
+	manager, err := credentials.NewManager(credentials.NewStore(storePath, filepath.Join(dir, "credentials.key")), registry, credentials.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestSetCookiesAppliesDefaultDomainAndTTL(t *testing.T) {
 	dir := t.TempDir()
 	registry := engine.NewEngineRegistry()
 	registry.Register("hunter", engine.NewHunterAdapter(""))
-	manager, err := credentials.NewManager(credentials.NewStore(filepath.Join(dir, "credentials.enc"), filepath.Join(dir, "credentials.key")), registry, "")
+	manager, err := credentials.NewManager(credentials.NewStore(filepath.Join(dir, "credentials.enc"), filepath.Join(dir, "credentials.key")), registry, credentials.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,8 +83,7 @@ func TestSetThirdPartyFofaAPIKeyWithoutEmail(t *testing.T) {
 	manager, err := credentials.NewManager(
 		credentials.NewStore(filepath.Join(dir, "credentials.enc"), filepath.Join(dir, "credentials.key")),
 		registry,
-		"",
-		map[string]string{"fofa": "https://fafaapi.info"},
+		credentials.Config{BaseURLs: map[string]string{"fofa": "https://fafaapi.info"}},
 	)
 	if err != nil {
 		t.Fatal(err)

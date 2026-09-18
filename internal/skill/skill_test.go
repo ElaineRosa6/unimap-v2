@@ -125,7 +125,7 @@ func (s *quotaSpy) CheckQuota(engineName string) (bool, string) {
 	return true, ""
 }
 
-func (s *quotaSpy) GetQuotaStatus(string) (map[string]interface{}, error) {
+func (s *quotaSpy) GetQuotaStatus(context.Context, string) (map[string]interface{}, error) {
 	return map[string]interface{}{}, nil
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,6 +36,26 @@ func quakeSuccessCode(code any) bool {
 		return value == "0" || value == "200" || strings.EqualFold(value, "success")
 	default:
 		return false
+	}
+}
+
+// quakeErrorStatus 把 Quake 的业务码还原成可用于分类的 HTTP 状态码。code 可能
+// 是数字、数字字符串或 "Success"；只有落在 HTTP 状态区间里的码（401/403/429/
+// 5xx）参与分类，其余交给 message，避免拿业务编号冒充 HTTP 状态。
+func quakeErrorStatus(code any) int {
+	switch value := code.(type) {
+	case float64:
+		return statusFromCode(int(value))
+	case int:
+		return statusFromCode(value)
+	case string:
+		parsed, err := strconv.Atoi(strings.TrimSpace(value))
+		if err != nil {
+			return 0
+		}
+		return statusFromCode(parsed)
+	default:
+		return 0
 	}
 }
 
@@ -201,15 +222,15 @@ func (q *QuakeAdapter) searchWithAPIKey(ctx context.Context, query string, opts 
 		Post(q.baseURL + "/v3/search/quake_service")
 
 	if err != nil {
-		return nil, fmt.Errorf("quake api request failed: %w", err)
+		return nil, SearchFailure("quake", 0, "", RedactedRequestError("quake api request failed", err))
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("quake api returned status %d: %s", httpResp.StatusCode(), SanitizeBody(httpResp.String()))
+		return nil, SearchFailure("quake", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
 	}
 
 	if !quakeSuccessCode(resp.Code) {
-		return nil, fmt.Errorf("quake api error: %s", resp.Message)
+		return nil, SearchFailure("quake", quakeErrorStatus(resp.Code), resp.Message, nil)
 	}
 
 	assets := q.parseResults(resp.Data)
@@ -278,15 +299,15 @@ func (q *QuakeAdapter) searchWithCookie(ctx context.Context, query string, opts 
 		Post(q.baseURL + "/api/v3/search/quake_service")
 
 	if err != nil {
-		return nil, fmt.Errorf("quake web api request failed: %w", err)
+		return nil, SearchFailure("quake", 0, "", RedactedRequestError("quake web api request failed", err))
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("quake web api returned status %d: %s", httpResp.StatusCode(), SanitizeBody(httpResp.String()))
+		return nil, SearchFailure("quake", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
 	}
 
 	if !quakeSuccessCode(resp.Code) {
-		return nil, fmt.Errorf("quake web api error: %s", resp.Message)
+		return nil, SearchFailure("quake", quakeErrorStatus(resp.Code), resp.Message, nil)
 	}
 
 	assets := q.parseResults(resp.Data)
@@ -397,17 +418,22 @@ func (q *QuakeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 		} `json:"data"`
 	}
 
-	_, err := q.client.R().
+	httpResp, err := q.client.R().
 		SetContext(ctx).
 		SetResult(&resp).
 		Get(q.baseURL + "/v3/query/quakeToken")
 
 	if err != nil {
-		return nil, err
+		return nil, SearchFailure("quake", 0, "", RedactedRequestError("quake quota request failed", err))
+	}
+	// 非 200 时响应体里没有余额：过去这里不看状态码，503 会被解析成
+	// remain=0，再被上层当成"额度耗尽"。查不到就是未知。
+	if httpResp.StatusCode() != http.StatusOK {
+		return nil, SearchFailure("quake", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
 	}
 
-	if resp.Code != 0 {
-		return nil, fmt.Errorf("quake quota query failed: %s", resp.Message)
+	if !quakeSuccessCode(resp.Code) {
+		return nil, SearchFailure("quake", quakeErrorStatus(resp.Code), resp.Message, nil)
 	}
 
 	return &QuotaStatus{

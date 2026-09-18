@@ -119,7 +119,7 @@ type QueryService interface {
 
 type QuotaManager interface {
 	CheckQuota(engine string) (bool, string)
-	GetQuotaStatus(engine string) (map[string]interface{}, error)
+	GetQuotaStatus(ctx context.Context, engine string) (map[string]interface{}, error)
 }
 
 func NewQuerySkill(qs QueryService, qm QuotaManager) *QuerySkill {
@@ -463,7 +463,7 @@ func (s *QuotaSkill) Execute(ctx context.Context, params map[string]interface{})
 	engine := s.getString(params, "engine", "")
 
 	if engine != "" {
-		status, err := s.quotaManager.GetQuotaStatus(engine)
+		status, err := s.quotaManager.GetQuotaStatus(ctx, engine)
 		if err != nil {
 			return nil, err
 		}
@@ -477,7 +477,7 @@ func (s *QuotaSkill) Execute(ctx context.Context, params map[string]interface{})
 	statusMap := make(map[string]interface{})
 
 	for _, e := range engines {
-		status, err := s.quotaManager.GetQuotaStatus(e)
+		status, err := s.quotaManager.GetQuotaStatus(ctx, e)
 		if err != nil {
 			// 查不到就如实说查不到：把整台引擎从结果里删掉，会让调用方把
 			// "没数据"读成"没问题"。

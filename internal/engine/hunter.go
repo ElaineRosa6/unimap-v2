@@ -184,15 +184,15 @@ func (h *HunterAdapter) searchWithAPIKey(ctx context.Context, query string, opts
 
 	httpResp, err := httpReq.Get(h.baseURL + "/search")
 	if err != nil {
-		return nil, RedactedRequestError("hunter api request failed", err)
+		return nil, SearchFailure("hunter", 0, "", RedactedRequestError("hunter api request failed", err))
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("hunter api returned status %d", httpResp.StatusCode())
+		return nil, SearchFailure("hunter", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
 	}
 
 	if resp.Code != 200 {
-		return nil, fmt.Errorf("hunter api error: %s", resp.Message)
+		return nil, SearchFailure("hunter", statusFromCode(resp.Code), resp.Message, nil)
 	}
 
 	assets := h.parseResults(resp.Data.Arr)
@@ -267,15 +267,15 @@ func (h *HunterAdapter) searchWithCookie(ctx context.Context, query string, opts
 	// 网页版 API 端点
 	httpResp, err := httpReq.Get(h.baseURL + "/openApi/search")
 	if err != nil {
-		return nil, RedactedRequestError("hunter web api request failed", err)
+		return nil, SearchFailure("hunter", 0, "", RedactedRequestError("hunter web api request failed", err))
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("hunter web api returned status %d", httpResp.StatusCode())
+		return nil, SearchFailure("hunter", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
 	}
 
 	if resp.Code != 200 {
-		return nil, fmt.Errorf("hunter web api error: %s", resp.Message)
+		return nil, SearchFailure("hunter", statusFromCode(resp.Code), resp.Message, nil)
 	}
 
 	assets := h.parseResults(resp.Data.Arr)
@@ -400,14 +400,14 @@ func (h *HunterAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 		Get(h.baseURL + "/userInfo")
 
 	if err != nil {
-		return nil, RedactedRequestError("hunter quota request failed", err)
+		return nil, SearchFailure("hunter", 0, "", RedactedRequestError("hunter quota request failed", err))
 	}
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("hunter quota api returned status %d", httpResp.StatusCode())
+		return nil, SearchFailure("hunter", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
 	}
 
 	if resp.Code != 200 {
-		return nil, fmt.Errorf("hunter quota query failed: %s", resp.Message)
+		return nil, SearchFailure("hunter", statusFromCode(resp.Code), resp.Message, nil)
 	}
 
 	return &QuotaStatus{

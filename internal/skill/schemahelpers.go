@@ -91,12 +91,13 @@ func engineSourceSchema() map[string]interface{} {
 		"One engine's contribution to this response and how complete it is",
 		[]string{"engine", "total_assets", "duration_ms", "pagination", "cost"},
 		map[string]interface{}{
-			"engine":       scalarProp("string", "Engine name"),
-			"total_assets": scalarProp("integer", "Assets this engine contributed to the response"),
-			"duration_ms":  scalarProp("integer", "Wall-clock time spent on this engine"),
-			"error":        scalarProp("string", "Why this engine contributed nothing; absent when it succeeded"),
-			"pagination":   paginationSchema(),
-			"cost":         costSchema(),
+			"engine":        scalarProp("string", "Engine name"),
+			"total_assets":  scalarProp("integer", "Assets this engine contributed to the response"),
+			"duration_ms":   scalarProp("integer", "Wall-clock time spent on this engine"),
+			"error":         scalarProp("string", "Why this engine contributed nothing; absent when it succeeded"),
+			"pagination":    paginationSchema(),
+			"cost":          costSchema(),
+			"credential_id": scalarProp("string", "Which credential slot served this call when the engine runs on a pool of keys (engine#legacy or a configured credentials[].id); absent on a single-adapter engine"),
 		})
 }
 

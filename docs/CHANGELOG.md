@@ -6,10 +6,10 @@
 
 ---
 
-## [2026-09-18] 可信查询底座（决议 A/B 阶段，分支 `fix/20260918-trustworthy-query`）
+## [2026-09-18] 可信查询底座（决议 A/B/C 阶段，分支 `fix/20260918-trustworthy-query`）
 
-按 `UNIMAP_V2_FINAL_DECISION_f81ed37_20260918.md` 执行，基线 `f81ed37`。本轮只做 A→B→C 三段，
-这里记录 A 与整个 B 段（B1、B2、B3）。真实上游、Docker 与 GitHub Actions 均未验证。
+按 `UNIMAP_V2_FINAL_DECISION_f81ed37_20260918.md` 执行，基线 `f81ed37`。本轮做 A→B→C 三段，
+这里记录 A、B（B1、B2、B3）与 C 段。真实上游、Docker 与 GitHub Actions 均未验证。
 
 **A 验证门禁**
 
@@ -97,6 +97,39 @@
 - 文档：`API.md` 补 `outcome` 词表、`hosts` 语义，以及异步任务只在进程内存、没有断点续跑的说明；
   `openapi.yaml` 补 `Outcome`/`HostEvidence`/`ProcessedAsset`/`QueryData`/`TaskResult` schema，
   任务状态枚举补 `partial`。
+
+**C 多凭据池**
+
+- 凭据从“每台引擎一把”变成有序池（`internal/engine/pool`）：`engines.<engine>.credentials[]` 的每一项
+  是一个槽位（`id`/`api_key`/`email`/`account`/`quota_group`），引擎上的 `api_key`/`email` 是 legacy 槽位，
+  排在列表最前。`id` 留空按 `engine#0`、`engine#1` 生成，legacy 槽位固定 `engine#legacy`。旧单凭据配置
+  不改也能跑，旧写入接口只替换 legacy 槽位，不删列表成员。
+- 选择顺序即配置顺序（首选最近可用的成员，跳过冷却与已确认失效的），没有权重、余额或延迟调度。
+  一次逻辑操作最多试 3 把，重试与换 Key 共用同一个预算，不靠轮换把整池打完。
+- 新增六态失败分类（`internal/engine/credential_error.go`）：`invalid_credential` / `forbidden` /
+  `rate_limited` / `quota_exhausted` / `upstream_error` / `network_error`，**先分类再决定换不换 Key**。
+  401/407 无效、402 额度耗尽、408/425/429 限流可换；403 权限、5xx 上游故障、网络错误和 `context`
+  取消/超时都说明不了别的 Key 行不行，不换。其他 4xx 归上游故障。供应商自己的编号（Hunter `code=1001`、
+  ZoomEye `60101`）不冒充 HTTP 状态：只有 400–599 之间的才当状态用，其余交给消息标记表判断。
+  五家适配器的 `Search`/`GetQuota` 全部改走这套分类。
+- 进程内记忆（`pool.Memory`）记录“哪把 Key 坏了”和“哪把最近可用”：明确无效冷却 10 分钟、限流 30 秒、
+  额度耗尽 5 分钟；热更新换池对象时复用同一份记忆，不因换配置忘掉冷却。`quota_group` 给共用同一份额度
+  的成员命名，同组有一个被限流或耗尽即整组跳过，避免换同组织另一把 Key 把同一笔账再花一遍；范围未知
+  时退回有限次尝试。
+- 结果与消耗归属到真正完成调用的槽位：`SearchResult.CredentialID` 经 executor 透传为
+  `EngineResultStats.credential_id`，REST 的 `sources`/`engine_stats`、Skill `query_assets` 的 `sources`
+  与 MCP 结构化返回都能看到。一台引擎配多把 Key 时，一把失效不熔断整台引擎，也不影响其他引擎。
+- 池化 `GetQuota` 只有全部可用成员余额都已知时才报 `balance_known=true`（求和）；任何一个成员未知，
+  整个池就是未知并给出原因——少问一个成员等于把“还有别的 Key 没问”说成“余额就这么多”。配额查询
+  贯通调用方 context。
+- 存储升到 v2（`{"version":2,"engines":{engine:[record...]}}`），继续 AES-256-GCM 加密与原子写入；
+  读取兼容 v1 `map[engine]Record` 并迁移成 legacy 槽位，写入前把上一份留在 `.bak`，回滚有据可依。
+- 测试：`internal/engine/pool`（≥3 凭据顺序切换、坏 Key→正常 Key、共享限流整组跳过、未知余额、
+  403 不换、503 不换、热更新与并发）、`internal/executor/credential_pool_test.go`（不拿第一把 Key
+  的余额短路请求）、`internal/credentials`（旧加密记录加载、回滚、过期槽位不影响其他成员）、
+  `internal/runtime`、`internal/config`。全仓 `go test ./...` 与 `CGO_ENABLED=1 go test -race ./...` 通过。
+- 文档：`API.md` 补多凭据池语义、`credential_id` 与写入接口的作用范围；`openapi.yaml` 的 `EngineSource`
+  补 `credential_id`；`configs/config.yaml.example` 补 `credentials`/`quota_group` 示例。
 
 ## [2026-09-17] ICP 备案查询接入
 

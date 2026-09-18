@@ -78,6 +78,9 @@ curl -X POST http://localhost:8449/api/v2/query \
 不返回任何账单数据，服务因此既不编造金额，也不把 `len(assets) × 配置单价` 当成已扣费。
 `/api/v2/capabilities` 的 `cost_model` 是配置的价目表，不是账单。
 
+每台引擎的 `sources` 还带 `credential_id`：这次调用真正用的是哪一把凭据（`fofa#legacy` 或配置里的
+`id`）。一台引擎只配一把凭据时不输出这个字段。多凭据池的选择与换 Key 规则见“凭据管理”。
+
 一次运行的 `outcome`：`/api/v2/query` 与 `/api/v2/search` 的响应顶层、Skill `query_assets`、
 MCP `tools/call` 的结构化返回、以及异步任务的终态，用的是同一套词表。
 
@@ -205,6 +208,7 @@ API Key 请求：
 ```
 
 `email` 仅官方 `fofa.info` API 必填；兼容的第三方 FOFA API 只需 `api_key`。端点由 `engines.fofa.base_url` 决定。写入成功后，凭据使用 AES-256-GCM 加密保存，并原子热替换对应引擎适配器。
+这两个写入接口只替换该引擎的 legacy 槽位（`{engine}#legacy`），不会动配置里 `credentials` 列表的其他成员。
 
 Cookie 请求：
 
@@ -219,6 +223,43 @@ Cookie 请求：
 `domain` 可省略，服务会按引擎填充默认域；`ttl` 默认 24 小时，最大 30 天。到期 Cookie 会从加密存储删除，并停用对应认证状态。Shodan 仅支持 API Key。
 
 凭据文件由 `web.auth.credential_store` 与 `web.auth.credential_key_file` 配置。生产环境可通过 `UNIMAP_CREDENTIAL_KEY` 提供 Base64 编码的 32 字节主密钥。
+
+**多凭据池**
+
+一台引擎可以配多把凭据。`engines.<engine>.api_key` 是 legacy 槽位，等同列表里的第一项；`credentials`
+里的每一项按书写顺序排在它后面：
+
+```yaml
+engines:
+  fofa:
+    api_key: "${FOFA_API_KEY}"        # legacy 槽位，id 固定为 fofa#legacy
+    quota_group: "org-a"              # 可选：legacy 槽位所属的额度组
+    credentials:
+      - id: "fofa-backup"             # 可选；留空时按 fofa#0、fofa#1 生成
+        api_key: "${FOFA_API_KEY_2}"
+        email: "ops@example.test"     # 官方 fofa.info 必填
+        account: "ops"                # 可选，仅作说明
+        quota_group: "org-a"          # 可选，见下
+      - api_key: "${FOFA_API_KEY_3}"
+```
+
+选择顺序就是配置顺序，没有权重、余额或延迟排序：
+
+- 上游明确拒绝这把凭据（401、`授权失败` 这类业务错误）、限流或余额耗尽时，池子按顺序换下一把。
+  403 权限不足、5xx 上游故障和网络错误**不换 Key**：这些结论说明不了别的凭据行不行。
+- 进程内记住哪把凭据最近可用、哪些正在冷却（限流 30 秒、明确无效 10 分钟、额度耗尽 5 分钟）。
+  冷却只是“这个进程暂时不再用它”，到期自动重新给机会，进程重启即忘。
+- 一次逻辑操作最多尝试 3 把凭据，重试与换 Key 共用这一个预算，不会把整池挨个打一遍。
+- `quota_group` 给“共用同一份额度”的凭据命名。同组里有一个被限流或被判额度耗尽，整组一起跳过——
+  那是同一笔账，换同组另一把 Key 只是重复消耗。留空表示范围未知，池子退回有限次尝试。
+- 池里所有成员都在冷却时报 `no usable credential`；这是这台引擎这一次没答上来，其他引擎照常。
+- 完成查询的那把凭据记录在 `sources[].credential_id`（`/api/v2/query`）与
+  `engine_stats.<engine>.credential_id`（`/api/v2/search`）里，取值是 `fofa#legacy` 或配置里的 `id`；
+  没有池的单适配器部署不输出这个字段。
+
+配置里的 `credentials` 在进程启动时装进池子，改配置需重启生效；上面两个写入接口只作用于 legacy 槽位，
+写入后立即热替换适配器，不影响列表里的成员。池里的凭据全部不可用只让这台引擎这一次没有答案，其他引擎
+照常执行。
 
 ### ICP 与 ProjectDiscovery
 

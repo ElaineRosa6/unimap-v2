@@ -75,8 +75,13 @@ func NewServer(port int, cfg *config.Config) (*Server, error) {
 	credentialManager, err := credentials.NewManager(
 		credentials.NewStore(cfg.Web.Auth.CredentialStore, cfg.Web.Auth.CredentialKeyFile),
 		engineRegistry,
-		proxyURL,
-		skillruntime.ConfiguredBaseURLs(cfg),
+		credentials.Config{
+			ProxyURL: proxyURL,
+			BaseURLs: skillruntime.ConfiguredBaseURLs(cfg),
+			// 配置文件里的凭据是池子的基础槽位；加密存储里只放运行期改过的
+			// 槽位，按 id 覆盖到这些槽位上。
+			BaseRecords: skillruntime.ConfiguredCredentialRecords(cfg),
+		},
 	)
 	if err != nil {
 		return nil, fmt.Errorf("initialize credential manager: %w", err)

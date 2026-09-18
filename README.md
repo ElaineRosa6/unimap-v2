@@ -190,6 +190,7 @@ proxy:
 | Docker 生产化（health check，非 root，alpine） | ✅ |
 | 结果持久化（权限受限 JSON 快照 + 保留策略） | ✅ |
 | 凭据加密存储、Cookie TTL 与适配器热更新 | ✅ |
+| 多凭据池（配置顺序换 Key、失败分类、共享额度分组、冷却记忆跨热更新保留） | ✅ |
 | FOFA 浏览器 Cookie 认证 | ✅ |
 | API / Skill / CLI 统一 Executor 管线与等价契约测试 | ✅ |
 | 异步查询（任务状态、进度事件、取消、超时） | ✅ |

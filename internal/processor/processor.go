@@ -85,6 +85,10 @@ type EngineRawResult struct {
 	// contained. Its zero value is "unknown", which is what four of the five
 	// engines report; nothing here is derived from configured pricing.
 	Cost engine.SearchCost
+	// CredentialID names the credential slot that served this call when the
+	// engine runs behind a pool. Consumption and errors belong to that slot, so
+	// a key switch does not silently re-attribute them to another key.
+	CredentialID string
 }
 
 // assetEntry tracks an asset across multiple sources

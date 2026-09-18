@@ -218,15 +218,15 @@ func (f *FofaAdapter) searchWithAPIKey(ctx context.Context, query string, opts S
 
 	httpResp, err := httpReq.Get(f.baseURL + "/v1/search/all")
 	if err != nil {
-		return nil, RedactedRequestError("fofa api request failed", err)
+		return nil, SearchFailure("fofa", 0, "", RedactedRequestError("fofa api request failed", err))
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("fofa api returned status %d: %s", httpResp.StatusCode(), SanitizeBody(httpResp.String()))
+		return nil, SearchFailure("fofa", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
 	}
 
 	if resp.Error {
-		return nil, fmt.Errorf("fofa api error: %s", resp.ErrMsg)
+		return nil, BusinessFailure("fofa", resp.ErrMsg)
 	}
 
 	assets := f.parseResults(resp.Results)
@@ -275,15 +275,15 @@ func (f *FofaAdapter) searchWithCookie(ctx context.Context, query string, opts S
 	// 网页版 API 端点
 	httpResp, err := httpReq.Get(f.baseURL + "/api/v1/search/all")
 	if err != nil {
-		return nil, RedactedRequestError("fofa web api request failed", err)
+		return nil, SearchFailure("fofa", 0, "", RedactedRequestError("fofa web api request failed", err))
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("fofa web api returned status %d", httpResp.StatusCode())
+		return nil, SearchFailure("fofa", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
 	}
 
 	if resp.Error {
-		return nil, fmt.Errorf("fofa web api error: %s", resp.ErrMsg)
+		return nil, BusinessFailure("fofa", resp.ErrMsg)
 	}
 
 	assets := f.parseResults(resp.Results)
@@ -384,17 +384,17 @@ func (f *FofaAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	httpResp, err := httpReq.Get(f.baseURL + "/v1/info/my")
 
 	if err != nil {
-		return nil, RedactedRequestError("fofa quota request failed", err)
+		return nil, SearchFailure("fofa", 0, "", RedactedRequestError("fofa quota request failed", err))
 	}
 
 	// 非 200 时响应体不会给出余额，此时返回错误表示"未知"：过去这里不检查
 	// 状态码，503 会被解析成 fcoin=0，再被上层短路成"额度耗尽"。
 	if httpResp.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("fofa quota api returned status %d", httpResp.StatusCode())
+		return nil, SearchFailure("fofa", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
 	}
 
 	if resp.Error {
-		return nil, fmt.Errorf("fofa quota query failed: %s", resp.ErrMsg)
+		return nil, BusinessFailure("fofa", resp.ErrMsg)
 	}
 
 	return &QuotaStatus{

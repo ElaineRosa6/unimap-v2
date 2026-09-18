@@ -20,7 +20,7 @@ func (s *quotaDenySpy) CheckQuota(engineName string) (bool, string) {
 	return false, s.reason
 }
 
-func (s *quotaDenySpy) GetQuotaStatus(string) (map[string]interface{}, error) {
+func (s *quotaDenySpy) GetQuotaStatus(context.Context, string) (map[string]interface{}, error) {
 	return map[string]interface{}{}, nil
 }
 
