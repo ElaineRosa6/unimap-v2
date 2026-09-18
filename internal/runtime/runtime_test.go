@@ -126,7 +126,7 @@ func TestQueryServiceAdapterReturnsProcessedAssets(t *testing.T) {
 	queries := map[string]string{"fofa": "ip=203.0.113.10", "hunter": "ip=203.0.113.10"}
 
 	result, errors, stats, err := adapter.ExecuteNativeQuery(context.Background(), skill.QueryOptions{
-		Queries:   queries,
+		Queries:  queries,
 		PageSize: 20,
 		Mode:     string(executor.ModePassive),
 	})

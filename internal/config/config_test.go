@@ -70,7 +70,6 @@ func TestApplyDefaults(t *testing.T) {
 	assert.Equal(t, 1, cfg.Engines.Shodan.QPS)
 	assert.Equal(t, 30, cfg.Engines.Shodan.Timeout)
 
-
 	assert.Equal(t, []string{"http://localhost:8449", "http://127.0.0.1:8449"}, cfg.Web.CORS.AllowedOrigins)
 	assert.Equal(t, []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}, cfg.Web.CORS.AllowedMethods)
 	assert.Equal(t, []string{"Content-Type", "Authorization", "X-Requested-With", "X-WebSocket-Token"}, cfg.Web.CORS.AllowedHeaders)
@@ -112,7 +111,6 @@ func TestLoadWithNonExistentFile(t *testing.T) {
 	assert.Nil(t, mgr.config.Load())
 }
 
-
 func TestResolveEnvWithComplexValues(t *testing.T) {
 	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 
@@ -139,4 +137,3 @@ func TestResolveEnvWithComplexValues(t *testing.T) {
 		assert.Equal(t, tc.expected, result, "Failed for input: %s", tc.input)
 	}
 }
-

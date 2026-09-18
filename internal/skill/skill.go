@@ -238,7 +238,7 @@ func (s *QuerySkill) GetSchema() SkillSchema {
 			},
 		},
 		Returns: ReturnSchema{
-			Type: "object",
+			Type:        "object",
 			Description: "Successful calls return processed assets plus per-engine counts and in-band per-engine errors. Zero matches is success with an empty assets array and total 0 — not an error. One engine failing shows up in errors and leaves the other engines' assets intact; the call only fails as a whole when the request is invalid, no requested engine is enabled, the quota check fails, or every engine is unreachable.",
 			Required:    []string{"assets", "total", "engine_stats", "errors"},
 			Properties: map[string]interface{}{
@@ -438,7 +438,7 @@ func (s *QuotaSkill) GetSchema() SkillSchema {
 			},
 		},
 		Returns: ReturnSchema{
-			Type: "object",
+			Type:        "object",
 			Description: "With engine given the response is {engine, status} for that engine; without it, {engines, status} where status is keyed by engine name. An engine whose quota lookup fails is left out of the map instead of failing the whole call. A missing or zero api_key_balance means the engine reported no balance, not that the quota is exhausted.",
 			Required:    []string{"status"},
 			Properties: map[string]interface{}{
@@ -552,7 +552,7 @@ func (s *EngineSkill) GetSchema() SkillSchema {
 			},
 		},
 		Returns: ReturnSchema{
-			Type: "object",
+			Type:        "object",
 			Description: "With engine given the response IS that engine's information object; without it, {engines, info} where info maps engine name to that same object. Only enabled engines appear. query_syntax is the material to read before writing engine-native queries — the five engines disagree on connectors, field separators and quoting, and an empty field there is a real gap rather than a formatting choice.",
 			Properties: map[string]interface{}{
 				"engines":          stringListProp("Enabled engine names; absent when a single engine was requested"),

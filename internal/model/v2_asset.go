@@ -63,8 +63,3 @@ type Annotation struct {
 	Geo                    *GeoInfo `json:"geo,omitempty"`
 	Tags                   []string `json:"tags,omitempty"`
 }
-
-
-
-
-
