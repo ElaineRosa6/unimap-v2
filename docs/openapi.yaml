@@ -118,8 +118,8 @@ paths:
   /api/v2/pdtools/workflow:
     post: {$ref: '#/components/pathItems/ExecuteEndpoint'}
   /skill/v1/tools:
-    get: {$ref: '#/components/pathItems/SkillEndpoint'}
-    post: {$ref: '#/components/pathItems/SkillEndpoint'}
+    get: {$ref: '#/components/pathItems/SkillToolList'}
+    post: {$ref: '#/components/pathItems/SkillToolList'}
   /skill/v1/tools/{name}:
     parameters: [{name: name, in: path, required: true, schema: {type: string}}]
     get: {$ref: '#/components/pathItems/SkillEndpoint'}
@@ -133,8 +133,8 @@ paths:
     parameters: [{name: name, in: path, required: true, schema: {type: string}}]
     get: {$ref: '#/components/pathItems/SkillEndpoint'}
   /mcp/v1/tools:
-    get: {$ref: '#/components/pathItems/SkillEndpoint'}
-    post: {$ref: '#/components/pathItems/SkillEndpoint'}
+    get: {$ref: '#/components/pathItems/SkillToolList'}
+    post: {$ref: '#/components/pathItems/SkillToolList'}
   /mcp/v1/execute:
     post: {$ref: '#/components/pathItems/SkillEndpoint'}
   /mcp/v1/call:
@@ -178,8 +178,40 @@ components:
     SkillEndpoint:
       tags: [Skill]
       summary: Skill REST API operation
-      description: Requires api:execute.
+      description: |
+        Requires api:execute. `/skill/v1/*` is the REST surface and `/mcp/v1/*` is its
+        legacy alias; the standard MCP surface is `POST /mcp`. Responses keep each
+        protocol's own envelope: the REST call returns the skill's documented output
+        under `data`, while MCP returns the same value as `structuredContent` plus a
+        JSON text block. A failed call is an error envelope with the skill's error code,
+        never a partial success dressed up as success.
       responses: {'200': {description: Success}, '400': {$ref: '#/components/responses/Error'}}
+    SkillToolList:
+      tags: [Skill]
+      summary: List enabled Skill tools with their input and output contracts
+      description: |
+        Requires api:execute. Each tool carries the same descriptor the MCP transport
+        publishes: `inputSchema` for arguments and `outputSchema` for the successful
+        return value. The output schema's description states what an empty result and a
+        partial success mean for that tool, so a caller never has to infer it.
+      responses:
+        '200':
+          description: Tool envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: {type: boolean, enum: [true]}
+                  data:
+                    type: object
+                    required: [tools]
+                    properties:
+                      tools: {type: array, items: {$ref: '#/components/schemas/SkillTool'}}
+                  meta: {type: object}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
   requestBodies:
     Query:
       required: true
@@ -211,6 +243,15 @@ components:
           schema: {$ref: '#/components/schemas/Error'}
           example: {success: false, error: {code: invalid_request, message: invalid JSON body}}
   schemas:
+    SkillTool:
+      type: object
+      required: [name, description, inputSchema]
+      properties:
+        name: {type: string}
+        description: {type: string}
+        inputSchema: {type: object, description: JSON Schema for the tool arguments}
+        outputSchema: {type: object, description: "JSON Schema for the successful return value; its description records what empty results and partial success mean"}
+        annotations: {type: object, additionalProperties: {type: string}}
     Mode: {type: string, enum: [passive, active, aggressive, stealth], default: passive}
     QueryRequest:
       type: object

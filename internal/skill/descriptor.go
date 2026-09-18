@@ -6,10 +6,11 @@ import "encoding/json"
 // transports. A transport can map these fields to its own tool-list envelope
 // without rebuilding schemas or version metadata.
 type ToolDescriptor struct {
-	Name        string
-	Description string
-	Version     string
-	InputSchema json.RawMessage
+	Name         string
+	Description  string
+	Version      string
+	InputSchema  json.RawMessage
+	OutputSchema json.RawMessage
 }
 
 // DescribeSkill builds a transport-neutral descriptor for a Skill.
@@ -18,11 +19,39 @@ func DescribeSkill(sk Skill) ToolDescriptor {
 		return ToolDescriptor{}
 	}
 	return ToolDescriptor{
-		Name:        sk.Name(),
-		Description: sk.Description(),
-		Version:     sk.Version(),
-		InputSchema: BuildInputSchema(sk.GetSchema()),
+		Name:         sk.Name(),
+		Description:  sk.Description(),
+		Version:      sk.Version(),
+		InputSchema:  BuildInputSchema(sk.GetSchema()),
+		OutputSchema: BuildOutputSchema(sk.GetSchema()),
 	}
+}
+
+// BuildOutputSchema 把技能的 Returns 定义转成 JSON Schema。没有 Returns 定义
+// 的技能返回 nil，调用方据此不发 outputSchema，而不是发一个空壳。
+func BuildOutputSchema(schema SkillSchema) json.RawMessage {
+	output := make(map[string]interface{}, 4)
+	if schema.Returns.Type != "" {
+		output["type"] = schema.Returns.Type
+	}
+	if schema.Returns.Description != "" {
+		output["description"] = schema.Returns.Description
+	}
+	if len(schema.Returns.Properties) > 0 {
+		output["properties"] = schema.Returns.Properties
+	}
+	if len(schema.Returns.Required) > 0 {
+		output["required"] = schema.Returns.Required
+	}
+	if len(output) == 0 {
+		return nil
+	}
+
+	data, err := json.Marshal(output)
+	if err != nil {
+		return nil
+	}
+	return data
 }
 
 // BuildInputSchema converts the internal Skill schema to JSON Schema used by

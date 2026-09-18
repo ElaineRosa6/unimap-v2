@@ -76,6 +76,19 @@ func TestStreamableHTTPInitializesListsAndCallsSkills(t *testing.T) {
 	assert.Len(t, anyOf, 2)
 	assert.Equal(t, float64(1), anyOf[1].(map[string]interface{})["properties"].(map[string]interface{})["queries"].(map[string]interface{})["minProperties"])
 
+	// 工具列表必须把返回契约一起发出去，否则 MCP 客户端只能从描述里猜结果结构。
+	outputBytes, err := json.Marshal(tools.Tools[2].OutputSchema)
+	require.NoError(t, err)
+	var outputSchema map[string]interface{}
+	require.NoError(t, json.Unmarshal(outputBytes, &outputSchema))
+	assert.Equal(t, "object", outputSchema["type"])
+	assert.NotEmpty(t, outputSchema["description"])
+	outputProperties := outputSchema["properties"].(map[string]interface{})
+	for _, name := range []string{"assets", "total", "engine_stats", "errors"} {
+		_, exposed := outputProperties[name]
+		assert.True(t, exposed, "the output schema must document %s", name)
+	}
+
 	call, err := session.CallTool(ctx, &mcp.CallToolParams{
 		Name: "query_assets",
 		Arguments: map[string]interface{}{

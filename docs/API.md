@@ -178,6 +178,29 @@ Cookie 请求：
 | GET | `/skill/v1/schema` |
 | GET | `/skill/v1/schema/{name}` |
 
+### 工具输出契约
+
+四个工具（`query_assets`、`check_quota`、`get_engine_info`、`query_icp`）共用同一份描述符：
+`GET /skill/v1/tools` 里的 `outputSchema`、标准 MCP `tools/list` 的 `outputSchema`、以及
+`tools/call` 的 `structuredContent`，都来自技能里那一处 `Returns` 定义，不存在 REST 说一套、
+MCP 说另一套的情况。没有 `Returns` 定义的技能不发 `outputSchema`，而不是发一个空壳。
+
+成功、空结果、部分成功的既有语义写进了各自的 schema 描述，调用方不必猜：
+
+| 技能 | 空结果 | 部分成功 | 整次失败 |
+|---|---|---|---|
+| `query_assets` | `assets: []` 且 `total: 0` 仍是成功 | 单个引擎失败进 `errors`，其余引擎的资产照常返回 | 请求非法、请求的引擎一个都没启用、配额短路或全部引擎不可达 |
+| `check_quota` | — | 某个引擎取不到配额就不进 `status` 映射，不影响其它引擎 | 指定引擎取配额报错 |
+| `get_engine_info` | 没有启用任何引擎时 `info` 为空对象 | — | 指定了不存在的引擎 |
+| `query_icp` | 某类型 `results: []` 且无 `error`，表示该类型确无匹配 | 某类型失败只写进该组的 `error`，其余类型照常返回 | 关键词非法、上游不可达或未配置 |
+
+`query_icp` 的字段按实测证据标注：`web` 返回 `domain`；`app`/`mapp`/`kapp` 返回
+`serviceName` + `serviceType` 且没有 `domain`，所以拿域名去查 APP 备案必然查不到。违法违规
+四类（`bweb`/`bapp`/`bmapp`/`bkapp`）在试过的关键词上都没有返回记录（部分关键词上游直接
+返回 `code=500`），**字段未经证实**——调用方应把它们报告成"没有取到数据"，不要表述为
+"不存在违规记录"。`licence`、`cityName`、`updateRecord` 三个字段在任何类型上都未被观测到，
+保留它们是因为上游载荷契约里有。
+
 ## 标准 MCP
 
 标准 MCP Streamable HTTP 端点为 `/mcp`，由官方 MCP SDK 提供。它从同一个启用 Skill Registry 发布工具描述和 JSON Schema，并将工具调用交给对应 Skill；因此 `/mcp`、Skill REST 与 CLI 共享查询 facade、配额、缓存和引擎执行路径。

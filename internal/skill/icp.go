@@ -89,10 +89,68 @@ func (s *ICPSkill) GetSchema() SkillSchema {
 			},
 		},
 		Returns: ReturnSchema{
-			Type:        "object",
-			Description: "Per-type groups of filing records with the search keyword, page and total count; types that did not have a filing carry the upstream's reason in their group error, and one failing type never fails the others",
+			Type: "object",
+			Description: "Per-type groups of filing records for one keyword. Empty is a normal answer: a group with zero records and no error means that type has no matching filing, and reporting it as an error would be wrong. A group whose upstream query failed carries the upstream's original reason in its error and never affects the other groups — the eight types are queried independently, so partial success is expected rather than exceptional. Field evidence comes from probing a real ICP_Query service: web returns domain, while app/mapp/kapp return serviceName + serviceType and no domain at all, so a domain keyword cannot match an app filing. The four violation types (bweb/bapp/bmapp/bkapp) returned no rows for the keywords tried and their fields are NOT verified — report those empty groups as \"no data returned\", never as \"no violation exists\".",
+			Required:    []string{"search", "page", "page_size", "total", "groups"},
+			Properties: map[string]interface{}{
+				"search":    scalarProp("string", "Echo of the keyword that was queried"),
+				"page":      scalarProp("integer", "Page index, applied per type"),
+				"page_size": scalarProp("integer", "Records requested per type"),
+				"total":     scalarProp("integer", "Sum of the group totals"),
+				"groups":    arrayProp("One entry per queried type, in a stable order", icpGroupSchema()),
+			},
 		},
 	}
+}
+
+// icpTypeNames 直接取自客户端定义的类型表，避免 schema 里的枚举和实现漂移。
+func icpTypeNames() []string {
+	types := icp.AllTypes()
+	names := make([]string, 0, len(types))
+	for _, queryType := range types {
+		names = append(names, string(queryType))
+	}
+	return names
+}
+
+func icpGroupSchema() map[string]interface{} {
+	return objectProp(
+		"One queried type. An empty results array with no error is a definitive 'no match'; an error means this type alone could not be answered",
+		[]string{"type", "label", "total", "results"},
+		map[string]interface{}{
+			"type": map[string]interface{}{
+				"type":        "string",
+				"description": "Filing type",
+				"enum":        icpTypeNames(),
+			},
+			"label":   scalarProp("string", "Human-readable type name as returned by the service"),
+			"total":   scalarProp("integer", "Records the upstream reports for this type"),
+			"results": arrayProp("Filing records for this type; empty when the type matched nothing", icpRecordSchema()),
+			"error":   scalarProp("string", "Upstream reason when this type failed; absent on success and on an empty-but-successful group"),
+		})
+}
+
+// icpRecordSchema 的每个字段都标注了实测来源：probe 只覆盖 web / app / mapp /
+// kapp，其余标注为未观察到，避免调用方把"契约里有"当成"一定会有"。
+func icpRecordSchema() map[string]interface{} {
+	return objectProp(
+		"One filing record. The upstream returns different fields per type, so no field is guaranteed",
+		nil,
+		map[string]interface{}{
+			"domain":           scalarProp("string", "Website domain. Returned by web only (observed); an app/mapp/kapp filing has no domain"),
+			"serviceName":      scalarProp("string", "Application or mini-program name. Returned by app/mapp/kapp (observed)"),
+			"serviceType":      scalarProp("integer", "Upstream service-type code for app/mapp/kapp (observed). Kept verbatim: the upstream does not publish the mapping"),
+			"licence":          scalarProp("string", "Not observed for any type; kept because the upstream payload defines it"),
+			"serviceLicence":   scalarProp("string", "Service-level licence number, e.g. 粤B2-20090059-5 (observed for web/app/mapp/kapp)"),
+			"mainLicence":      scalarProp("string", "Company-level licence number (observed for web/app/mapp/kapp)"),
+			"unitName":         scalarProp("string", "Filing entity name (observed for web/app/mapp/kapp)"),
+			"natureName":       scalarProp("string", "Entity nature, e.g. 企业 (observed for web/app/mapp/kapp)"),
+			"cityName":         scalarProp("string", "Not observed for any type; kept because the upstream payload defines it"),
+			"contentTypeName":  scalarProp("string", "Content category (observed for web/app/mapp/kapp, often empty)"),
+			"limitAccess":      scalarProp("string", "Access-restriction note (observed for web only)"),
+			"updateRecord":     scalarProp("string", "Not observed for any type; kept because the upstream payload defines it"),
+			"updateRecordTime": scalarProp("string", "Last update time exactly as the upstream reports it (observed for web/app/mapp/kapp)"),
+		})
 }
 
 func (s *ICPSkill) IsEnabled() bool {

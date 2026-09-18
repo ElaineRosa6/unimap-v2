@@ -132,4 +132,13 @@ func TestSkillAPI_ListToolsUsesDeterministicSharedDescriptors(t *testing.T) {
 	anyOf := inputSchema["anyOf"].([]interface{})
 	assert.Len(t, anyOf, 2)
 	assert.Equal(t, float64(1), anyOf[1].(map[string]interface{})["properties"].(map[string]interface{})["queries"].(map[string]interface{})["minProperties"])
+
+	// Skill REST 与 MCP 共用同一份描述符：返回契约也必须在这里可见。
+	outputSchema := queryTool["outputSchema"].(map[string]interface{})
+	assert.Equal(t, "object", outputSchema["type"])
+	outputProperties := outputSchema["properties"].(map[string]interface{})
+	for _, name := range []string{"assets", "total", "engine_stats", "errors"} {
+		_, exposed := outputProperties[name]
+		assert.True(t, exposed, "Skill REST tool list must document %s", name)
+	}
 }

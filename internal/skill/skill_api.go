@@ -69,10 +69,11 @@ type SkillAPIError struct {
 }
 
 type ToolInfo struct {
-	Name        string            `json:"name"`
-	Description string            `json:"description"`
-	InputSchema json.RawMessage   `json:"inputSchema"`
-	Annotations map[string]string `json:"annotations,omitempty"`
+	Name         string            `json:"name"`
+	Description  string            `json:"description"`
+	InputSchema  json.RawMessage   `json:"inputSchema"`
+	OutputSchema json.RawMessage   `json:"outputSchema,omitempty"`
+	Annotations  map[string]string `json:"annotations,omitempty"`
 }
 
 func (s *SkillAPIServer) listTools(w http.ResponseWriter, r *http.Request) {
@@ -214,9 +215,10 @@ func (s *SkillAPIServer) executeSkill(ctx context.Context, name string, args map
 
 func toolInfoFromDescriptor(descriptor ToolDescriptor) ToolInfo {
 	return ToolInfo{
-		Name:        descriptor.Name,
-		Description: descriptor.Description,
-		InputSchema: descriptor.InputSchema,
+		Name:         descriptor.Name,
+		Description:  descriptor.Description,
+		InputSchema:  descriptor.InputSchema,
+		OutputSchema: descriptor.OutputSchema,
 		Annotations: map[string]string{
 			"version": descriptor.Version,
 		},

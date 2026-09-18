@@ -49,9 +49,13 @@ type ParameterSchema struct {
 	MinLength                int         `json:"min_length,omitempty"`
 }
 
+// ReturnSchema 只描述"成功返回"的结构和语义。失败用错误码表达，空结果和
+// 部分成功属于成功返回的一部分，写在这里而不是靠调用方猜。
 type ReturnSchema struct {
-	Type        string `json:"type"`
-	Description string `json:"description"`
+	Type        string                 `json:"type"`
+	Description string                 `json:"description"`
+	Properties  map[string]interface{} `json:"properties,omitempty"`
+	Required    []string               `json:"required,omitempty"`
 }
 
 type SkillMetadata struct {
@@ -234,8 +238,15 @@ func (s *QuerySkill) GetSchema() SkillSchema {
 			},
 		},
 		Returns: ReturnSchema{
-			Type:        "object",
-			Description: "Search results with per-asset reliability, verification and annotations, plus engine statistics",
+			Type: "object",
+			Description: "Successful calls return processed assets plus per-engine counts and in-band per-engine errors. Zero matches is success with an empty assets array and total 0 — not an error. One engine failing shows up in errors and leaves the other engines' assets intact; the call only fails as a whole when the request is invalid, no requested engine is enabled, the quota check fails, or every engine is unreachable.",
+			Required:    []string{"assets", "total", "engine_stats", "errors"},
+			Properties: map[string]interface{}{
+				"assets":       arrayProp("Deduplicated assets ordered by reliability (3 = strongest evidence). Fields the pipeline could not fill are omitted", assetSchema()),
+				"total":        scalarProp("integer", "Number of assets in this response"),
+				"engine_stats": mapProp("Assets contributed by each queried engine", scalarProp("integer", "")),
+				"errors":       stringListProp("Per-engine failures as \"engine: reason\"; empty when every engine answered"),
+			},
 		},
 		RequiredAlternatives: []SchemaAlternative{
 			{Required: []string{"query"}},
@@ -427,8 +438,20 @@ func (s *QuotaSkill) GetSchema() SkillSchema {
 			},
 		},
 		Returns: ReturnSchema{
-			Type:        "object",
-			Description: "Quota status information",
+			Type: "object",
+			Description: "With engine given the response is {engine, status} for that engine; without it, {engines, status} where status is keyed by engine name. An engine whose quota lookup fails is left out of the map instead of failing the whole call. A missing or zero api_key_balance means the engine reported no balance, not that the quota is exhausted.",
+			Required:    []string{"status"},
+			Properties: map[string]interface{}{
+				"engine":  scalarProp("string", "Echo of the requested engine; absent when all engines were requested"),
+				"engines": stringListProp("Enabled engine names; absent when a single engine was requested"),
+				"status": map[string]interface{}{
+					"description": "Quota detail. Single-engine form is one quota object; all-engines form maps engine name to quota object",
+					"oneOf": []interface{}{
+						quotaSchema(),
+						mapProp("Quota per engine", quotaSchema()),
+					},
+				},
+			},
 		},
 	}
 }
@@ -529,8 +552,21 @@ func (s *EngineSkill) GetSchema() SkillSchema {
 			},
 		},
 		Returns: ReturnSchema{
-			Type:        "object",
-			Description: "Engine capabilities, a query-syntax cheat sheet per engine, and configuration",
+			Type: "object",
+			Description: "With engine given the response IS that engine's information object; without it, {engines, info} where info maps engine name to that same object. Only enabled engines appear. query_syntax is the material to read before writing engine-native queries — the five engines disagree on connectors, field separators and quoting, and an empty field there is a real gap rather than a formatting choice.",
+			Properties: map[string]interface{}{
+				"engines":          stringListProp("Enabled engine names; absent when a single engine was requested"),
+				"info":             mapProp("Engine information keyed by engine name; absent when a single engine was requested", engineInfoSchema()),
+				"name":             scalarProp("string", "Engine name (single-engine form)"),
+				"type":             scalarProp("string", "Engine category (single-engine form)"),
+				"auth_method":      scalarProp("string", "Authentication method (single-engine form)"),
+				"query_syntax":     querySyntaxSchema(),
+				"supported_fields": stringListProp("Field names this engine accepts (single-engine form)"),
+				"strengths":        stringListProp("What this engine is good at (single-engine form)"),
+				"rate_limit":       rateLimitSchema(),
+				"cost_model":       costModelSchema(),
+				"enabled":          scalarProp("boolean", "Whether the adapter is enabled (single-engine form)"),
+			},
 		},
 	}
 }

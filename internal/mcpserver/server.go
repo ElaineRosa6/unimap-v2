@@ -52,11 +52,17 @@ func NewHandler(registry *skill.SkillRegistry) http.Handler {
 
 func registerSkill(server *mcp.Server, sk skill.Skill) {
 	descriptor := skill.DescribeSkill(sk)
-	server.AddTool(&mcp.Tool{
+	tool := &mcp.Tool{
 		Name:        descriptor.Name,
 		Description: descriptor.Description,
 		InputSchema: descriptor.InputSchema,
-	}, func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	}
+	// 有 Returns 定义的技能把返回契约一并发出，MCP 客户端才能拿到
+	// outputSchema 而不是只能从描述里猜结果长什么样。
+	if len(descriptor.OutputSchema) > 0 {
+		tool.OutputSchema = descriptor.OutputSchema
+	}
+	server.AddTool(tool, func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		return executeSkill(ctx, sk, request)
 	})
 }
