@@ -10,7 +10,9 @@ import (
 	"github.com/ElaineRosa6/unimap-v2/internal/config"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/executor"
+	"github.com/ElaineRosa6/unimap-v2/internal/health"
 	"github.com/ElaineRosa6/unimap-v2/internal/icp"
+	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
 	"github.com/ElaineRosa6/unimap-v2/internal/processor"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
 	"github.com/ElaineRosa6/unimap-v2/internal/skill"
@@ -107,6 +109,18 @@ func ToEngineCookies(cookies []config.Cookie) []engine.CookieConfig {
 		}
 	}
 	return result
+}
+
+// Components 汇总可选组件（ICP、PDTools）的本地健康快照。
+//
+// 两个入参都允许为 nil：nil 意味着组件没有装配，Status 会如实报 error，
+// 而不是像过去那样把"对象非空"当成"可用"。这里不做任何网络调用，也不执行
+// 外部工具——健康检查必须便宜且不消耗付费额度。
+func Components(icpClient *icp.Client, pdTools *pdtools.Manager) map[string]health.Component {
+	return map[string]health.Component{
+		"icp":     icpClient.Status(),
+		"pdtools": pdTools.Status(),
+	}
 }
 
 // BuildSkillRegistry wires the Skill transport to the same service facade,

@@ -66,6 +66,45 @@ curl -X POST http://localhost:8449/api/v2/query \
 | GET | `/api/v2/quota/{engine}` | `api:read` |
 | GET | `/api/v2/health` | `api:read` |
 
+### 健康与可选组件状态
+
+`GET /health`（公开）与 `GET /api/v2/health`（`api:read`）都只做本地检查：不访问
+上游、不执行外部工具，因此**不会消耗任何付费查询额度**。
+
+`status` 只表示服务本身是否存活。可选组件没启用、缺依赖或出错都不会把它变成
+失败状态——那是配置问题，不是进程故障，容器编排不该因此重启服务。组件实况在
+`components` 里：
+
+```json
+{
+  "status": "ok",
+  "engines": {"fofa": true},
+  "icp": true,
+  "pdtools": false,
+  "components": {
+    "icp": {"state": "unverified", "detail": "configured for http://127.0.0.1:16181; upstream not probed (a probe would issue a real filing query)"},
+    "pdtools": {"state": "missing_dependency", "detail": "1 enabled tool(s), none found in PATH",
+                "tools": {"subfinder": {"state": "ready", "binary_path": "..."},
+                          "nuclei": {"state": "missing_dependency", "detail": "binary \"nuclei\" not found in PATH"}}}
+  }
+}
+```
+
+`state` 取值与含义：
+
+| state | 含义 |
+|---|---|
+| `disabled` | 配置里关闭了，不参与调用 |
+| `missing_dependency` | 已启用但依赖不满足（二进制不在 PATH、`icp.base_url` 为空） |
+| `ready` | 本地就绪：配置完整且本地检查通过 |
+| `partial` | 同一组件内部分工具就绪、部分缺依赖；组件仍可用 |
+| `error` | 本地检查得到确定的失败原因 |
+| `unverified` | 本地就绪但没有运行时证据（ICP 上游未被探测） |
+
+顶层 `icp` / `pdtools` 布尔值等于 `components` 里对应组件的 `usable`：`ready`、
+`partial`、`unverified` 为 `true`，其余为 `false`。ICP 不在这里探测上游，所以
+配置完整时只能得到 `unverified`——要拿到 `ready` 级别的证据必须发一次真实查询。
+
 ### 凭据管理
 
 | 方法 | 路径 | 权限 |

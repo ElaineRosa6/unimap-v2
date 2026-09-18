@@ -7,6 +7,33 @@ engines:
     web_url: "https://fofa.info"
     qps: 1
     timeout: 5
+
+# 可选组件默认关闭。容器里要接 ICP 备案查询时，把 base_url 指向容器能访问的
+# ICP_Query 服务；要跑 ProjectDiscovery 工具时，把工具装进镜像并把 enabled
+# 打开。两者的就绪状态都会出现在 /health 的 components 字段里。
+icp:
+    enabled: false
+    base_url: ""
+    timeout: 30
+    default_type: web
+pdtools:
+    subfinder:
+        enabled: false
+        binary_path: "subfinder"
+        timeout: 300
+    naabu:
+        enabled: false
+        binary_path: "naabu"
+        timeout: 600
+    httpx:
+        enabled: false
+        binary_path: "httpx"
+        timeout: 300
+    nuclei:
+        enabled: false
+        binary_path: "nuclei"
+        timeout: 1800
+
 web:
   port: 8449
   bind_address: "0.0.0.0"

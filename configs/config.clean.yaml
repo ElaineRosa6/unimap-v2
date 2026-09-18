@@ -1,5 +1,10 @@
 # UniMap 最小可用配置
-# 只有 engines / web / persistence 三组会被读取；其余键已随对应模块移除。
+# 会被读取的配置组只有 engines / web / icp / pdtools / proxy / persistence；
+# 其余键已随对应模块移除。
+#
+# 这份文件不启用任何引擎和可选组件，用于本机空跑与验收。要接真实能力，请
+# 复制 configs/config.yaml.example 为 configs/config.yaml 后再改——不要直接
+# 改本文件，它是"什么都别动"的默认基线。
 
 engines:
   quake:
@@ -40,6 +45,43 @@ engines:
     base_url: "https://api.shodan.io"
     qps: 1
     timeout: 30
+
+# ==================== 可选组件：ICP 备案查询 ====================
+# 上游是独立的 ICP_Query 服务（https://github.com/HG-ha/ICP_Query），需要
+# 单独启动一个进程。关闭时 /health 里 icp 为 false、components.icp.state 为
+# disabled，query_icp 工具不会注册，/api/v2/icp/query 返回 503。
+icp:
+    enabled: false
+    base_url: "" # ICP_Query 服务根地址，如 http://127.0.0.1:16181
+    api_key: "" # 仅当上游 auth.enable=true 时填写，作为 X-ICP-API-Key 发出
+    timeout: 30
+    default_type: web # 未指定类型时查哪一种：web/app/mapp/kapp/bweb/bapp/bmapp/bkapp
+
+# ==================== 可选组件：ProjectDiscovery 工具 ====================
+# 逐个工具开关。enabled 但二进制不在 PATH 时，/health 的 components.pdtools
+# 会报 missing_dependency（部分可用时报 partial），单个工具缺失不影响其它
+# 工具，也不会改变整体存活状态。
+pdtools:
+    subfinder:
+        enabled: false
+        binary_path: "subfinder"
+        extra_args: []
+        timeout: 300
+    naabu:
+        enabled: false
+        binary_path: "naabu"
+        extra_args: []
+        timeout: 600
+    httpx:
+        enabled: false
+        binary_path: "httpx"
+        extra_args: []
+        timeout: 300
+    nuclei:
+        enabled: false
+        binary_path: "nuclei"
+        extra_args: []
+        timeout: 1800
 
 web:
   port: 8449

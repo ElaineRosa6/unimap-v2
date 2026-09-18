@@ -289,21 +289,22 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 检查 ICP 客户端状态
-	icpStatus := s.icpClient != nil
-
-	// 检查 PD 工具状态
-	pdToolsStatus := s.pdTools != nil
+	// 可选组件只做本地自检：ICP 看配置是否完整，PDTools 看二进制是否在 PATH。
+	// 两者都不发远端请求，因此这里不会消耗任何查询额度。
+	components := skillruntime.Components(s.icpClient, s.pdTools)
 
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"status":  "ok",
-		"time":    time.Now().UTC().Format(time.RFC3339),
-		"version": s.GetVersion(),
-		"build":   appversion.Current(),
-		"uptime":  s.GetUptime().Seconds(),
-		"engines": engineStatus,
-		"icp":     icpStatus,
-		"pdtools": pdToolsStatus,
+		// status 只反映服务本身是否存活：可选组件没启用或缺依赖不改变它，
+		// 否则容器编排会把一个纯配置问题当成进程故障。组件实况在 components 里。
+		"status":     "ok",
+		"time":       time.Now().UTC().Format(time.RFC3339),
+		"version":    s.GetVersion(),
+		"build":      appversion.Current(),
+		"uptime":     s.GetUptime().Seconds(),
+		"engines":    engineStatus,
+		"icp":        components["icp"].Usable(),
+		"pdtools":    components["pdtools"].Usable(),
+		"components": components,
 	})
 }
 

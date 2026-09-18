@@ -16,6 +16,7 @@ import (
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
 	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
 	"github.com/ElaineRosa6/unimap-v2/internal/processor"
+	"github.com/ElaineRosa6/unimap-v2/internal/runtime"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
 	"github.com/ElaineRosa6/unimap-v2/internal/verifier"
 	"github.com/gorilla/mux"
@@ -372,12 +373,18 @@ func (h *Handler) handleEngines(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleHealth(w http.ResponseWriter, r *http.Request) {
+	components := runtime.Components(h.icpClient, h.pdTools)
+	usable := make(map[string]bool, len(components))
+	for name, component := range components {
+		usable[name] = component.Usable()
+	}
+
 	h.writeSuccess(w, HealthResponse{
 		Status:     "healthy",
 		Version:    h.serverInfo.GetVersion(),
 		Uptime:     int64(h.serverInfo.GetUptime().Seconds()),
-		Components: map[string]bool{"database": true, "cache": true},
-		Details:    map[string]interface{}{},
+		Components: usable,
+		Details:    map[string]interface{}{"components": components},
 	})
 }
 

@@ -21,6 +21,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/ElaineRosa6/unimap-v2/internal/health"
 )
 
 const (
@@ -181,6 +183,44 @@ func NewClient(config Config) *Client {
 // IsEnabled 表示上游地址已配置且开关打开。
 func (c *Client) IsEnabled() bool {
 	return c.config.Enabled && c.baseURL != ""
+}
+
+// Status 报告 ICP 组件的本地就绪情况。
+//
+// 它只做本地判断，不向上游发任何请求：探测一次 ICP_Query 就是一次真实备案
+// 查询，健康检查不做这件事。因此"配置完整"只能得出 StateUnverified——远端
+// 是否可用要由真实调用给出证据。
+func (c *Client) Status() health.Component {
+	if c == nil {
+		return health.Component{State: health.StateError, Detail: "icp client is not initialized"}
+	}
+	if !c.config.Enabled {
+		return health.Component{
+			State:  health.StateDisabled,
+			Detail: "icp.enabled is false",
+		}
+	}
+
+	raw := strings.TrimSpace(c.config.BaseURL)
+	if raw == "" {
+		return health.Component{
+			State:  health.StateMissingDependency,
+			Detail: "icp.enabled is true but icp.base_url is empty",
+		}
+	}
+
+	parsed, err := url.Parse(c.baseURL)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		return health.Component{
+			State:  health.StateError,
+			Detail: fmt.Sprintf("icp.base_url %q is not a valid http(s) URL", raw),
+		}
+	}
+
+	return health.Component{
+		State:  health.StateUnverified,
+		Detail: "configured for " + c.baseURL + "; upstream not probed (a probe would issue a real filing query)",
+	}
 }
 
 // DefaultType 返回未指定类型时使用的类型。
