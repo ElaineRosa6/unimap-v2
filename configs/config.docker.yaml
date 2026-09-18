@@ -11,8 +11,6 @@ web:
   port: 8449
   bind_address: "0.0.0.0"
   auth:
-    enabled: true
-    admin_token: "docker-verification-admin-token"
     api_key_store: "./data/api_keys.json"
     credential_store: "./data/engine_credentials.enc"
     credential_key_file: "./data/engine_credentials.key"
@@ -21,7 +19,3 @@ persistence:
   directory: "./data/results"
   retention_days: 1
   max_records: 10
-log:
-  level: "info"
-  encoding: "console"
-  file: ""

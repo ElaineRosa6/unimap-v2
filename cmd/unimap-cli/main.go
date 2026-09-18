@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ElaineRosa6/unimap-v2/internal/appversion"
 	"github.com/ElaineRosa6/unimap-v2/internal/auth"
 	"github.com/ElaineRosa6/unimap-v2/internal/config"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
@@ -20,6 +21,9 @@ import (
 func main() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
+		case "version", "-version", "--version":
+			fmt.Println("unimap-cli " + appversion.Full())
+			return
 		case "engines":
 			runEngines(os.Args[2:])
 			return
@@ -46,7 +50,7 @@ func main() {
 
 	if *query == "" {
 		fmt.Fprintf(os.Stderr, "Usage: unimap-cli -q '<query>' [-e fofa,hunter] [-l 50] [--format json]\n")
-		fmt.Fprintf(os.Stderr, "Subcommands: engines, tools, quota, apikey\n")
+		fmt.Fprintf(os.Stderr, "Subcommands: engines, tools, quota, apikey, version\n")
 		os.Exit(1)
 	}
 

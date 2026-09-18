@@ -45,8 +45,6 @@ func NewQuakeAdapter(apiKey string) *QuakeAdapter {
 			Name:       "quake",
 			Type:       EngineTypeBoth,
 			AuthMethod: AuthMethodAPIKey,
-			QuerySyntax: `Supports: ip, port, transport, service, os, hostname, domain, cert, body, header, title, etc.
-Examples: ip:"1.2.3.4", port:80, service:http, title="login", country:"CN"`,
 			RateLimit: RateLimitConfig{
 				QPS:               5,
 				RequestsPerMinute: 60,
@@ -101,17 +99,21 @@ func (q *QuakeAdapter) Meta() EngineMeta {
 	return q.meta
 }
 
+// Capabilities 返回该引擎的能力与语法速查表，逐条对照仓库内 2026-08-10 版的
+// 《Quake查询语法及API文档》写成；官方平台语法会变，改这里之前先复核该文档。
 func (q *QuakeAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
 		Name: "360 Quake",
 		QuerySyntax: QuerySyntaxInfo{
-			Operators:       `ip, port, transport, service, os, hostname, domain, cert, body, header, title, country, province, city`,
-			FieldFormat:     `field:"value"`,
-			ExampleSimple:   `service:"HTTP"`,
-			ExampleCombined: `service:"HTTP" && port:80 && country:"CN"`,
-			Notes:           "Quake uses DSL (Domain Specific Language), supports logical operators, wildcards, and regular expressions",
+			Operators:       `: (匹配)  AND / OR / NOT (也接受小写 and / or / not)  () (分组)  [N TO M] (区间)`,
+			FieldFormat:     `field:value`,
+			Quoting:         `文本值加双引号：app:"Apache"；端口这类数值不加引号：port:443（写成 port:"443" 会被拒）`,
+			ExampleSimple:   `app:"Apache"`,
+			ExampleCombined: `country_cn:"中国" AND NOT province_cn:"台湾省" AND app:"Apache"`,
+			ExampleComplex:  `(port:443 OR port:8443) AND domain:"*.example.com" AND os:"Linux"`,
+			Notes:           `分隔符是冒号不是等号，条件用 AND / OR / NOT 英文词连接，不认 && 和 ||。country_cn / province_cn / city_cn 收中文名，country: 收国家代码。response:"keyword" 搜响应正文，domain:"*.example.com" 支持通配，ip:"1.1.1.1/22" 支持 CIDR，port:[50 TO 60] 是端口区间。`,
 		},
-		SupportedFields: []string{"ip", "port", "transport", "service", "os", "hostname", "domain", "cert", "body", "header", "title", "country", "province", "city"},
+		SupportedFields: []string{"ip", "port", "transport", "hostname", "domain", "service", "app", "response", "os", "title", "headers", "server", "status_code", "cert", "country", "country_cn", "province", "province_cn", "city", "city_cn", "asn", "org", "isp", "is_ipv6", "icp_nature"},
 		Strengths:       []string{"强大的服务识别能力", "丰富的协议支持", "位置信息精确"},
 		RateLimit:       q.meta.RateLimit,
 		CostModel:       q.meta.CostModel,

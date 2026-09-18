@@ -1,24 +1,31 @@
 #!/usr/bin/env bash
 #
-# load_test.sh - UniMap 生产负载测试脚本
+# load_test.sh - UniMap 负载测试脚本
 #
 # 用法:
 #   ./scripts/load_test.sh [BASE_URL] [CONCURRENCY] [DURATION]
 #
 # 示例:
-#   ./scripts/load_test.sh                        # 默认: http://localhost:8448, 10并发, 30秒
-#   ./scripts/load_test.sh http://10.0.0.1:8448   # 指定目标
-#   ./scripts/load_test.sh http://localhost:8448 20 60  # 20并发, 60秒
+#   ./scripts/load_test.sh                             # 默认: http://localhost:8449, 10并发, 30秒
+#   ./scripts/load_test.sh http://10.0.0.1:8449        # 指定目标
+#   ./scripts/load_test.sh http://localhost:8449 20 60 # 20并发, 60秒
 #
-# 依赖: curl, jq (可选), 纯 bash/curl 实现无需外部工具
+# 只压测本地端点（/health、/api/v2 只读接口、/openapi.yaml），
+# 不压测 /api/v2/query* —— 那会消耗真实引擎额度并打到外部 API。
+#
+# 需要鉴权的端点用环境变量传入 API Key（未传入时这些阶段会返回 401）:
+#   UNIMAP_API_KEY=xxx ./scripts/load_test.sh
+#
+# 依赖: curl（jq 可选，用于生成 JSON 报告）
 #
 
 set -euo pipefail
 
 # --- 配置 ---
-BASE_URL="${1:-http://localhost:8448}"
+BASE_URL="${1:-http://localhost:8449}"
 CONCURRENCY="${2:-10}"
 DURATION="${3:-30}"
+API_KEY="${UNIMAP_API_KEY:-}"
 
 # 结果目录
 RESULTS_DIR="./results/load_test_$(date +%Y%m%d_%H%M%S)"
@@ -36,6 +43,15 @@ ok()  { echo -e "${GREEN}[OK]${NC} $*"; }
 warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 fail() { echo -e "${RED}[FAIL]${NC} $*"; }
 
+# 统一入口：带上可选的 API Key
+api_curl() {
+    if [ -n "$API_KEY" ]; then
+        curl -H "X-API-Key: $API_KEY" "$@"
+    else
+        curl "$@"
+    fi
+}
+
 # --- 前置检查 ---
 log "Checking prerequisites..."
 if ! command -v curl &>/dev/null; then
@@ -43,13 +59,16 @@ if ! command -v curl &>/dev/null; then
     exit 1
 fi
 
-# 检查目标是否可达
 if ! curl -sf --max-time 5 "$BASE_URL/health" >/dev/null 2>&1; then
-    warn "Target $BASE_URL is not reachable or not healthy"
-    warn "Make sure UniMap is running: UNIMAP_CONFIG_FILE=configs/unimap.yaml ./unimap-web"
+    fail "Target $BASE_URL is not reachable or not healthy"
+    fail "Start UniMap first, e.g. ./scripts/start.sh"
     exit 1
 fi
 ok "Target $BASE_URL is healthy"
+
+if [ -z "$API_KEY" ]; then
+    warn "UNIMAP_API_KEY not set; /api/v2/* phases will report 401"
+fi
 
 # --- 测试参数 ---
 echo ""
@@ -73,10 +92,8 @@ run_load_test() {
     local name="$1"
     local method="$2"
     local path="$3"
-    local body_file="$4"
-    local content_type="${5:-application/json}"
 
-    log "--- Testing: $name ---"
+    log "--- Testing: $name ($method $path) ---"
 
     local success=0
     local fail=0
@@ -86,35 +103,22 @@ run_load_test() {
     local slowest=0
 
     local end_time=$(( $(date +%s) + DURATION ))
-    local latencies=()
-
-    # 后台运行并发请求
-    local pids=()
     local results_file="$RESULTS_DIR/${name}.results"
     > "$results_file"
 
+    # 后台运行并发请求
+    local pids=()
     for ((i=0; i<CONCURRENCY; i++)); do
         (
             while [ "$(date +%s)" -lt "$end_time" ]; do
-                local start_ns=$(date +%s%N 2>/dev/null || python3 -c 'import time; print(int(time.time()*1e9))' 2>/dev/null || echo "0")
-                local http_code
-                if [ -n "$body_file" ] && [ -f "$body_file" ]; then
-                    http_code=$(curl -s -o /dev/null -w "%{http_code}" \
-                        --max-time 10 \
-                        -X "$method" \
-                        -H "Content-Type: $content_type" \
-                        -d @"$body_file" \
-                        "$BASE_URL$path" 2>/dev/null || echo "000")
-                else
-                    http_code=$(curl -s -o /dev/null -w "%{http_code}" \
-                        --max-time 10 \
-                        -X "$method" \
-                        "$BASE_URL$path" 2>/dev/null || echo "000")
-                fi
-                local end_ns=$(date +%s%N 2>/dev/null || python3 -c 'import time; print(int(time.time()*1e9))' 2>/dev/null || echo "0")
+                local start_ns end_ns latency_ms http_code
+                start_ns=$(date +%s%N 2>/dev/null || echo "0")
+                http_code=$(api_curl -s -o /dev/null -w "%{http_code}" \
+                    --max-time 10 -X "$method" "$BASE_URL$path" 2>/dev/null || echo "000")
+                end_ns=$(date +%s%N 2>/dev/null || echo "0")
 
                 # 计算延迟（毫秒）
-                local latency_ms=0
+                latency_ms=0
                 if [ "$start_ns" != "0" ] && [ "$end_ns" != "0" ]; then
                     latency_ms=$(( (end_ns - start_ns) / 1000000 ))
                 fi
@@ -167,55 +171,23 @@ run_load_test() {
     echo ""
 }
 
-# --- 创建测试 body 文件 ---
-TEMP_DIR=$(mktemp -d)
-trap 'rm -rf "$TEMP_DIR"' EXIT
-
-# 查询测试 body
-cat > "$TEMP_DIR/query.json" << 'EOF'
-{"query":"port:80","engines":["fofa","hunter"],"type":"ip"}
-EOF
-
-# 截图测试 body
-cat > "$TEMP_DIR/screenshot.json" << 'EOF'
-{"url":"https://example.com","engine":"cdp"}
-EOF
-
-# 篡改检测测试 body
-cat > "$TEMP_DIR/tamper.json" << 'EOF'
-{"url":"https://example.com"}
-EOF
-
-# 导入 URL 测试 body
-cat > "$TEMP_DIR/import_urls.json" << 'EOF'
-{"urls":["https://example.com","https://example.org"]}
-EOF
-
 # --- 执行测试 ---
 
-# 1. 健康检查（基线）
+# 1. 健康检查（基线，无需鉴权）
 log "=== Phase 1: Health Check (Baseline) ==="
-run_load_test "health" "GET" "/health" ""
+run_load_test "health" "GET" "/health"
 
-# 2. 查询接口
-log "=== Phase 2: Query API ==="
-run_load_test "query" "GET" "/query?query=port%3A80&engines=fofa&type=ip" ""
+# 2. 引擎列表（只读，本地注册表）
+log "=== Phase 2: Engine List (Read) ==="
+run_load_test "engines" "GET" "/api/v2/engines"
 
-# 3. 截图接口（如果服务支持）
-log "=== Phase 3: Screenshot API ==="
-run_load_test "screenshot" "POST" "/api/screenshot" "$TEMP_DIR/screenshot.json"
+# 3. 引擎能力（只读，本地注册表）
+log "=== Phase 3: Capabilities (Read) ==="
+run_load_test "capabilities" "GET" "/api/v2/capabilities"
 
-# 4. 篡改检测接口
-log "=== Phase 4: Tamper Check API ==="
-run_load_test "tamper" "POST" "/api/tamper/check" "$TEMP_DIR/tamper.json"
-
-# 5. 导入 URL 接口
-log "=== Phase 5: Import URLs API ==="
-run_load_test "import_urls" "POST" "/api/import/urls" "$TEMP_DIR/import_urls.json"
-
-# 6. 就绪检查
-log "=== Phase 6: Readiness Check ==="
-run_load_test "health_ready" "GET" "/health/ready" ""
+# 4. OpenAPI 文档（静态资源）
+log "=== Phase 4: OpenAPI Document (Static) ==="
+run_load_test "openapi" "GET" "/openapi.yaml"
 
 # --- 汇总 ---
 echo ""

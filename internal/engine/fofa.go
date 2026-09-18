@@ -57,8 +57,6 @@ func NewFofaAdapterWithBaseURL(apiKey, email, baseURL string) *FofaAdapter {
 			Name:       "fofa",
 			Type:       EngineTypeBoth,
 			AuthMethod: AuthMethodAPIKey,
-			QuerySyntax: `Supports: ip, port, protocol, country, region, city, header, server, cert, domain, title, body, etc.
-Examples: ip="1.2.3.4", port="80", title="login", country="CN"`,
 			RateLimit: RateLimitConfig{
 				QPS:               5,
 				RequestsPerMinute: 60,
@@ -133,18 +131,21 @@ func (f *FofaAdapter) Meta() EngineMeta {
 	return f.meta
 }
 
-// Capabilities returns detailed engine capabilities
+// Capabilities 返回该引擎的能力与语法速查表，逐条对照仓库内 2026-08-10 版的
+// 《FOFA查询语法及API文档》写成；官方平台语法会变，改这里之前先复核该文档。
 func (f *FofaAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
 		Name: "FOFA",
 		QuerySyntax: QuerySyntaxInfo{
-			Operators:       `ip, host, port, protocol, country, region, city, banner, header, server, cert, domain, title, body, app, os, after, before`,
+			Operators:       `= (匹配)  == (精确)  != (排除)  && (AND)  || (OR)  () (分组)  after= before= (时间)`,
 			FieldFormat:     `field="value"`,
+			Quoting:         `值一律加双引号，端口和状态码也一样：port="443"、status_code="200"`,
 			ExampleSimple:   `title="login"`,
 			ExampleCombined: `title="login" && country="CN" && port="443"`,
-			Notes:           "FOFA uses BOF syntax, supports logical operators (&&, ||, !=), parentheses, wildcards",
+			ExampleComplex:  `(port="80" || port="443") && server="nginx" && country!="CN"`,
+			Notes:           `条件用 && / || / != 连接，括号改优先级。ip= 和 domain= 支持 CIDR 与通配；after="2026-01-01" / before="2026-08-01" 限定时间；icon_hash= 找同款图标。适配器会替你 base64 编码，直接传明文查询即可。`,
 		},
-		SupportedFields: []string{"ip", "port", "protocol", "host", "domain", "title", "server", "header", "cert", "banner", "country", "city", "os", "app"},
+		SupportedFields: []string{"ip", "host", "domain", "port", "protocol", "asn", "org", "isp", "country", "country_name", "region", "city", "title", "header", "body", "server", "status_code", "icon_hash", "product", "banner", "cert", "os", "app", "after", "before"},
 		Strengths:       []string{"Large asset coverage", "Web fingerprinting", "SSL certificate search", "Header/body search"},
 		RateLimit:       f.meta.RateLimit,
 		CostModel:       f.meta.CostModel,

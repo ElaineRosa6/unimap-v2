@@ -15,7 +15,6 @@ type EngineMeta struct {
 	Name         string          `yaml:"name"`
 	Type         EngineType      `yaml:"type"`
 	AuthMethod   AuthMethod      `yaml:"auth_method"`
-	QuerySyntax  string          `yaml:"query_syntax"`
 	RateLimit    RateLimitConfig `yaml:"rate_limit"`
 	CostModel    CostModel       `yaml:"cost_model"`
 	ResultFields []FieldMapping  `yaml:"result_fields"`
@@ -118,12 +117,17 @@ type EngineCapabilities struct {
 	CostModel       CostModel       `json:"cost_model"`
 }
 
-// QuerySyntaxInfo describes the engine's query syntax
+// QuerySyntaxInfo is the per-engine cheat sheet handed to callers (including
+// LLMs) that must write engine-native queries. Every field answers one
+// question the five engines answer differently, so an empty field is a real
+// gap rather than a cosmetic omission.
 type QuerySyntaxInfo struct {
 	Operators       string `json:"operators"`
 	FieldFormat     string `json:"field_format"`
+	Quoting         string `json:"quoting"`
 	ExampleSimple   string `json:"example_simple"`
 	ExampleCombined string `json:"example_combined"`
+	ExampleComplex  string `json:"example_complex"`
 	Notes           string `json:"notes"`
 }
 

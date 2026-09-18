@@ -1,5 +1,7 @@
 # UniMap V2 后续实施清单
 
+> **历史快照**：本文只代表 2026-08-02 的操作与验收；“尚未推送”等表述也是当时状态。后续功能已于 2026-09-03 合入远端 `main`。当前入口为 [`CURRENT_STATUS.md`](CURRENT_STATUS.md)，不要把下面保留的实施步骤当作当前待办。
+
 > 核对与闭环日期：2026-08-02（Asia/Shanghai）
 > 当前分支：本地 `main`；`feat/auth-persistence-integration` 已 fast-forward 合入，按约定尚未推送远端。
 > 定位：面向 AI Agent 的轻量引擎执行、Skill/MCP API、PDTools 与工作流编排；浏览器自动化继续由 V1 承担。

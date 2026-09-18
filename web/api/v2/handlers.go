@@ -381,7 +381,8 @@ func (h *Handler) handleHealth(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleICPQuery 处理 ICP 备案查询
+// handleICPQuery 处理 ICP 备案查询。关键词可以是域名、单位名称或备案号，
+// 与 query_icp 技能走同一个客户端，因此两条路径的返回结构一致。
 func (h *Handler) handleICPQuery(w http.ResponseWriter, r *http.Request) {
 	if h.icpClient == nil || !h.icpClient.IsEnabled() {
 		h.writeError(w, http.StatusServiceUnavailable, "icp_disabled", "ICP query is not configured", nil)
@@ -389,27 +390,36 @@ func (h *Handler) handleICPQuery(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		Domain string `json:"domain"`
+		Search   string   `json:"search"`
+		Domain   string   `json:"domain"` // 旧字段名，等同 search
+		Types    []string `json:"types"`
+		Page     int      `json:"page"`
+		PageSize int      `json:"page_size"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body", nil)
 		return
 	}
 
-	if req.Domain == "" {
-		h.writeError(w, http.StatusBadRequest, "missing_domain", "domain is required", nil)
+	search := strings.TrimSpace(req.Search)
+	if search == "" {
+		search = strings.TrimSpace(req.Domain)
+	}
+	if search == "" {
+		h.writeError(w, http.StatusBadRequest, "missing_search", "search is required: a domain, company name or filing licence number", nil)
 		return
 	}
 
-	if err := icp.ValidateDomain(req.Domain); err != nil {
-		h.writeError(w, http.StatusBadRequest, "invalid_domain", err.Error(), nil)
-		return
-	}
-
-	ctx := r.Context()
-	result, err := h.icpClient.Query(ctx, req.Domain)
+	result, err := h.icpClient.Search(r.Context(), search, req.Types, req.Page, req.PageSize)
 	if err != nil {
-		h.writeError(w, http.StatusInternalServerError, "icp_query_failed", "ICP query failed", nil)
+		var invalid *icp.InvalidInputError
+		if errors.As(err, &invalid) {
+			h.writeError(w, http.StatusBadRequest, "invalid_request", err.Error(), nil)
+			return
+		}
+		// 上游不可用（未启动、验证码拦住、超时）都在这里，原样带上原因，
+		// 否则调用方只能看到"查询失败"四个字。
+		h.writeError(w, http.StatusBadGateway, "icp_query_failed", err.Error(), nil)
 		return
 	}
 

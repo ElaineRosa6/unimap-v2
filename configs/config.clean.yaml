@@ -1,4 +1,5 @@
-# UniMap Configuration
+# UniMap 最小可用配置
+# 只有 engines / web / persistence 三组会被读取；其余键已随对应模块移除。
 
 engines:
   quake:
@@ -7,6 +8,11 @@ engines:
     base_url: "https://quake.360.net/api"
     qps: 5
     timeout: 30
+    # cookies: 浏览器登录态导出的 Cookie，仅在 api_key 为空时使用
+    # cookies:
+    #   - name: "session"
+    #     value: ""
+    #     domain: ".quake.360.net"
   zoomeye:
     enabled: false
     api_key: ""
@@ -35,43 +41,13 @@ engines:
     qps: 1
     timeout: 30
 
-system:
-  max_concurrent: 10
-  cache_ttl: 3600
-  cache_max_size: 1000
-  cache_cleanup_interval: 300
-  retry_attempts: 3
-  user_agent: "UniMap-ICP-Hunter/1.0"
-
-log:
-  level: "info"
-  encoding: "console"
-  file: ""
-
-screenshot:
-  enabled: false
-  engine: "cdp"
-  mode: "cdp"
-  base_dir: "./screenshots"
-  chrome_path: ""
-  proxy_server: ""
-  headless: true
-  timeout: 30
-  window_width: 1920
-  window_height: 1080
-  wait_time: 2
-  auto_capture:
-    enabled: false
-    capture_search_results: false
-    capture_targets: false
-
 web:
   port: 8449
-  bind_address: "0.0.0.0"
+  bind_address: "127.0.0.1"
   cors:
-    allowed_origins: ["*"]
-    allowed_methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
-    allowed_headers: ["Content-Type", "Authorization", "X-Admin-Token", "X-Requested-With", "X-WebSocket-Token"]
+    allowed_origins: ["http://localhost:8449", "http://127.0.0.1:8449"]
+    allowed_methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+    allowed_headers: ["Content-Type", "Authorization", "X-Requested-With", "X-WebSocket-Token"]
     exposed_headers: []
     allow_credentials: false
     max_age: 600
@@ -82,70 +58,11 @@ web:
   request_limits:
     max_body_bytes: 10485760
     max_multipart_memory_bytes: 10485760
+  # 鉴权只有 API Key 一种方式，见 internal/auth。
   auth:
-    enabled: true
-    admin_token: ""
-    username: ""
+    api_key_store: "./data/api_keys.json"
     credential_store: "./data/engine_credentials.enc"
     credential_key_file: "./data/engine_credentials.key"
-    password_hash: ""
-    api_key_store: "./data/api_keys.json"
-
-network:
-  proxy_pool:
-    enabled: false
-    strategy: "round_robin"
-    proxies: []
-    failure_threshold: 3
-    cooldown_seconds: 30
-    allow_direct_fallback: true
-
-distributed:
-  enabled: false
-  heartbeat_timeout_seconds: 30
-  max_reassign_attempts: 1
-  admin_token: ""
-  node_auth_tokens: {}
-  scheduler:
-    strategy: "health_load"
-
-alerting:
-  webhook:
-    enabled: false
-    url: ""
-    auth_token: ""
-  error_alerting:
-    enabled: false
-    threshold: 10
-    window_seconds: 60
-
-backup:
-  enabled: false
-  output_dir: "./backups"
-  prefix: "unimap-backup"
-  max_backups: 5
-  sources: ["./data"]
-
-scheduler:
-  enabled: true
-  max_history: 500
-
-cache:
-  backend: "memory"
-  redis:
-    addr: "127.0.0.1:6379"
-    password: ""
-    db: 0
-    prefix: "unimap:"
-    pool_size: 10
-    min_idle_conns: 2
-    max_retries: 3
-    dial_timeout: 5000
-    read_timeout: 3000
-    write_timeout: 3000
-    pool_timeout: 4000
-    conn_max_lifetime: 0
-    conn_max_idle_time: 300000
 
 persistence:
   enabled: true

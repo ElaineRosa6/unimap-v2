@@ -24,7 +24,6 @@ type Asset struct {
 	TimeGapDays   int                    `json:"time_gap_days"`
 	Verification  *Verification          `json:"verification,omitempty"`
 	Annotations   *Annotation            `json:"annotations,omitempty"`
-	Screenshot    *ScreenshotInfo        `json:"screenshot,omitempty"`
 	Extra         map[string]interface{} `json:"extra,omitempty"`
 }
 
@@ -43,6 +42,15 @@ type Verification struct {
 	ExpiresAt      time.Time `json:"expires_at"`
 }
 
+// GeoInfo contains geographic information
+type GeoInfo struct {
+	Country  string  `json:"country"`
+	Province string  `json:"province"`
+	City     string  `json:"city"`
+	Lat      float64 `json:"lat"`
+	Lon      float64 `json:"lon"`
+}
+
 // Annotation contains multi-dimensional asset annotations
 type Annotation struct {
 	IsExpired              bool     `json:"is_expired"`
@@ -56,47 +64,7 @@ type Annotation struct {
 	Tags                   []string `json:"tags,omitempty"`
 }
 
-// GeoInfo contains geographic information
-type GeoInfo struct {
-	Country  string  `json:"country"`
-	Province string  `json:"province"`
-	City     string  `json:"city"`
-	Lat      float64 `json:"lat"`
-	Lon      float64 `json:"lon"`
-}
 
-// ScreenshotInfo contains screenshot metadata
-type ScreenshotInfo struct {
-	Path       string    `json:"path"`
-	CapturedAt time.Time `json:"captured_at"`
-}
 
-// SearchRequest represents a v2.0 search query request
-type SearchRequest struct {
-	Query         string   `json:"query"`
-	Engines       []string `json:"engines"`
-	MaxAssets     int      `json:"max_assets"`
-	VerifyAlive   bool     `json:"verify_alive"`
-	CaptureScreen bool     `json:"capture_screenshot"`
-	Channel       string   `json:"channel"` // "api", "browser", "both"
-}
 
-// SearchResult represents a v2.0 search query response
-type SearchResult struct {
-	Assets        []*Asset           `json:"assets"`
-	Total         int                `json:"total"`
-	Duplicates    int                `json:"duplicates"`
-	Stats         *SearchStats       `json:"stats"`
-	QuotaConsumed map[string]float64 `json:"quota_consumed"`
-	Error         string             `json:"error,omitempty"`
-}
 
-// SearchStats contains search execution statistics
-type SearchStats struct {
-	EnginesUsed   []string      `json:"engines_used"`
-	Channel       string        `json:"channel"`
-	ExecutionTime time.Duration `json:"execution_time"`
-	VerifiedCount int           `json:"verified_count"`
-	AliveCount    int           `json:"alive_count"`
-	DeadCount     int           `json:"dead_count"`
-}

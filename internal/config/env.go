@@ -25,35 +25,13 @@ func (m *Manager) resolveEnv(config *Config) {
 	config.Engines.Fofa.BaseURL = m.ResolveEnv(config.Engines.Fofa.BaseURL)
 	config.Engines.Fofa.WebURL = m.ResolveEnv(config.Engines.Fofa.WebURL)
 
-	// 解析系统配置
-	config.System.UserAgent = m.ResolveEnv(config.System.UserAgent)
+	config.ICP.BaseURL = m.ResolveEnv(config.ICP.BaseURL)
+	config.ICP.APIKey = m.ResolveEnv(config.ICP.APIKey)
 
-	// 解析截图配置
-	config.Screenshot.ChromePath = m.ResolveEnv(config.Screenshot.ChromePath)
-	config.Screenshot.ProxyServer = m.ResolveEnv(config.Screenshot.ProxyServer)
-	config.Screenshot.ChromeUserDataDir = m.ResolveEnv(config.Screenshot.ChromeUserDataDir)
-	config.Screenshot.ChromeProfileDir = m.ResolveEnv(config.Screenshot.ChromeProfileDir)
-	config.Screenshot.ChromeRemoteDebugURL = m.ResolveEnv(config.Screenshot.ChromeRemoteDebugURL)
-	config.Screenshot.ChromeRemoteDebugAddress = m.ResolveEnv(config.Screenshot.ChromeRemoteDebugAddress)
-	config.Screenshot.Engine = m.ResolveEnv(config.Screenshot.Engine)
-	config.Screenshot.Mode = m.ResolveEnv(config.Screenshot.Mode)
-	config.Screenshot.Priority = m.ResolveEnv(config.Screenshot.Priority)
-	config.Screenshot.Extension.ListenAddr = m.ResolveEnv(config.Screenshot.Extension.ListenAddr)
-	for i := range config.Network.ProxyPool.Proxies {
-		config.Network.ProxyPool.Proxies[i] = m.ResolveEnv(config.Network.ProxyPool.Proxies[i])
-	}
-	config.Distributed.AdminToken = m.ResolveEnv(config.Distributed.AdminToken)
-	config.Web.Auth.AdminToken = m.ResolveEnv(config.Web.Auth.AdminToken)
 	config.Web.Auth.APIKeyStore = m.ResolveEnv(config.Web.Auth.APIKeyStore)
 	config.Web.Auth.CredentialStore = m.ResolveEnv(config.Web.Auth.CredentialStore)
 	config.Web.Auth.CredentialKeyFile = m.ResolveEnv(config.Web.Auth.CredentialKeyFile)
 	config.Persistence.Directory = m.ResolveEnv(config.Persistence.Directory)
-
-	// 解析缓存配置
-	config.Cache.Backend = m.ResolveEnv(config.Cache.Backend)
-	config.Cache.Redis.Addr = m.ResolveEnv(config.Cache.Redis.Addr)
-	config.Cache.Redis.Password = m.ResolveEnv(config.Cache.Redis.Password)
-	config.Cache.Redis.Prefix = m.ResolveEnv(config.Cache.Redis.Prefix)
 }
 
 // ResolveEnv 解析环境变量

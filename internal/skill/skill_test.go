@@ -23,39 +23,85 @@ func TestEngineSkillReturnsTypedAdapterMetadata(t *testing.T) {
 	assert.Equal(t, "fofa", info["name"])
 	assert.Equal(t, engine.EngineTypeBoth, info["type"])
 	assert.Equal(t, engine.AuthMethodAPIKey, info["auth_method"])
-	assert.NotEmpty(t, info["query_syntax"])
 	assert.Equal(t, true, info["enabled"])
 	rateLimit, ok := info["rate_limit"].(map[string]interface{})
 	require.True(t, ok)
 	assert.Equal(t, 5, rateLimit["qps"])
+
+	// get_engine_info 是 LLM 唯一能拿到语法的地方，必须把速查表整份交出去；
+	// 只给一句 "Supports: ..." 等于让模型自己猜运算符和字段名。
+	querySyntax, ok := info["query_syntax"].(engine.QuerySyntaxInfo)
+	require.True(t, ok, "query_syntax 应当是结构化速查表")
+	assert.NotEmpty(t, querySyntax.Operators)
+	assert.NotEmpty(t, querySyntax.FieldFormat)
+	assert.NotEmpty(t, querySyntax.Quoting)
+	assert.NotEmpty(t, querySyntax.ExampleSimple)
+	assert.NotEmpty(t, querySyntax.ExampleCombined)
+	assert.NotEmpty(t, querySyntax.ExampleComplex)
+	assert.NotEmpty(t, querySyntax.Notes)
+	assert.NotEmpty(t, info["supported_fields"])
+}
+
+// 模型要先知道"去哪查语法"才会去查。工具说明里不点名 get_engine_info，
+// 它就只会照训练里的印象写查询。
+func TestQuerySkillPointsAtTheEngineSyntaxReference(t *testing.T) {
+	querySkill := skill.NewQuerySkill(&queryServiceSpy{}, &quotaSpy{})
+	assert.Contains(t, querySkill.Description(), "get_engine_info",
+		"query_assets 的说明要指出语法速查表在哪")
+
+	schema := querySkill.GetSchema()
+	assert.Contains(t, schema.Description, "get_engine_info")
+
+	parameters := make(map[string]skill.ParameterSchema, len(schema.Parameters))
+	for _, parameter := range schema.Parameters {
+		parameters[parameter.Name] = parameter
+	}
+	assert.Contains(t, parameters["queries"].Description, "get_engine_info")
+	assert.Contains(t, parameters["query"].Description, "get_engine_info")
+
+	// engines 的取值列表要写全，漏掉的引擎等于告诉模型它不存在。
+	engines := parameters["engines"].Description
+	for _, name := range []string{"fofa", "hunter", "quake", "zoomeye", "shodan"} {
+		assert.Contains(t, engines, name)
+	}
 }
 
 type queryServiceSpy struct {
-	legacyCalls  int
-	nativeCalls  int
-	nativeQuery  map[string]string
-	resolved     []string
-	legacyQuery  string
-	legacyEngine []string
+	nativeCalls int
+	nativeQuery map[string]string
+	nativeOpts  skill.QueryOptions
+	resolved    []string
+	// resolveTo 模拟"当前只启用了这些引擎"；nil 表示不做过滤，原样返回请求的引擎。
+	resolveTo []string
 }
 
-func (s *queryServiceSpy) ExecuteQuery(_ context.Context, query string, engines []string, _ int) (interface{}, []string, map[string]int, error) {
-	s.legacyCalls++
-	s.legacyQuery = query
-	s.legacyEngine = append([]string(nil), engines...)
-	return []interface{}{"legacy-asset"}, nil, map[string]int{"legacy": 1}, nil
-}
-
-func (s *queryServiceSpy) ExecuteNativeQuery(_ context.Context, queries map[string]string, _ int) (interface{}, []string, map[string]int, error) {
+func (s *queryServiceSpy) ExecuteNativeQuery(_ context.Context, opts skill.QueryOptions) (interface{}, []string, map[string]int, error) {
 	s.nativeCalls++
-	s.nativeQuery = make(map[string]string, len(queries))
-	for name, query := range queries {
+	s.nativeOpts = opts
+	s.nativeQuery = make(map[string]string, len(opts.Queries))
+	for name, query := range opts.Queries {
 		s.nativeQuery[name] = query
 	}
 	return []interface{}{"native-asset"}, nil, map[string]int{"fofa": 1, "hunter": 1}, nil
 }
 
 func (s *queryServiceSpy) ResolveEngines(engines []string) []string {
+	// resolveTo 非 nil 时模拟真实适配器：不传引擎就返回全部已启用的引擎，
+	// 传了就把请求的引擎过滤到已启用的子集。
+	if s.resolveTo != nil {
+		if len(engines) == 0 {
+			return append([]string(nil), s.resolveTo...)
+		}
+		var resolved []string
+		for _, name := range engines {
+			for _, available := range s.resolveTo {
+				if name == available {
+					resolved = append(resolved, name)
+				}
+			}
+		}
+		return resolved
+	}
 	if len(engines) > 0 {
 		return append([]string(nil), engines...)
 	}
@@ -91,7 +137,6 @@ func TestQuerySkillNativeQueriesAreAuthoritative(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	assert.Equal(t, 0, queryService.legacyCalls)
 	assert.Equal(t, 1, queryService.nativeCalls)
 	assert.Equal(t, map[string]string{
 		"fofa":   "title=TARGET",
@@ -101,23 +146,44 @@ func TestQuerySkillNativeQueriesAreAuthoritative(t *testing.T) {
 	assert.Equal(t, 1, result.(map[string]interface{})["total"])
 }
 
+func TestQuerySkillForwardsExecutionOptions(t *testing.T) {
+	queryService := &queryServiceSpy{}
+	querySkill := skill.NewQuerySkill(queryService, nil)
+
+	_, err := querySkill.Execute(context.Background(), map[string]interface{}{
+		"queries":         map[string]interface{}{"fofa": "title=TARGET"},
+		"mode":            "aggressive",
+		"verify_alive":    true,
+		"min_reliability": 2,
+		"max_assets":      25,
+	})
+	require.NoError(t, err)
+
+	assert.Equal(t, skill.QueryOptions{
+		Queries:        map[string]string{"fofa": "title=TARGET"},
+		Mode:           "aggressive",
+		PageSize:       25,
+		VerifyAlive:    true,
+		MinReliability: 2,
+	}, queryService.nativeOpts)
+}
+
 func TestQuerySkillLegacyQueryAndMissingContract(t *testing.T) {
 	queryService := &queryServiceSpy{resolved: []string{"mock"}}
 	querySkill := skill.NewQuerySkill(queryService, nil)
 
 	_, err := querySkill.Execute(context.Background(), map[string]interface{}{"query": "port=443"})
 	require.NoError(t, err)
-	assert.Equal(t, 1, queryService.legacyCalls)
-	assert.Equal(t, "port=443", queryService.legacyQuery)
-	assert.Equal(t, []string{"mock"}, queryService.legacyEngine)
+	assert.Equal(t, 1, queryService.nativeCalls)
+	assert.Equal(t, map[string]string{"mock": "port=443"}, queryService.nativeQuery)
 
 	_, err = querySkill.Execute(context.Background(), map[string]interface{}{
 		"query":   "title=login",
 		"queries": map[string]interface{}{},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, 2, queryService.legacyCalls, "an empty native map falls back to the legacy query")
-	assert.Equal(t, "title=login", queryService.legacyQuery)
+	assert.Equal(t, 2, queryService.nativeCalls, "an empty native map falls back to the broadcast query")
+	assert.Equal(t, map[string]string{"mock": "title=login"}, queryService.nativeQuery)
 
 	_, err = querySkill.Execute(context.Background(), map[string]interface{}{
 		"queries": map[string]interface{}{},
@@ -176,4 +242,32 @@ func TestSkillRegistryAndDescriptorAreDeterministic(t *testing.T) {
 	queriesBranch := anyOf[1].(map[string]interface{})
 	assert.Equal(t, []interface{}{"queries"}, queriesBranch["required"])
 	assert.Equal(t, float64(1), queriesBranch["properties"].(map[string]interface{})["queries"].(map[string]interface{})["minProperties"])
+}
+
+func TestQuerySkillNamesUnavailableEngines(t *testing.T) {
+	queryService := &queryServiceSpy{resolveTo: []string{"fofa"}}
+	querySkill := skill.NewQuerySkill(queryService, &quotaSpy{})
+
+	_, err := querySkill.Execute(context.Background(), map[string]interface{}{
+		"query":   "title=TARGET",
+		"engines": []string{"hunter"},
+	})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "hunter", "错误里要指出请求的是哪个引擎")
+	assert.Contains(t, err.Error(), "fofa", "错误里要列出实际可用的引擎")
+	assert.Equal(t, 0, queryService.nativeCalls, "引擎不可用时不应发起查询")
+}
+
+func TestQuerySkillReportsWhenNoEngineIsEnabled(t *testing.T) {
+	queryService := &queryServiceSpy{resolveTo: []string{}}
+	querySkill := skill.NewQuerySkill(queryService, &quotaSpy{})
+
+	_, err := querySkill.Execute(context.Background(), map[string]interface{}{
+		"query": "title=TARGET",
+	})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "no engine", "一个引擎都没启用时要直接说清楚")
+	assert.Equal(t, 0, queryService.nativeCalls)
 }

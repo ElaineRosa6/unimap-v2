@@ -1,28 +1,18 @@
-#!/bin/bash
-
-# 启动脚本
-
-set -e
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-
-cd "$PROJECT_DIR"
-
-echo "=== UniMap 启动脚本 ==="
-
-echo "1. 启动服务"
-echo "启动中..."
-docker-compose up -d
-
-echo "2. 检查服务状态"
-echo "检查中..."
-docker-compose ps
-
-echo "3. 查看日志"
-echo "查看最近10条日志..."
-docker-compose logs --tail=10
-
-echo "=== 启动完成 ==="
-echo "服务已启动，访问地址: http://localhost:8080"
-echo "健康检查地址: http://localhost:8080/health"
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+if [[ "${1:-}" == --docker ]]; then
+    [[ $# == 1 ]] || { echo 'Docker mode uses docker-compose.yml; no local options accepted' >&2; exit 2; }
+    docker compose up -d
+    docker compose ps
+    echo 'Docker startup requested; health endpoint: http://localhost:8449/health'
+    exit 0
+fi
+config="${1:-configs/config.yaml}"
+if [[ $# == 0 && ! -f "$config" ]]; then config=configs/config.clean.yaml; fi
+[[ -f "$config" ]] || { echo "Config not found: $config" >&2; exit 1; }
+bash ./build.sh
+binary=./dist/unimap-web
+[[ "$(go env GOHOSTOS)" != windows ]] || binary+=.exe
+"$binary" -version
+exec "$binary" -config "$config" -port "${2:-0}"

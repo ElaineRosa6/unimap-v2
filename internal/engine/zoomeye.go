@@ -55,8 +55,6 @@ func NewZoomEyeAdapter(apiKey string) *ZoomEyeAdapter {
 			Name:       "zoomeye",
 			Type:       EngineTypeBoth,
 			AuthMethod: AuthMethodAPIKey,
-			QuerySyntax: `Supports: ip, port, service, os, app, device, type, city, country, timestamp, etc.
-Examples: ip:"1.2.3.4", port:80, service:http, app:"nginx", country:"CN"`,
 			RateLimit: RateLimitConfig{
 				QPS:               3,
 				RequestsPerMinute: 30,
@@ -111,17 +109,21 @@ func (z *ZoomEyeAdapter) Meta() EngineMeta {
 	return z.meta
 }
 
+// Capabilities 返回该引擎的能力与语法速查表，逐条对照仓库内 2026-08-10 版的
+// 《ZoomEye查询语法及API文档》写成；官方平台语法会变，改这里之前先复核该文档。
 func (z *ZoomEyeAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
 		Name: "ZoomEye",
 		QuerySyntax: QuerySyntaxInfo{
-			Operators:       `ip, port, service, os, app, device, type, city, country, timestamp, hostname, vul, after, before`,
-			FieldFormat:     `field:value or field:"value"`,
-			ExampleSimple:   `app:"nginx"`,
-			ExampleCombined: `app:"nginx" && country:CN && port:80`,
-			Notes:           "ZoomEye uses custom syntax, supports logical operators (AND, OR), wildcards, and date ranges",
+			Operators:       `= (包含)  == (精确且区分大小写)  != (排除)  && (AND)  || (OR)  () (分组)  * (通配)`,
+			FieldFormat:     `field="value"`,
+			Quoting:         `字符串加双引号（单引号也行）：title="knownsec"；country="CN" 这类代码值同样加引号`,
+			ExampleSimple:   `title="knownsec"`,
+			ExampleCombined: `service="ssh" && country="CN" && port=80`,
+			ExampleComplex:  `(port=80 || port=443) && country="JP" && subdivisions!="beijing"`,
+			Notes:           `v2 已弃用 v1 的 field:"value" 冒号写法和 +/- 前缀，改成 field="value" 加 && / || / !=。= 是包含匹配，== 才严格精确且区分大小写，* 是模糊通配（title="google*"）。subdivisions 是省/州，organization 是 org 的别名，cidr="52.2.254.36/24" 查网段，ip= 支持 IPv6，icp.number / icp.name 查备案，ssl.cert.* 查证书。after= / before= 必须和其他条件一起用。`,
 		},
-		SupportedFields: []string{"ip", "port", "service", "os", "app", "device", "type", "city", "country", "timestamp", "hostname", "banner", "vuln"},
+		SupportedFields: []string{"ip", "cidr", "port", "hostname", "domain", "org", "organization", "isp", "asn", "country", "subdivisions", "city", "title", "banner", "http.header", "http.header.server", "http.header.version", "http.header.status_code", "http.body", "http.body_hash", "app", "service", "device", "os", "product", "protocol", "industry", "is_honeypot", "icp.number", "icp.name", "ssl.cert.subject.cn", "ssl.cert.issuer.cn", "ssl.cert.fingerprint", "iconhash", "filehash", "after", "before"},
 		Strengths:       []string{"漏洞数据关联", "Web应用指纹", "IoT设备搜索", "历史数据查询"},
 		RateLimit:       z.meta.RateLimit,
 		CostModel:       z.meta.CostModel,

@@ -1,4 +1,6 @@
 # Binaries
+/dist/
+/.local/
 *.exe
 *.exe~
 *.dll
@@ -23,7 +25,7 @@ screenshots/*.png
 screenshots/*.jpg
 
 # Results
-results/*.json
+results/
 
 # Env files
 .env

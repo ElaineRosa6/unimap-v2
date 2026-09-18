@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ElaineRosa6/unimap-v2/internal/appversion"
 	"github.com/ElaineRosa6/unimap-v2/internal/auth"
 	"github.com/ElaineRosa6/unimap-v2/internal/config"
 	"github.com/ElaineRosa6/unimap-v2/internal/credentials"
@@ -27,7 +28,6 @@ type Server struct {
 	port              int
 	httpServer        *http.Server
 	config            *config.Config
-	configManager     *config.Manager
 	v2QueryService    *service.V2QueryService
 	apiAuth           *auth.AuthMiddleware
 	apiKeyManager     *auth.APIKeyManager
@@ -43,7 +43,7 @@ type Server struct {
 }
 
 // NewServer 创建 HTTP 服务器
-func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Server, error) {
+func NewServer(port int, cfg *config.Config) (*Server, error) {
 	apiKeyStore := cfg.Web.Auth.APIKeyStore
 	if apiKeyStore == "" {
 		apiKeyStore = config.DefaultAPIKeyStorePath
@@ -58,10 +58,11 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 
 	// 初始化 ICP 查询客户端
 	icpClient := icp.NewClient(icp.Config{
-		Enabled: cfg.ICP.Enabled,
-		APIURL:  cfg.ICP.APIURL,
-		APIKey:  cfg.ICP.APIKey,
-		Timeout: cfg.ICP.Timeout,
+		Enabled:     cfg.ICP.Enabled,
+		BaseURL:     cfg.ICP.BaseURL,
+		APIKey:      cfg.ICP.APIKey,
+		Timeout:     cfg.ICP.Timeout,
+		DefaultType: cfg.ICP.DefaultType,
 	})
 
 	pdTools := buildPDToolsManager(cfg)
@@ -82,7 +83,7 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 	}
 
 	// 初始化 Skill API Server
-	skillRegistry := skillruntime.BuildSkillRegistry(v2QueryService, engineRegistry)
+	skillRegistry := skillruntime.BuildSkillRegistry(v2QueryService, engineRegistry, icpClient)
 	skillAPI := skill.NewSkillAPIServer(skillRegistry)
 	skillAPI.RegisterRoutes()
 	mcpHandler := mcpserver.NewHandler(skillRegistry)
@@ -93,7 +94,6 @@ func NewServer(port int, cfg *config.Config, cfgManager *config.Manager) (*Serve
 	srv := &Server{
 		port:              port,
 		config:            cfg,
-		configManager:     cfgManager,
 		v2QueryService:    v2QueryService,
 		skillAPI:          skillAPI,
 		mcpHandler:        mcpHandler,
@@ -299,6 +299,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"status":  "ok",
 		"time":    time.Now().UTC().Format(time.RFC3339),
 		"version": s.GetVersion(),
+		"build":   appversion.Current(),
 		"uptime":  s.GetUptime().Seconds(),
 		"engines": engineStatus,
 		"icp":     icpStatus,
@@ -314,7 +315,7 @@ func writeJSON(w http.ResponseWriter, status int, v interface{}) {
 
 // GetVersion 获取服务器版本
 func (s *Server) GetVersion() string {
-	return "2.0.0"
+	return appversion.Short()
 }
 
 // GetUptime 获取服务器运行时间

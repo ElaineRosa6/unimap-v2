@@ -87,4 +87,17 @@ func TestAPIAndSkillShareQueryContractAndCache(t *testing.T) {
 	nativeBody := nativeResult.(map[string]interface{})
 	assert.Equal(t, 1, nativeBody["total"])
 	assert.Equal(t, int32(1), atomic.LoadInt32(&adapter.calls), "native Skill queries must converge on the same facade cache")
+
+	// The Skill result is what an LLM reads, so the server-computed reliability
+	// must survive serialization instead of being dropped on the way out.
+	assetsJSON, err := json.Marshal(nativeBody["assets"])
+	require.NoError(t, err)
+	var assets []map[string]interface{}
+	require.NoError(t, json.Unmarshal(assetsJSON, &assets))
+	require.Len(t, assets, 1)
+	assert.Equal(t, "192.0.2.10", assets[0]["ip"])
+	assert.Equal(t, "L0", assets[0]["reliability"])
+	assert.Equal(t, float64(1), assets[0]["source_count"])
+	assert.Equal(t, []interface{}{"mock"}, assets[0]["sources"])
+	assert.Equal(t, false, assets[0]["verified"])
 }

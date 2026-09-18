@@ -9,6 +9,8 @@
 *.swo
 
 # Build artifacts
+dist/
+.local/
 *.exe
 *.exe~
 *.dll

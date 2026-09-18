@@ -2,202 +2,356 @@ package icp
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sort"
+	"strings"
 	"testing"
 )
 
-func TestNewClient(t *testing.T) {
-	config := Config{
-		Enabled: true,
-		APIURL:  "https://api.example.com/icp",
-		APIKey:  "test_key",
-		Timeout: 30,
+const okBody = `{"code":200,"params":{"list":[
+  {"domain":"example.com","unitName":"示例科技有限公司","licence":"京ICP备00000000号","natureName":"企业"},
+  {"domain":"api.example.com","unitName":"示例科技有限公司","licence":"京ICP备00000000号-1"}
+],"total":2}}`
+
+// stubUpstream 起一个假的 ICP_Query 服务，并记录收到的请求。base_url 由它填，
+// 其余配置由调用方决定。
+func stubUpstream(t *testing.T, config Config, status int, body string) (*Client, *[]*http.Request) {
+	t.Helper()
+	requests := &[]*http.Request{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		*requests = append(*requests, r.Clone(r.Context()))
+		w.WriteHeader(status)
+		fmt.Fprint(w, body)
+	}))
+	t.Cleanup(server.Close)
+
+	config.BaseURL = server.URL
+	return NewClient(config), requests
+}
+
+// recordedPaths 是上游实际被请求的路径，按字典序排好——各类型是并发发出的，
+// 到达顺序不代表入参顺序，只有结果分组的顺序才有保证。
+func recordedPaths(requests []*http.Request) []string {
+	paths := make([]string, 0, len(requests))
+	for _, request := range requests {
+		paths = append(paths, request.URL.Path)
+	}
+	sort.Strings(paths)
+	return paths
+}
+
+func TestSearchBuildsUpstreamRequest(t *testing.T) {
+	client, requests := stubUpstream(t, Config{Enabled: true}, http.StatusOK, okBody)
+
+	result, err := client.Search(context.Background(), "example.com", []string{"web"}, 2, 5)
+	if err != nil {
+		t.Fatalf("Search returned error: %v", err)
 	}
 
-	client := NewClient(config)
-	if client == nil {
-		t.Fatal("NewClient returned nil")
+	if len(*requests) != 1 {
+		t.Fatalf("expected 1 upstream request, got %d", len(*requests))
 	}
-	if client.config.Enabled != true {
-		t.Error("Expected Enabled to be true")
+	got := (*requests)[0]
+	if got.Method != http.MethodGet {
+		t.Errorf("expected GET, got %s", got.Method)
 	}
-	if client.config.APIURL != "https://api.example.com/icp" {
-		t.Errorf("Expected APIURL 'https://api.example.com/icp', got '%s'", client.config.APIURL)
+	if got.URL.Path != "/query/web" {
+		t.Errorf("expected path /query/web, got %s", got.URL.Path)
+	}
+	query := got.URL.Query()
+	if query.Get("search") != "example.com" {
+		t.Errorf("expected search=example.com, got %q", query.Get("search"))
+	}
+	if query.Get("pageNum") != "2" || query.Get("pageSize") != "5" {
+		t.Errorf("expected pageNum=2&pageSize=5, got pageNum=%s&pageSize=%s", query.Get("pageNum"), query.Get("pageSize"))
+	}
+
+	if result.Search != "example.com" || result.Page != 2 || result.PageSize != 5 {
+		t.Errorf("unexpected echo of request: %+v", result)
+	}
+	if result.Total != 2 || len(result.Groups) != 1 {
+		t.Fatalf("expected 1 group with 2 records, got %d groups total %d", len(result.Groups), result.Total)
+	}
+	group := result.Groups[0]
+	if group.Type != "web" || group.Label != "网站备案" || group.Error != "" {
+		t.Errorf("unexpected group metadata: %+v", group)
+	}
+	if len(group.Results) != 2 || group.Results[0].UnitName != "示例科技有限公司" {
+		t.Errorf("unexpected records: %+v", group.Results)
 	}
 }
 
-func TestNewClientDefaultTimeout(t *testing.T) {
-	config := Config{
-		Enabled: true,
-		APIURL:  "https://api.example.com/icp",
+func TestSearchSendsAPIKeyOnlyWhenConfigured(t *testing.T) {
+	plain, requests := stubUpstream(t, Config{Enabled: true}, http.StatusOK, okBody)
+	if _, err := plain.Search(context.Background(), "example.com", nil, 0, 0); err != nil {
+		t.Fatalf("Search returned error: %v", err)
+	}
+	if key := (*requests)[0].Header.Get("X-ICP-API-Key"); key != "" {
+		t.Errorf("expected no API key header, got %q", key)
 	}
 
-	client := NewClient(config)
-	if client.httpClient.Timeout != 30*1000000000 { // 30 seconds in nanoseconds
-		t.Errorf("Expected default timeout 30s, got %v", client.httpClient.Timeout)
+	authed, authedRequests := stubUpstream(t, Config{Enabled: true, APIKey: "secret"}, http.StatusOK, okBody)
+	if _, err := authed.Search(context.Background(), "example.com", nil, 0, 0); err != nil {
+		t.Fatalf("Search returned error: %v", err)
+	}
+	if key := (*authedRequests)[0].Header.Get("X-ICP-API-Key"); key != "secret" {
+		t.Errorf("expected API key header, got %q", key)
 	}
 }
 
-func TestIsEnabled(t *testing.T) {
-	tests := []struct {
-		name     string
-		config   Config
-		expected bool
+func TestSearchUsesConfiguredDefaultTypeAndPaging(t *testing.T) {
+	client, requests := stubUpstream(t, Config{Enabled: true, DefaultType: "app"}, http.StatusOK, okBody)
+
+	result, err := client.Search(context.Background(), "example.com", nil, 0, 0)
+	if err != nil {
+		t.Fatalf("Search returned error: %v", err)
+	}
+
+	if got := (*requests)[0].URL.Path; got != "/query/app" {
+		t.Errorf("expected default type app, got %s", got)
+	}
+	query := (*requests)[0].URL.Query()
+	if query.Get("pageNum") != "1" || query.Get("pageSize") != fmt.Sprint(DefaultPageSize) {
+		t.Errorf("expected pageNum=1&pageSize=%d, got %s/%s", DefaultPageSize, query.Get("pageNum"), query.Get("pageSize"))
+	}
+	if result.Page != 1 || result.PageSize != DefaultPageSize {
+		t.Errorf("unexpected paging echo: %+v", result)
+	}
+}
+
+func TestSearchDefaultsToWebsiteType(t *testing.T) {
+	client, requests := stubUpstream(t, Config{Enabled: true}, http.StatusOK, okBody)
+
+	if _, err := client.Search(context.Background(), "example.com", nil, 0, 0); err != nil {
+		t.Fatalf("Search returned error: %v", err)
+	}
+	if got := (*requests)[0].URL.Path; got != "/query/web" {
+		t.Errorf("expected unset default_type to fall back to web, got %s", got)
+	}
+}
+
+func TestSearchCapsPageSize(t *testing.T) {
+	client, requests := stubUpstream(t, Config{Enabled: true}, http.StatusOK, okBody)
+
+	result, err := client.Search(context.Background(), "example.com", []string{"web"}, 1, MaxPageSize+50)
+	if err != nil {
+		t.Fatalf("Search returned error: %v", err)
+	}
+	if got := (*requests)[0].URL.Query().Get("pageSize"); got != fmt.Sprint(MaxPageSize) {
+		t.Errorf("expected pageSize capped at %d, got %s", MaxPageSize, got)
+	}
+	if result.PageSize != MaxPageSize {
+		t.Errorf("expected echoed page size capped at %d, got %d", MaxPageSize, result.PageSize)
+	}
+}
+
+func TestSearchDeduplicatesTypesPreservingOrder(t *testing.T) {
+	client, requests := stubUpstream(t, Config{Enabled: true}, http.StatusOK, okBody)
+
+	result, err := client.Search(context.Background(), "腾讯", []string{"app", "web", "app", " "}, 1, 1)
+	if err != nil {
+		t.Fatalf("Search returned error: %v", err)
+	}
+
+	if got := strings.Join(recordedPaths(*requests), ","); got != "/query/app,/query/web" {
+		t.Errorf("expected each type queried once, got %s", got)
+	}
+	if len(result.Groups) != 2 || result.Groups[0].Type != "app" || result.Groups[1].Type != "web" {
+		t.Errorf("expected groups in request order, got %+v", result.Groups)
+	}
+}
+
+func TestSearchIsolatesPerTypeFailures(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/bweb") {
+			fmt.Fprint(w, `{"code":500,"message":"验证码识别失败"}`)
+			return
+		}
+		fmt.Fprint(w, okBody)
+	}))
+	defer server.Close()
+
+	result, err := NewClient(Config{Enabled: true, BaseURL: server.URL}).
+		Search(context.Background(), "example.com", []string{"web", "bweb"}, 1, 1)
+	if err != nil {
+		t.Fatalf("a single failing type must not fail the whole query: %v", err)
+	}
+
+	if result.Groups[0].Error != "" {
+		t.Errorf("web should have succeeded, got error %q", result.Groups[0].Error)
+	}
+	if !strings.Contains(result.Groups[1].Error, "验证码识别失败") {
+		t.Errorf("expected upstream reason on the failing type, got %q", result.Groups[1].Error)
+	}
+	if result.Groups[1].Results == nil {
+		t.Error("a failing type must still carry an empty results array, not null")
+	}
+	// 失败的类型不计入总数：total 是"查到多少条备案"，不是"问了多少次"。
+	if result.Total != 2 {
+		t.Errorf("expected total to count only successful types, got %d", result.Total)
+	}
+}
+
+// 上游的每一种故障都落在对应类型的 Error 上，而不是让整次查询失败——
+// 八种类型里通常只有一两种能命中，一个类型报错不该丢掉另外几个的结果。
+func TestSearchReportsUpstreamErrorsPerType(t *testing.T) {
+	cases := []struct {
+		name    string
+		status  int
+		body    string
+		wantSub string
 	}{
-		{
-			name: "enabled with url",
-			config: Config{
-				Enabled: true,
-				APIURL:  "https://api.example.com/icp",
-			},
-			expected: true,
-		},
-		{
-			name: "disabled",
-			config: Config{
-				Enabled: false,
-				APIURL:  "https://api.example.com/icp",
-			},
-			expected: false,
-		},
-		{
-			name: "enabled without url",
-			config: Config{
-				Enabled: true,
-				APIURL:  "",
-			},
-			expected: false,
-		},
+		{"http error status", http.StatusServiceUnavailable, "service down", "HTTP 503"},
+		{"code 101 with msg", http.StatusOK, `{"code":101,"msg":"请求参数错误"}`, "请求参数错误"},
+		{"code 102 unknown type", http.StatusOK, `{"code":102,"msg":"不是支持的查询类型"}`, "不是支持的查询类型"},
+		{"code without message falls back to body", http.StatusOK, `{"code":500}`, `{"code":500}`},
+		{"non-json body", http.StatusOK, "<html>502 Bad Gateway</html>", "decode ICP response failed"},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			client := NewClient(tt.config)
-			if client.IsEnabled() != tt.expected {
-				t.Errorf("Expected IsEnabled() to return %v", tt.expected)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, _ := stubUpstream(t, Config{Enabled: true}, tc.status, tc.body)
+
+			result, err := client.Search(context.Background(), "example.com", []string{"web"}, 1, 1)
+			if err != nil {
+				t.Fatalf("upstream failure must be reported per type, got call error: %v", err)
+			}
+			if !strings.Contains(result.Groups[0].Error, tc.wantSub) {
+				t.Errorf("expected group error to mention %q, got %q", tc.wantSub, result.Groups[0].Error)
 			}
 		})
 	}
 }
 
-func TestQueryDisabled(t *testing.T) {
-	config := Config{
-		Enabled: false,
-		APIURL:  "https://api.example.com/icp",
+func TestSearchAcceptsLegacyTopLevelList(t *testing.T) {
+	client, _ := stubUpstream(t, Config{Enabled: true}, http.StatusOK, `{"code":200,"list":[{"domain":"example.com"}],"total":1}`)
+
+	result, err := client.Search(context.Background(), "example.com", []string{"web"}, 1, 1)
+	if err != nil {
+		t.Fatalf("Search returned error: %v", err)
 	}
-
-	client := NewClient(config)
-	ctx := context.Background()
-
-	_, err := client.Query(ctx, "example.com")
-	if err == nil {
-		t.Error("Expected error for disabled client")
+	if result.Total != 1 || result.Groups[0].Results[0].Domain != "example.com" {
+		t.Errorf("legacy top-level list was not read: %+v", result)
 	}
 }
 
-func TestQuerySuccess(t *testing.T) {
-	// 创建测试服务器
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// 验证请求
-		if r.Method != "GET" {
-			t.Errorf("Expected GET method, got %s", r.Method)
-		}
+// 参数问题与上游故障是两回事：参数错是调用方改一下就能成功的，必须在发出
+// 任何请求之前就报出来，并且可以被 errors.As 认出来。
+func TestSearchRejectsInvalidInput(t *testing.T) {
+	client, requests := stubUpstream(t, Config{Enabled: true}, http.StatusOK, okBody)
 
-		domain := r.URL.Query().Get("domain")
-		if domain != "example.com" {
-			t.Errorf("Expected domain 'example.com', got '%s'", domain)
-		}
-
-		// 返回响应
-		response := QueryResponse{
-			Domain:      "example.com",
-			ICPNumber:   "京ICP备12345678号",
-			CompanyName: "Example Inc.",
-			Status:      "active",
-		}
-
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(response)
-	}))
-	defer server.Close()
-
-	config := Config{
-		Enabled: true,
-		APIURL:  server.URL,
+	cases := []struct {
+		name    string
+		keyword string
+		types   []string
+		wantSub string
+	}{
+		{"blank keyword", "   ", nil, "search keyword is required"},
+		{"overlong keyword", strings.Repeat("a", MaxKeywordLength+1), nil, "characters or fewer"},
+		{"unknown type", "example.com", []string{"nope"}, `invalid ICP query type "nope"`},
 	}
 
-	client := NewClient(config)
-	ctx := context.Background()
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			before := len(*requests)
 
-	result, err := client.Query(ctx, "example.com")
-	if err != nil {
-		t.Fatalf("Query failed: %v", err)
-	}
+			result, err := client.Search(context.Background(), tc.keyword, tc.types, 1, 1)
 
-	if result.Domain != "example.com" {
-		t.Errorf("Expected domain 'example.com', got '%s'", result.Domain)
-	}
-	if result.ICPNumber != "京ICP备12345678号" {
-		t.Errorf("Expected ICPNumber '京ICP备12345678号', got '%s'", result.ICPNumber)
+			var invalid *InvalidInputError
+			if !errors.As(err, &invalid) {
+				t.Fatalf("expected InvalidInputError, got %v", err)
+			}
+			if !strings.Contains(err.Error(), tc.wantSub) {
+				t.Errorf("expected %q, got %q", tc.wantSub, err.Error())
+			}
+			if result != nil {
+				t.Error("expected no result")
+			}
+			if len(*requests) != before {
+				t.Error("invalid input must be rejected before calling the upstream")
+			}
+		})
 	}
 }
 
-func TestQueryWithAPIKey(t *testing.T) {
-	// 创建测试服务器
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// 验证认证头
-		auth := r.Header.Get("Authorization")
-		if auth != "Bearer test_api_key" {
-			t.Errorf("Expected Authorization 'Bearer test_api_key', got '%s'", auth)
-		}
+func TestSearchWithoutUpstream(t *testing.T) {
+	result, err := NewClient(Config{}).Search(context.Background(), "example.com", nil, 1, 1)
 
-		// 返回响应
-		response := QueryResponse{
-			Domain: "example.com",
-			Status: "active",
-		}
-
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(response)
-	}))
-	defer server.Close()
-
-	config := Config{
-		Enabled: true,
-		APIURL:  server.URL,
-		APIKey:  "test_api_key",
+	if !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("expected ErrNotConfigured, got %v", err)
 	}
-
-	client := NewClient(config)
-	ctx := context.Background()
-
-	_, err := client.Query(ctx, "example.com")
-	if err != nil {
-		t.Fatalf("Query failed: %v", err)
+	if result != nil {
+		t.Error("expected no result")
 	}
 }
 
-func TestQueryServer(t *testing.T) {
-	// 创建测试服务器
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-	defer server.Close()
+func TestClientDisablesItselfWithoutBaseURL(t *testing.T) {
+	if client := NewClient(Config{Enabled: true}); client.IsEnabled() {
+		t.Error("enabled without base_url must not count as configured")
+	}
+	if client := NewClient(Config{BaseURL: "http://127.0.0.1:16181"}); client.IsEnabled() {
+		t.Error("base_url without the enabled switch must not count as configured")
+	}
+	// 末尾斜杠会让路径变成 //query/web，构造时就去掉。
+	if client := NewClient(Config{Enabled: true, BaseURL: "http://127.0.0.1:16181/"}); !client.IsEnabled() || client.baseURL != "http://127.0.0.1:16181" {
+		t.Errorf("expected trailing slash trimmed, got %q", client.baseURL)
+	}
+}
 
-	config := Config{
-		Enabled: true,
-		APIURL:  server.URL,
+func TestParseTypeNormalizes(t *testing.T) {
+	parsed, err := ParseType("  Web ")
+	if err != nil {
+		t.Fatalf("ParseType returned error: %v", err)
+	}
+	if parsed != TypeWeb {
+		t.Errorf("expected %s, got %s", TypeWeb, parsed)
+	}
+	if _, err := ParseType(" webx "); err == nil {
+		t.Error("expected an unknown type to be rejected")
+	}
+	if len(AllTypes()) != 8 {
+		t.Errorf("expected 8 types, got %d", len(AllTypes()))
+	}
+	for _, queryType := range AllTypes() {
+		if TypeLabel(queryType) == string(queryType) {
+			t.Errorf("type %s has no Chinese label", queryType)
+		}
+	}
+}
+
+func TestErrorSnippetCollapsesAndTruncates(t *testing.T) {
+	if got := errorSnippet("  a\n\tb  "); got != "a b" {
+		t.Errorf("expected collapsed whitespace, got %q", got)
+	}
+	if got := errorSnippet("   "); got != "(empty response)" {
+		t.Errorf("expected empty marker, got %q", got)
+	}
+	long := errorSnippet(strings.Repeat("x", errorSnippetLimit+50))
+	if len(long) != errorSnippetLimit+len("…") || !strings.HasSuffix(long, "…") {
+		t.Errorf("expected truncation to %d bytes plus ellipsis, got %d bytes", errorSnippetLimit, len(long))
+	}
+}
+
+// 上游对错误文案分别用 msg 和 message，验证码失败时还常两个都为空。
+func TestSearchResponseErrorText(t *testing.T) {
+	response := searchResponse{Msg: "  来自 msg  "}
+	if got := response.errorText("body"); got != "来自 msg" {
+		t.Errorf("expected msg to win, got %q", got)
 	}
 
-	client := NewClient(config)
-	ctx := context.Background()
+	response = searchResponse{Message: "来自 message"}
+	if got := response.errorText("body"); got != "来自 message" {
+		t.Errorf("expected message to be used when msg is empty, got %q", got)
+	}
 
-	// 应该能够处理服务器错误
-	_, err := client.Query(ctx, "example.com")
-	// JSON 解析可能会失败，但不应该 panic
-	if err != nil {
-		t.Logf("Query returned error (expected): %v", err)
+	if got := (searchResponse{}).errorText("  raw body  "); got != "raw body" {
+		t.Errorf("expected body fallback, got %q", got)
+	}
+
+	if got := (searchResponse{}).errorText("   "); got != "(empty response)" {
+		t.Errorf("expected empty marker, got %q", got)
 	}
 }

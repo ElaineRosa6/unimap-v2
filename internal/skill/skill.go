@@ -2,11 +2,14 @@ package skill
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/executor"
 )
 
 type Skill interface {
@@ -66,9 +69,22 @@ type QuerySkill struct {
 	quotaManager QuotaManager
 }
 
+// QueryOptions carries the execution constraints the caller may select. The
+// engine-native queries stay the caller's responsibility.
+//
+// PageSize is the facade's per-engine page size and is the only result limit
+// carried here: the API's query path sets no separate asset cap, and inventing
+// one for Skills would give an identical query a different facade cache key.
+type QueryOptions struct {
+	Queries        map[string]string
+	Mode           string
+	PageSize       int
+	VerifyAlive    bool
+	MinReliability int
+}
+
 type QueryService interface {
-	ExecuteQuery(context.Context, string, []string, int) (interface{}, []string, map[string]int, error)
-	ExecuteNativeQuery(context.Context, map[string]string, int) (interface{}, []string, map[string]int, error)
+	ExecuteNativeQuery(context.Context, QueryOptions) (interface{}, []string, map[string]int, error)
 	ResolveEngines(engines []string) []string
 }
 
@@ -89,7 +105,7 @@ func (s *QuerySkill) Name() string {
 }
 
 func (s *QuerySkill) Description() string {
-	return "Execute asset discovery queries across multiple search engines"
+	return "Execute asset discovery queries across multiple search engines. Queries are engine-native and every engine spells them differently: call get_engine_info for each engine's operators, field names, quoting rules and examples"
 }
 
 func (s *QuerySkill) Version() string {
@@ -97,23 +113,39 @@ func (s *QuerySkill) Version() string {
 }
 
 func (s *QuerySkill) Execute(ctx context.Context, params map[string]interface{}) (interface{}, error) {
-	maxAssets := s.getInt(params, "max_assets", 1000)
-	nativeQueries, queriesProvided, err := s.getStringMap(params, "queries")
+	queries, err := s.resolveQueries(params)
 	if err != nil {
 		return nil, err
 	}
-	if queriesProvided && len(nativeQueries) > 0 {
-		engines := sortedQueryNames(nativeQueries)
-		allowed, reason := s.checkQuota(engines)
-		if !allowed {
-			return nil, ErrQuotaExceeded(reason)
-		}
 
-		assets, errors, engineStats, err := s.queryService.ExecuteNativeQuery(ctx, nativeQueries, maxAssets)
-		if err != nil {
-			return nil, err
-		}
-		return s.queryResult(assets, errors, engineStats), nil
+	engines := sortedQueryNames(queries)
+	allowed, reason := s.checkQuota(engines)
+	if !allowed {
+		return nil, ErrQuotaExceeded(reason)
+	}
+
+	maxAssets := s.getInt(params, "max_assets", 1000)
+	assets, errors, engineStats, err := s.queryService.ExecuteNativeQuery(ctx, QueryOptions{
+		Queries:        queries,
+		Mode:           s.getString(params, "mode", string(executor.ModePassive)),
+		PageSize:       maxAssets,
+		VerifyAlive:    s.getBool(params, "verify_alive", false),
+		MinReliability: s.getInt(params, "min_reliability", 0),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return s.queryResult(assets, errors, engineStats), nil
+}
+
+// resolveQueries accepts either explicit per-engine native queries or the
+// legacy single query broadcast to the resolved engines.
+func (s *QuerySkill) resolveQueries(params map[string]interface{}) (map[string]string, error) {
+	if nativeQueries, provided, err := s.getStringMap(params, "queries"); err != nil {
+		return nil, err
+	} else if provided && len(nativeQueries) > 0 {
+		return nativeQueries, nil
 	}
 
 	query, ok := params["query"].(string)
@@ -121,19 +153,19 @@ func (s *QuerySkill) Execute(ctx context.Context, params map[string]interface{})
 		return nil, ErrMissingParameter("query")
 	}
 
-	engines := s.queryService.ResolveEngines(s.getStringSlice(params, "engines"))
-
-	allowed, reason := s.checkQuota(engines)
-	if !allowed {
-		return nil, ErrQuotaExceeded(reason)
+	// 请求的引擎和实际启用的引擎是两回事：一个都没解析出来时必须说清楚是
+	// "引擎没启用"，而不是把空映射丢给 facade，让它回一句"没指定查询"。
+	requested := s.getStringSlice(params, "engines")
+	engines := s.queryService.ResolveEngines(requested)
+	if len(engines) == 0 {
+		return nil, ErrNoAvailableEngine(requested, s.queryService.ResolveEngines(nil))
 	}
 
-	assets, errors, engineStats, err := s.queryService.ExecuteQuery(ctx, query, engines, maxAssets)
-	if err != nil {
-		return nil, err
+	queries := make(map[string]string, len(engines))
+	for _, engine := range engines {
+		queries[engine] = query
 	}
-
-	return s.queryResult(assets, errors, engineStats), nil
+	return queries, nil
 }
 
 func (s *QuerySkill) queryResult(assets interface{}, errors []string, engineStats map[string]int) map[string]interface{} {
@@ -148,26 +180,26 @@ func (s *QuerySkill) queryResult(assets interface{}, errors []string, engineStat
 func (s *QuerySkill) GetSchema() SkillSchema {
 	return SkillSchema{
 		Name:        "query_assets",
-		Description: "Execute asset discovery queries across multiple search engines",
+		Description: "Execute asset discovery queries across multiple search engines. Queries are engine-native and every engine spells them differently: call get_engine_info for each engine's operators, field names, quoting rules and examples",
 		Parameters: []ParameterSchema{
 			{
 				Name:        "query",
 				Type:        "string",
-				Description: "Legacy query in engine-native syntax; used with optional engines",
+				Description: "Legacy query in engine-native syntax; used with optional engines. See get_engine_info for the syntax of the engine you target",
 				Required:    false,
 				MinLength:   1,
 			},
 			{
 				Name:                     "queries",
 				Type:                     "object",
-				Description:              "Map of engine names to engine-native queries; a non-empty map takes precedence over query",
+				Description:              "Map of engine names to engine-native queries; a non-empty map takes precedence over query. Each engine has its own syntax — call get_engine_info for the operators, field names and examples",
 				Required:                 false,
 				AdditionalPropertiesType: "string",
 			},
 			{
 				Name:        "engines",
 				Type:        "array",
-				Description: "List of engines to query (fofa, hunter, quake, zoomeye)",
+				Description: "List of engines to query (fofa, hunter, quake, zoomeye, shodan)",
 				Required:    false,
 				Default:     []string{"fofa"},
 				ItemsType:   "string",
@@ -175,14 +207,35 @@ func (s *QuerySkill) GetSchema() SkillSchema {
 			{
 				Name:        "max_assets",
 				Type:        "integer",
-				Description: "Maximum number of assets to return",
+				Description: "Maximum number of assets requested per engine",
 				Required:    false,
 				Default:     1000,
+			},
+			{
+				Name:        "mode",
+				Type:        "string",
+				Description: "Execution mode: passive (query only), active (quick port verify + annotation), aggressive (full verify + annotation + PDTools), stealth (first engine only, minimal footprint)",
+				Required:    false,
+				Default:     "passive",
+			},
+			{
+				Name:        "verify_alive",
+				Type:        "boolean",
+				Description: "Probe ports for liveness even in passive mode",
+				Required:    false,
+				Default:     false,
+			},
+			{
+				Name:        "min_reliability",
+				Type:        "integer",
+				Description: "Drop assets below this reliability level (0-3, where 3 is highest). Levels above 0 require verification: pair with verify_alive or an active/aggressive mode, otherwise unverified assets stay at L0 and are filtered out",
+				Required:    false,
+				Default:     0,
 			},
 		},
 		Returns: ReturnSchema{
 			Type:        "object",
-			Description: "Search results with assets and statistics",
+			Description: "Search results with per-asset reliability, verification and annotations, plus engine statistics",
 		},
 		RequiredAlternatives: []SchemaAlternative{
 			{Required: []string{"query"}},
@@ -269,6 +322,20 @@ func (s *QuerySkill) getInt(params map[string]interface{}, key string, defaultVa
 		return int(v)
 	}
 	if v, ok := params[key].(int); ok {
+		return v
+	}
+	return defaultVal
+}
+
+func (s *QuerySkill) getString(params map[string]interface{}, key string, defaultVal string) string {
+	if v, ok := params[key].(string); ok && v != "" {
+		return v
+	}
+	return defaultVal
+}
+
+func (s *QuerySkill) getBool(params map[string]interface{}, key string, defaultVal bool) bool {
+	if v, ok := params[key].(bool); ok {
 		return v
 	}
 	return defaultVal
@@ -392,7 +459,7 @@ func (s *EngineSkill) Name() string {
 }
 
 func (s *EngineSkill) Description() string {
-	return "Get information about search engine capabilities"
+	return "Get information about search engine capabilities: per-engine query syntax (operators, field format, quoting rules, examples), supported fields, rate limits and cost model. Call this before writing engine-native queries"
 }
 
 func (s *EngineSkill) Version() string {
@@ -427,11 +494,14 @@ func (s *EngineSkill) Execute(ctx context.Context, params map[string]interface{}
 
 func (s *EngineSkill) getAdapterInfo(adapter engine.EngineAdapter) map[string]interface{} {
 	meta := adapter.Meta()
+	capabilities := adapter.Capabilities()
 	return map[string]interface{}{
-		"name":         meta.Name,
-		"type":         meta.Type,
-		"auth_method":  meta.AuthMethod,
-		"query_syntax": meta.QuerySyntax,
+		"name":             meta.Name,
+		"type":             meta.Type,
+		"auth_method":      meta.AuthMethod,
+		"query_syntax":     capabilities.QuerySyntax,
+		"supported_fields": capabilities.SupportedFields,
+		"strengths":        capabilities.Strengths,
 		"rate_limit": map[string]interface{}{
 			"qps":                 meta.RateLimit.QPS,
 			"requests_per_minute": meta.RateLimit.RequestsPerMinute,
@@ -449,7 +519,7 @@ func (s *EngineSkill) getAdapterInfo(adapter engine.EngineAdapter) map[string]in
 func (s *EngineSkill) GetSchema() SkillSchema {
 	return SkillSchema{
 		Name:        "get_engine_info",
-		Description: "Get information about search engine capabilities",
+		Description: "Get information about search engine capabilities: per-engine query syntax (operators, field format, quoting rules, examples), supported fields, rate limits and cost model. Call this before writing engine-native queries",
 		Parameters: []ParameterSchema{
 			{
 				Name:        "engine",
@@ -460,7 +530,7 @@ func (s *EngineSkill) GetSchema() SkillSchema {
 		},
 		Returns: ReturnSchema{
 			Type:        "object",
-			Description: "Engine capabilities and configuration",
+			Description: "Engine capabilities, a query-syntax cheat sheet per engine, and configuration",
 		},
 	}
 }
@@ -538,6 +608,29 @@ func ErrInvalidParameter(name string) error {
 	return &SkillError{
 		Code:    "INVALID_PARAMETER",
 		Message: "invalid parameter: " + name,
+	}
+}
+
+// ErrNoAvailableEngine 表示请求的引擎没有任何一个处于启用状态。
+// requested 为空时说明调用方没有指定引擎，此时可用的引擎集合本身就是空的。
+func ErrNoAvailableEngine(requested, available []string) error {
+	if len(available) == 0 {
+		return &SkillError{
+			Code:    "NO_ENGINE_AVAILABLE",
+			Message: "no engine is enabled: enable at least one engine under 'engines' in the configuration and restart the service",
+		}
+	}
+	return &SkillError{
+		Code:    "NO_ENGINE_AVAILABLE",
+		Message: fmt.Sprintf("none of the requested engines are enabled: %s (available: %s)", strings.Join(requested, ", "), strings.Join(available, ", ")),
+	}
+}
+
+// ErrICPQueryFailed 包装 ICP 上游的失败原因，保留上游原文（含具体是哪种类型查不到、是否被验证码拦住）。
+func ErrICPQueryFailed(err error) error {
+	return &SkillError{
+		Code:    "ICP_QUERY_FAILED",
+		Message: "ICP query failed: " + err.Error(),
 	}
 }
 

@@ -82,8 +82,8 @@ HTTP API / Standard MCP / Skill REST compatibility / CLI
 
 ## 设计原则
 
-1. AI 负责查询智能，服务负责可验证执行。
+1. AI 负责查询智能，服务负责可验证执行。语法由调用方生成，所以服务必须先把语法交给它：`get_engine_info` 与 `/api/v2/capabilities` 同源发布每个引擎的运算符、字段写法、引号规则与三条示例，`query_assets` 的工具说明直接指向 `get_engine_info`。
 2. 所有查询入口共享同一 facade 与 Executor，不保留第二套生产执行器。
 3. 缓存、配额和持久化各执行一次，避免重复远端调用或重复扣额。
 4. 真实引擎按“非空通过、零结果通过、预期受限、未配置”记录，不把认证成功等同于搜索成功。
-5. 历史文档保留证据，但 README、API、本文和 `NEXT_STEPS_20260802.md` 是当前事实入口。
+5. 历史文档保留证据；README、API、本文和 `CURRENT_STATUS.md` 是当前事实入口，带日期的旧验收记录不代表当前在线状态。

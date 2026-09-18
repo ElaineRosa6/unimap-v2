@@ -1,6 +1,9 @@
 package processor
 
 import (
+	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
@@ -34,6 +37,35 @@ func (r ReliabilityLevel) String() string {
 	default:
 		return "L0"
 	}
+}
+
+// MarshalJSON renders the level in the documented L0-L3 form. Both HTTP search
+// endpoints already report the level through String(), so without this the
+// Skill and MCP surfaces would hand an LLM a bare integer for the same field.
+func (r ReliabilityLevel) MarshalJSON() ([]byte, error) {
+	return []byte(`"` + r.String() + `"`), nil
+}
+
+// UnmarshalJSON accepts the documented L0-L3 form and, so that snapshots
+// written before this format stay loadable, the numeric form.
+func (r *ReliabilityLevel) UnmarshalJSON(data []byte) error {
+	switch strings.ToUpper(strings.Trim(string(data), `"`)) {
+	case "L0":
+		*r = ReliabilityL0
+	case "L1":
+		*r = ReliabilityL1
+	case "L2":
+		*r = ReliabilityL2
+	case "L3":
+		*r = ReliabilityL3
+	default:
+		level, err := strconv.Atoi(strings.Trim(string(data), `"`))
+		if err != nil || level < int(ReliabilityL0) || level > int(ReliabilityL3) {
+			return fmt.Errorf("invalid reliability level: %s", data)
+		}
+		*r = ReliabilityLevel(level)
+	}
+	return nil
 }
 
 // ProcessedAsset represents an asset after processing with reliability information

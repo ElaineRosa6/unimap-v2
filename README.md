@@ -62,6 +62,21 @@ UniMap Skill 接收请求
 
 ## 快速开始
 
+Windows（PowerShell，从项目目录执行）：
+
+```powershell
+.\build.bat                         # 只构建 Web + CLI，输出到 dist
+.\dist\unimap-web.exe -version      # 查看提交、构建时间和未提交修改标记
+.\dist\unimap-cli.exe version
+pwsh -File .\scripts\start.ps1      # 增量构建后前台启动，避免误用旧程序
+```
+
+启动脚本优先使用 `configs/config.yaml`；文件不存在时使用禁用引擎的 `configs/config.clean.yaml`。
+配置真实引擎时，先复制 `configs/config.yaml.example` 为 `configs/config.yaml`，再填写自己的配置。
+默认端口为 `8449`；可用 `-Config <path> -Port <port>` 显式覆盖。`/health` 的 `build` 字段与命令行版本信息来自同一模块。
+
+Linux/macOS：
+
 ```bash
 # 1. 配置
 cp configs/config.yaml.example configs/config.yaml
@@ -83,32 +98,37 @@ engines:
         value: "xxx"
         domain: ".fofa.info"
 
-# 3. 构建运行
-go build -o unimap ./cmd/unimap-web
-./unimap
+# 3. 构建运行（另开终端执行后面的 CLI 命令）
+bash ./build.sh
+bash ./scripts/start.sh configs/config.yaml
 
 # 4. CLI 工具（可选）
-go build -o unimap-cli ./cmd/unimap-cli
-./unimap-cli engines                    # 查看引擎状态
-./unimap-cli tools                      # 检查 PDTools 安装
-./unimap-cli quota                      # 查看配额
-./unimap-cli -q 'title="login"' -e fofa --format json  # 直接查询
+./dist/unimap-cli engines                    # 查看引擎状态
+./dist/unimap-cli tools                      # 检查 PDTools 安装
+./dist/unimap-cli quota                      # 查看配额
+./dist/unimap-cli -q 'title="login"' -e fofa --format json  # 直接查询
 
 # 首次生成服务 API Key（UNIMAP_HMAC_SECRET_FILE 应指向持久文件）
-./unimap-cli apikey -permissions api:read,api:execute,api:write
+./dist/unimap-cli apikey -permissions api:read,api:execute,api:write
 ```
+
+跨平台构建：Windows 使用 `build.bat -All`，Linux/macOS 使用 `bash build.sh --all`。
+构建失败立即返回非零退出码；`dist/configs` 只复制示例配置，不打包本地 `config.yaml`。
+Docker 启动另用 `pwsh -File scripts/start.ps1 -Mode Docker` 或 `bash scripts/start.sh --docker`（需要 Docker Compose v2）。
 
 ## Skill 工具
 
-| 工具 | 说明 | 认证方式 |
+同一份工具表通过三条路径暴露：`POST /mcp`（标准 MCP Streamable HTTP，给 MCP 客户端）、
+`/skill/v1/*`（REST，给直接调用方）和 `/mcp/v1/*`（旧别名）。
+
+| 工具 | 说明 | 出现条件 |
 |------|------|----------|
-| search_assets | 搜索引擎查询 | API/Cookie |
-| query_icp | ICP 备案查询 | 自定义 API |
-| discover_subdomains | 子域名发现 | 无需认证 |
-| scan_ports | 端口扫描 | 无需认证 |
-| probe_http | HTTP 探测 | 无需认证 |
-| scan_vulns | 漏洞扫描 | 无需认证 |
-| run_workflow | 自动化工作流 | 混合 |
+| `query_assets` | 按引擎原生语法查询资产，返回带可靠性评分的处理结果 | 始终 |
+| `check_quota` | 查引擎的配额与认证状态 | 始终 |
+| `get_engine_info` | 引擎语法速查表：运算符、字段名、引号规则、组合示例 | 始终 |
+| `query_icp` | 工信部 ICP 备案查询，按域名/单位名/备案号查，八种类型分组返回 | 仅当配置了 `icp.enabled` 且有 `icp.base_url` |
+
+`query_icp` 与引擎同理：上游没配置就不注册这个工具，工具列表里不会出现一个必然报错的名字。
 
 ## 配置示例
 
@@ -123,7 +143,8 @@ engines:
 
   hunter:
     enabled: true
-    cookie_auth: true
+    # 认证方式优先级：api_key > cookies
+    api_key: ""
     cookies:
       - name: "hunter_token"
         value: "xxx"
@@ -144,7 +165,9 @@ proxy:
 
 共享统一资产模型（`UnifiedAsset`），独立演进。详见 [架构设计](docs/ARCHITECTURE.md)。
 
-## 当前状态（2026-08-02）
+## 能力概览
+
+当前工程状态与运行说明见 [项目状态](docs/CURRENT_STATUS.md)，按日期记录的改动见 [变更日志](docs/CHANGELOG.md)。下表描述已实现能力，不等同于当前账号或部署的在线验收。
 
 | 能力 | 状态 |
 |---|---|
@@ -154,12 +177,13 @@ proxy:
 | 资产验证 API（`POST /api/v2/verify`，真实 TCP/协议探测） | ✅ |
 | PDTools 工具链（aggressive 模式调 subfinder） | ✅ |
 | Skill API（/skill/v1/，API Key 鉴权） | ✅ |
+| Skill/MCP 查询可选择 `mode`、`verify_alive`、`min_reliability`，并返回每个资产的 `reliability`/`sources`/`verified`/`annotations` | ✅ |
 | 配额检查（额度耗尽自动跳过） | ✅ |
 | 代理支持（SetProxy 接口 + 5 引擎实现） | ✅ |
 | 结构化错误码（15 种 ErrorCode） | ✅ |
 | E2E 管线测试（mock FOFA，3 条路径） | ✅ |
 | CLI 工具（engines/tools/quota/直接查询） | ✅ |
-| Prometheus 指标（628 行，HTTP/引擎/缓存/调度） | ✅ |
+| Prometheus 指标 | ❌ 未接入（`internal/metrics` 无任何消费者，已按最小化原则移除） |
 | Docker 生产化（health check，非 root，alpine） | ✅ |
 | 结果持久化（权限受限 JSON 快照 + 保留策略） | ✅ |
 | 凭据加密存储、Cookie TTL 与适配器热更新 | ✅ |
@@ -175,9 +199,11 @@ proxy:
 ## 文档
 
 - [架构设计](docs/ARCHITECTURE.md)
+- [当前项目状态](docs/CURRENT_STATUS.md)
+- [变更日志](docs/CHANGELOG.md)
 - [API 参考](docs/API.md)
 - [真实引擎集成测试](docs/REAL_ENGINE_INTEGRATION.md)
-- [闭环清单与验收证据（2026-08-02）](docs/NEXT_STEPS_20260802.md)
+- [历史闭环清单与验收证据（2026-08-02）](docs/NEXT_STEPS_20260802.md)
 - [OpenAPI 3.1](docs/openapi.yaml)
 - 标准 MCP 端点：`/mcp`（需 `api:execute`）；Skill REST 端点：`/skill/v1/tools`、`/skill/v1/execute`
 - 兼容端点：`/mcp/v1/*`（旧版 Skill REST 映射）

@@ -15,17 +15,15 @@ import (
 
 type queryServiceSpy struct {
 	nativeQueries map[string]string
+	nativeOpts    skill.QueryOptions
 	gotContext    bool
 }
 
-func (s *queryServiceSpy) ExecuteQuery(_ context.Context, _ string, _ []string, _ int) (interface{}, []string, map[string]int, error) {
-	return []interface{}{"legacy"}, nil, map[string]int{"legacy": 1}, nil
-}
-
-func (s *queryServiceSpy) ExecuteNativeQuery(ctx context.Context, queries map[string]string, _ int) (interface{}, []string, map[string]int, error) {
+func (s *queryServiceSpy) ExecuteNativeQuery(ctx context.Context, opts skill.QueryOptions) (interface{}, []string, map[string]int, error) {
 	s.gotContext = ctx != nil
-	s.nativeQueries = make(map[string]string, len(queries))
-	for name, query := range queries {
+	s.nativeOpts = opts
+	s.nativeQueries = make(map[string]string, len(opts.Queries))
+	for name, query := range opts.Queries {
 		s.nativeQueries[name] = query
 	}
 	return []interface{}{"native"}, nil, map[string]int{"fofa": 1, "hunter": 1}, nil
@@ -70,6 +68,10 @@ func TestStreamableHTTPInitializesListsAndCallsSkills(t *testing.T) {
 	_, hasGlobalMinProperties := queries["minProperties"]
 	assert.False(t, hasGlobalMinProperties)
 	assert.Equal(t, "string", properties["engines"].(map[string]interface{})["items"].(map[string]interface{})["type"])
+	for _, name := range []string{"max_assets", "mode", "verify_alive", "min_reliability"} {
+		_, exposed := properties[name]
+		assert.True(t, exposed, "the schema published to MCP clients must expose %s", name)
+	}
 	anyOf := inputSchema["anyOf"].([]interface{})
 	assert.Len(t, anyOf, 2)
 	assert.Equal(t, float64(1), anyOf[1].(map[string]interface{})["properties"].(map[string]interface{})["queries"].(map[string]interface{})["minProperties"])
@@ -81,6 +83,10 @@ func TestStreamableHTTPInitializesListsAndCallsSkills(t *testing.T) {
 				"hunter": "web.title=TARGET",
 				"fofa":   "title=TARGET && port=443",
 			},
+			"mode":            "aggressive",
+			"verify_alive":    true,
+			"min_reliability": 2,
+			"max_assets":      25,
 		},
 	})
 	require.NoError(t, err)
@@ -90,6 +96,16 @@ func TestStreamableHTTPInitializesListsAndCallsSkills(t *testing.T) {
 		"fofa":   "title=TARGET && port=443",
 		"hunter": "web.title=TARGET",
 	}, queryService.nativeQueries)
+	assert.Equal(t, skill.QueryOptions{
+		Queries: map[string]string{
+			"fofa":   "title=TARGET && port=443",
+			"hunter": "web.title=TARGET",
+		},
+		Mode:           "aggressive",
+		PageSize:       25,
+		VerifyAlive:    true,
+		MinReliability: 2,
+	}, queryService.nativeOpts, "execution options must survive the MCP transport")
 	assert.NotNil(t, call.StructuredContent)
 
 	legacyCall, err := session.CallTool(ctx, &mcp.CallToolParams{
@@ -97,10 +113,24 @@ func TestStreamableHTTPInitializesListsAndCallsSkills(t *testing.T) {
 		Arguments: map[string]interface{}{
 			"query":   "title=login",
 			"queries": map[string]string{},
+			"engines": []string{"fofa"},
 		},
 	})
 	require.NoError(t, err)
 	assert.False(t, legacyCall.IsError, "a valid query with an empty native map stays compatible")
+	assert.Equal(t, map[string]string{"fofa": "title=login"}, queryService.nativeQueries,
+		"the legacy query must be broadcast to the resolved engines")
+	assert.Equal(t, "passive", queryService.nativeOpts.Mode, "an omitted mode must fall back to the default")
+
+	unavailableCall, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "query_assets",
+		Arguments: map[string]interface{}{
+			"query":   "title=login",
+			"queries": map[string]string{},
+		},
+	})
+	require.NoError(t, err)
+	assert.True(t, unavailableCall.IsError, "with no engine available the skill must fail loudly instead of sending an empty query map")
 
 	errorCall, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "query_assets", Arguments: map[string]interface{}{}})
 	require.NoError(t, err)

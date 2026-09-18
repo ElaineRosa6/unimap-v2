@@ -30,8 +30,6 @@ func NewHunterAdapter(apiKey string) *HunterAdapter {
 			Name:       "hunter",
 			Type:       EngineTypeBoth,
 			AuthMethod: AuthMethodAPIKey,
-			QuerySyntax: `Supports: ip, port, protocol, country, city, header, server, cert, domain, title, body, status_code, etc.
-Examples: ip.ip="1.2.3.4", port=80, title="login", country.code="CN"`,
 			RateLimit: RateLimitConfig{
 				QPS:               5,
 				RequestsPerMinute: 60,
@@ -84,17 +82,21 @@ func (h *HunterAdapter) Meta() EngineMeta {
 	return h.meta
 }
 
+// Capabilities 返回该引擎的能力与语法速查表，逐条对照仓库内 2026-08-10 版的
+// 《Hunter查询语法及API文档》写成；官方平台语法会变，改这里之前先复核该文档。
 func (h *HunterAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
 		Name: "Hunter",
 		QuerySyntax: QuerySyntaxInfo{
-			Operators:       `ip, port, protocol, domain, title, company, app, os, header, banner, country, province, city, icp`,
-			FieldFormat:     `field=value`,
-			ExampleSimple:   `title="登录"`,
-			ExampleCombined: `title="登录" && country.code="CN" && port=443`,
-			Notes:           "Hunter uses key-value syntax, supports logical operators (AND, OR, NOT)",
+			Operators:       `= (模糊匹配)  == (精确)  != (排除)  && (AND)  || (OR)  () (分组)  > < (仅数值字段，如 ip.port_count>"2")`,
+			FieldFormat:     `field="value"`,
+			Quoting:         `字符串一律加双引号；ip.port 这类数值字段可以不加引号：ip.port=443`,
+			ExampleSimple:   `web.title="后台登录"`,
+			ExampleCombined: `domain.suffix="example.com" && web.status_code="200"`,
+			ExampleComplex:  `(ip.country="日本" || ip.country="新加坡") && ip.port="443" && web.title="登录"`,
+			Notes:           `连接符是符号 && / || / !=，不是 AND / OR 英文词。字段带命名空间前缀：ip.*（ip.port、ip.country、ip.province、ip.city、ip.asn、ip.org、ip.isp）、domain.*（domain.suffix 覆盖子域）、web.*（web.title、web.body、web.header、web.status_code）、protocol.*（protocol.banner）。ICP 与企业关联字段需要账号权益；少见字段以登录后搜索框的语法提示为准。`,
 		},
-		SupportedFields: []string{"ip", "port", "protocol", "domain", "title", "url", "company", "component", "icp", "banner", "country", "province", "city"},
+		SupportedFields: []string{"ip", "ip.port", "ip.port_count", "ip.country", "ip.province", "ip.city", "ip.asn", "ip.org", "ip.isp", "domain", "domain.suffix", "web.title", "web.body", "web.header", "web.status_code", "protocol", "protocol.banner", "header.server", "app.name", "cert", "icp"},
 		Strengths:       []string{"ICP备案查询", "企业信息关联", "组件指纹识别"},
 		RateLimit:       h.meta.RateLimit,
 		CostModel:       h.meta.CostModel,

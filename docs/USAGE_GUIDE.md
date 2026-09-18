@@ -108,11 +108,24 @@ curl -X POST http://localhost:8449/api/v2/query \
 
 ### ICP 备案查询
 
+需要先配置 `icp.enabled: true` 与 `icp.base_url`（指向独立的 ICP_Query 服务），否则接口返回 503、
+`query_icp` 技能也不会出现在工具列表里。
+
 ```bash
+# 只查网站备案（默认类型）
 curl -X POST http://localhost:8449/api/v2/icp/query \
   -H "Content-Type: application/json" \
-  -d '{"domain": "example.com"}'
+  -H "X-API-Key: $UNIMAP_API_KEY" \
+  -d '{"search": "example.com"}'
+
+# 同一个关键词查多种类型：域名、单位名称、备案号都行
+curl -X POST http://localhost:8449/api/v2/icp/query \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $UNIMAP_API_KEY" \
+  -d '{"search": "腾讯", "types": ["web", "app", "mapp"], "page_size": 10}'
 ```
+
+返回按类型分组，每种类型自带 `total` 与 `results`；某一种类型失败时在该分组带 `error`，其它分组照常返回。
 
 ### 子域名发现
 

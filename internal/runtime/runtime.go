@@ -9,6 +9,9 @@ import (
 
 	"github.com/ElaineRosa6/unimap-v2/internal/config"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/executor"
+	"github.com/ElaineRosa6/unimap-v2/internal/icp"
+	"github.com/ElaineRosa6/unimap-v2/internal/processor"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
 	"github.com/ElaineRosa6/unimap-v2/internal/skill"
 )
@@ -106,9 +109,9 @@ func ToEngineCookies(cookies []config.Cookie) []engine.CookieConfig {
 	return result
 }
 
-// BuildSkillRegistry wires the Skill transport to the same service facade and
-// engine registry used by the HTTP API and CLI.
-func BuildSkillRegistry(queryService *service.V2QueryService, registry *engine.EngineRegistry) *skill.SkillRegistry {
+// BuildSkillRegistry wires the Skill transport to the same service facade,
+// engine registry and ICP client used by the HTTP API and CLI.
+func BuildSkillRegistry(queryService *service.V2QueryService, registry *engine.EngineRegistry, icpClient *icp.Client) *skill.SkillRegistry {
 	if registry == nil {
 		registry = engine.NewEngineRegistry()
 	}
@@ -119,6 +122,11 @@ func BuildSkillRegistry(queryService *service.V2QueryService, registry *engine.E
 	skillRegistry.Register(skill.NewQuerySkill(queryAdapter, quotaAdapter))
 	skillRegistry.Register(skill.NewQuotaSkill(quotaAdapter, engineAdapter))
 	skillRegistry.Register(skill.NewEngineSkill(engineAdapter))
+	// 与引擎同理：上游没配置就不注册这个工具，注册一个必然报错的工具
+	// 只会让使用者在工具列表里看到一个假选项。
+	if icpClient != nil && icpClient.IsEnabled() {
+		skillRegistry.Register(skill.NewICPSkill(icpClient))
+	}
 	return skillRegistry
 }
 
@@ -132,32 +140,24 @@ func NewQueryServiceAdapter(svc *service.V2QueryService) *QueryServiceAdapter {
 	return &QueryServiceAdapter{svc: svc}
 }
 
-func (a *QueryServiceAdapter) ExecuteQuery(ctx context.Context, query string, engines []string, pageSize int) (interface{}, []string, map[string]int, error) {
+// ExecuteNativeQuery forwards one execution request to the shared facade
+// without rewriting any query values. Processed assets are returned so callers
+// receive the reliability, verification and annotations computed server-side.
+func (a *QueryServiceAdapter) ExecuteNativeQuery(ctx context.Context, opts skill.QueryOptions) (interface{}, []string, map[string]int, error) {
 	if a.svc == nil {
 		return nil, nil, nil, fmt.Errorf("query service is not configured")
 	}
-	queries := make(map[string]string, len(engines))
-	for _, name := range engines {
-		queries[name] = query
-	}
-	resp, err := a.svc.ExecuteNativeQuery(ctx, queries, pageSize)
+	resp, err := a.svc.Execute(ctx, service.QueryRequest{
+		Queries:        opts.Queries,
+		PageSize:       opts.PageSize,
+		Mode:           executor.QueryMode(opts.Mode),
+		VerifyAlive:    opts.VerifyAlive,
+		MinReliability: processor.ReliabilityLevel(opts.MinReliability),
+	})
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	return resp.Assets, resp.Errors, resp.EngineStats, nil
-}
-
-// ExecuteNativeQuery forwards an engine-specific query map to the shared
-// facade without rewriting or broadcasting any query values.
-func (a *QueryServiceAdapter) ExecuteNativeQuery(ctx context.Context, queries map[string]string, pageSize int) (interface{}, []string, map[string]int, error) {
-	if a.svc == nil {
-		return nil, nil, nil, fmt.Errorf("query service is not configured")
-	}
-	resp, err := a.svc.ExecuteNativeQuery(ctx, queries, pageSize)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	return resp.Assets, resp.Errors, resp.EngineStats, nil
+	return resp.ProcessedAssets, resp.Errors, resp.EngineStats, nil
 }
 
 func (a *QueryServiceAdapter) ResolveEngines(engines []string) []string {

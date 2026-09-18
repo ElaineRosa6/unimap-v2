@@ -17,7 +17,7 @@ func TestNewServerWiresV2ExecutorAndRegistry(t *testing.T) {
 	cfg.Web.Auth.APIKeyStore = filepath.Join(dir, "api_keys.json")
 	cfg.Web.Auth.CredentialStore = filepath.Join(dir, "credentials.enc")
 	cfg.Web.Auth.CredentialKeyFile = filepath.Join(dir, "credentials.key")
-	server, err := NewServer(8449, cfg, nil)
+	server, err := NewServer(8449, cfg)
 	if err != nil {
 		t.Fatalf("new server: %v", err)
 	}

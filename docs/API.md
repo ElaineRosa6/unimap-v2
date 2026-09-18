@@ -108,6 +108,24 @@ Cookie 请求：
 | POST | `/api/v2/pdtools/nuclei` | `api:execute` |
 | POST | `/api/v2/pdtools/workflow` | `api:execute` |
 
+`/api/v2/icp/query` 与 `query_icp` 技能走同一个客户端，请求体与返回结构一致，只是外层多一层 API 信封。
+关键词既可以是域名，也可以是单位名称或备案号。`icp.enabled` 或 `icp.base_url` 没配时返回 503 `icp_disabled`。
+
+```json
+{
+  "search": "example.com",
+  "types": ["web", "app"],
+  "page": 1,
+  "page_size": 20
+}
+```
+
+`search` 为必填（旧字段名 `domain` 仍接受，等同 `search`）；`types` 省略时查配置里的 `icp.default_type`，
+取值 `web`/`app`/`mapp`/`kapp`（备案）与 `bweb`/`bapp`/`bmapp`/`bkapp`（违法违规）；`page_size` 上限 100。
+
+参数问题返回 400，上游不可达或上游返回错误返回 502（原因原样带在 `error.message` 里）。
+八种类型各查各的，某一种类型失败只记在该分组的 `error` 上，不影响其它类型，也不影响整次调用的状态码。
+
 ## Skill API
 
 主路由为 `/skill/v1/`，`/mcp/v1/` 保留兼容映射，均要求 `api:execute`。
@@ -126,6 +144,18 @@ Cookie 请求：
 标准 MCP Streamable HTTP 端点为 `/mcp`，由官方 MCP SDK 提供。它从同一个启用 Skill Registry 发布工具描述和 JSON Schema，并将工具调用交给对应 Skill；因此 `/mcp`、Skill REST 与 CLI 共享查询 facade、配额、缓存和引擎执行路径。
 
 `/mcp` 的所有请求要求 `api:execute`。客户端应使用支持 Streamable HTTP 的 MCP 客户端连接该端点；工具列表包含当前启用的 Skill。工具执行失败会作为工具结果返回，协议层错误仍由 MCP 传输层处理。
+
+写查询前应先调 `get_engine_info`：它按引擎返回语法速查表（`operators`、`field_format`、`quoting`、`example_simple` / `example_combined` / `example_complex`、`notes`）、`supported_fields`、`strengths`、`rate_limit` 和 `cost_model`，与 `/api/v2/capabilities` 同源。`queries` 要求引擎原生语法，五家互不通用：FOFA / Hunter / ZoomEye 是 `field="value"` 配 `&&` `||`，Quake 是 `field:value` 配 `AND` `/` `OR` `/` `NOT`，Shodan 没有布尔符号、只能用空格并列过滤器并且取反写 `-filter:value`。`query_assets` 的工具说明与参数说明都直接指向 `get_engine_info`。它只列当前已启用的引擎。
+
+`query_assets` 除 `query`/`queries`/`engines`/`max_assets` 外还接受三个执行参数，它们会原样传给共享的 Executor：
+
+| 参数 | 含义 |
+|---|---|
+| `mode` | 工作流模式，默认 `passive`；`active`/`aggressive` 会做端口验证与风险标注 |
+| `verify_alive` | 在 `passive` 模式下也做端口存活探测 |
+| `min_reliability` | 丢弃低于该可靠性等级的资产（0-3）。大于 0 时需要验证：否则未验证资产恒为 `L0`，会被整体过滤掉 |
+
+返回的 `assets` 是服务端处理后的资产，序列化后的 JSON 与 `/api/v2/search` 一致，含 `reliability`（`L0`-`L3`）、`source_count`、`sources`、`verified`、`verification`、`annotations`。同一查询在 API 与 Skill 之间复用同一 facade 缓存。
 
 `/mcp/v1/*` 继续提供旧版 Skill REST 映射，用于现有集成迁移；它不是标准 MCP 传输端点。
 

@@ -1,0 +1,157 @@
+# UniMap v2 当前工程状态
+
+核对日期：2026-09-17（Asia/Shanghai）。本文件是工程状态入口；账号、引擎和部署的历史验证不替代实时检查。
+
+按日期记录的历次改动见 [CHANGELOG.md](CHANGELOG.md)；本文件只描述当前状态。
+
+## 代码基线
+
+- 本地和远端 `main` 都停在 `a6355d59806e4566e2ad34083112c422d99d665e`（2026-09-03）。2026-09-14 与 2026-09-17 两轮的改动都在工作区，**尚未提交**。
+- 统一 Runtime、Skill 多引擎原生查询和标准 MCP Streamable HTTP `/mcp` 已合入。
+- 2026-09-17 最小化削减后：生产 Go 23176 → 13620 行，全部 Go 37915 → 20693 行；`internal` 顶层包 24 → 19；直接依赖 13 → 9，间接依赖 30 → 23，`go.sum` 152 → 126 行。
+- v1 保留 Web UI、浏览器自动化等职责；v2 为纯 API/CLI/Agent 执行服务，没有 GUI 构建目标。
+
+## 2026-09-17 ICP 备案查询接入
+
+v2 的 `internal/icp` 此前说的是一套不存在的协议（`{api_url}?domain=` + `Authorization: Bearer`），对不上任何真实上游，也从没被跑通过，而且完全没有出现在技能面上。现在按 v1 的实协议重写，并作为第四个技能接进来。
+
+上游是独立的 ICP_Query 服务（`D:\Project\Go_project\ICP_Query`）：它要逆向工信部政务服务平台并解滑块验证码，所以单独跑一个进程。协议只有一条：
+
+```
+GET {base_url}/query/{type}?search=<关键词>&pageNum=<页>&pageSize=<每页>
+→ {"code":200,"params":{"list":[...],"total":N}}
+```
+
+八种类型：`web`/`app`/`mapp`/`kapp`（备案）与 `bweb`/`bapp`/`bmapp`/`bkapp`（违法违规）。关键词可以是域名、单位名称或备案号。上游 `auth.enable=true` 时才需要 `X-ICP-API-Key`，默认关闭。
+
+### 落地方式
+
+- `internal/icp/client.go` 重写：八种类型并发查询，逐类型隔离错误（某一种失败只记在该分组的 `error` 上），分页归一化（默认 20、上限 100）与结果整形都收在客户端的 `Search` 里。技能与 HTTP 接口都调它，不各写一份响应。
+- 新增 `internal/skill/icp.go`（技能名 `query_icp`）。工具说明写明八种类型与三种关键词形态——不写，模型就会只查 `web`、只拿域名去查。
+- `runtime.BuildSkillRegistry` 多收一个 ICP 客户端：只有 `icp.enabled` 且 `icp.base_url` 非空时才注册这个工具。与引擎同一个道理，工具列表里不该出现一个必然报错的名字。
+- `/api/v2/icp/query` 与新客户端对齐：请求体 `{search, types, page, page_size}`（旧字段名 `domain` 仍接受），参数问题 400、上游失败 502、未配置 503 `icp_disabled`。上游原文（“验证码识别失败”这类）原样带在 `error.message` 里，而不是压成一句“查询失败”。
+- 配置项 `icp.api_url` → `icp.base_url`，新增 `icp.default_type`（默认 `web`）；`icp.base_url` 与 `icp.api_key` 支持 `${ENV}` 展开。
+
+### 没有接过来的 v1 能力
+
+备案结果落库、历史与对比接口（`/icp/history`、`/icp/compare`）、定时采集、健康检查端点、指标与熔断。v2 不持久化备案记录，这些在 v2 里都没有消费者；真要用历史对比，应该由调用方（或 agent）自己存。
+
+### 实机验证
+
+用假上游（真的 HTTP 服务，真的走协议）跑通四条路径：`/skill/v1/tools` 列出 `query_icp`、`/skill/v1/call` 调用成功且失败类型只影响自己那一组、`/api/v2/icp/query` 返回同样的分组结构、真实 MCP 传输 `initialize` + `tools/list` + `tools/call` 一致。上游实际收到的是 `/query/web?pageNum=1&pageSize=5&search=…`，路径与参数名与协议一致。把 `icp.enabled` 改成 false 重启后，工具列表里没有 `query_icp`，接口返回 503。
+
+`internal/icp` 另有 15 个契约用例（httptest 假上游），语句覆盖率 93.6%。
+
+公开实例 `http://132.232.231.41:16181` 直连查 `qq.com`：`code=200`、`params.list` 一条，字段名（`domain`/`unitName`/`mainLicence`/`serviceLicence`/`natureName`/`updateRecordTime` 等）与 `Record` 一致。注意这是别人的部署，只做了这一次只读探测；正式使用请自建实例或指向自己的地址。
+
+## 2026-09-17 最小化削减
+
+判定口径：一个类型、字段、方法或脚本，若在定义它的包之外找不到消费者，且删掉后不影响任何能跑起来的路径，即视为死代码。每条都在改后由编译器或实机复核。
+
+### 删除的包
+
+`internal/grayrelease`、`internal/metrics`、`internal/plugin`（含 `plugin/processors`）、`internal/proxy`、`internal/utils`（含 `circuitbreaker`、`codequality`、`degradation`、`memory`、`objectpool`、`resourcepool`、`workerpool`）。
+
+`internal/utils` 的 `MemoryCache`/`QueryCache` 经 `git grep` 在 HEAD 上确认从未被生产代码构造过，删除不改变运行时缓存行为——真正的查询缓存在 facade 内。
+
+### 配置面削减
+
+`internal/config` 删掉 `Screenshot`、`Cache`、`Distributed`、`Alerting`、`Backup`、`Scheduler`、`Network`、`System`、`Log` 九组结构体、`EngineCacheConfig` 以及 12 个无消费者方法，`cookies.go` 整个文件删除。仍在读取的活配置只剩 `engines` / `web` / `icp` / `pdtools` / `proxy` / `persistence`。
+
+被删的这些键过去会被 YAML 静默接受但不产生任何效果（例如 `cache.backend: redis`、`log.level: debug`），是最小化前最容易误导使用者的地方。`admin_token` 与用户名密码登录一并移除，鉴权只剩 API Key 一种（`internal/auth.AuthMiddleware`）。
+
+### 热重载子系统删除
+
+删除 `hot_update.go`（278 行）、`watcher.go`（108 行）、`hot_update_test.go`（633 行、33 个测试），以及只为它存在的 `Manager.UpdateConfig`、`Config.Clone`（含 `cloneCookies`/`cloneStringSlice`）、`Manager.Save` 和 `web.Server.configManager` 字段；`web.NewServer` 因此由三参改为两参。
+
+不保留的原因不是"暂时没接上"，而是**接不上**：两个二进制都只在启动时调用一次 `GetConfig()`，把配置**按值**交给 runtime，`s.config` 只在 `Start()` 里读一次。即使把 `HotUpdateManager` 启动起来，换掉的也只是 manager 内部那个 atomic 指针，运行中的引擎注册表、限流器和 CORS 已经各自捕获了启动时的值。原设计里的 30 秒轮询、SHA-256 校验和比对、10 版历史、自动回滚定时器，全都作用在这个无人读取的指针上。要让配置真正热更新，得先让各组件改成按次读取配置——那是另一件事。
+
+运行时因此没有行为损失：配置变更一直需要重启进程。`Manager.Save`（把当前配置写回文件）同样没有任何调用方——没有 CLI 命令或接口会写配置。
+
+### 数据模型削减
+
+`internal/model/unimap.go` 101 → 24 行，删 `UQLAST`/`UQLNode`（v1 UQL 遗留，项目自身的优化文档已否掉该方向）与 `EngineQuery`/`EngineResult`/`EngineAdapter`/`FieldMapping`/`EngineConfig`/`MergeResult`；`v2_asset.go` 去掉 `ScreenshotInfo` 与 `Asset.Screenshot`，删 `SearchRequest`/`SearchResult`/`SearchStats`。`GeoInfo` 经编译器判定仍被 `Annotation.Geo` 使用，保留。
+
+### 配置样例与文档
+
+`configs/config.clean.yaml`、`configs/config.docker.yaml`、`configs/config.yaml.example` 三份按现行结构重写，只保留会被读取的键；README 修正了指向不存在键的示例。
+
+### 死脚本与 CI 清理
+
+删除 `tools/extension-screenshot/`（浏览器扩展，只打已删的 `/api/screenshot/bridge/*`）与 `.github/workflows/bridge-smoke.yml`（作业对象已消失），以及 9 个脚本：`bridge_e2e.ps1`、`day15_distributed_e2e.{ps1,sh}`、`rollback_extension_to_cdp.{ps1,sh}`、`rollback-closure.ps1`、`cleanup.sh`、`cleanup2.sh`、`verify_docs.sh`。其中 `verify_docs.sh` 还会断言 `MaxConcurrent`/`CacheTTL` 等已删配置项必须存在，留着会把后来人往反方向推。
+
+`scripts/load_test.sh` 保留并重写：原来 6 个阶段里 4 个打的是已删路由，默认端口也是过期的 8448；现在只压本地端点（`/health`、`/api/v2/engines`、`/api/v2/capabilities`、`/openapi.yaml`），端口 8449，需要鉴权的阶段用 `UNIMAP_API_KEY` 传入。
+
+## 2026-09-17 技能引擎解析修正
+
+`query_assets` 指定了未启用的引擎时，过去会把一个空的查询映射交给 facade，使用者拿到的是 `at least one engine query must be specified`——看起来像"没传 query"，实际是"指定的引擎一个都没开"。现在在 `QuerySkill.resolveQueries` 里就拦截，返回 `NO_ENGINE_AVAILABLE`：
+
+- 指定了引擎但都未启用：`none of the requested engines are enabled: hunter (available: fofa)`
+- 一个引擎都没启用：`no engine is enabled: enable at least one engine under 'engines' in the configuration and restart the service`
+
+新增 `internal/skill` 两个用例，并调整 `internal/mcpserver` 的传输层用例（它原本断言"无引擎时静默返回空结果"，现在断言明确报错）。`/api/v2/*` 不需要同样处理：它要求 `query` 必须显式带 `engines`，未启用的引擎会作为逐引擎错误记录返回。
+
+上述两个错误文案在实机上确认过：fofa 启用、hunter 未启用时分别触发两种分支。
+
+## 2026-09-17 技能语法资料补全
+
+v2 的前提是「AI 负责生成引擎原生查询」，但服务交给 AI 的语法材料只有每个引擎一句 `Supports: ...` 加四条单条件示例，而且 `query_assets` 的工具说明和参数说明都没有指向它——模型不问，就等于没有。更糟的是几处发出去的示例本身是错的：Quake 的组合示例用了 `&&`（Quake 只认 `AND`/`OR`/`NOT`），ZoomEye 用了 v1 的冒号写法 `field:"value"`（v2 已弃用），Hunter 用了 `country.code`（实际是 `ip.country`），五个引擎的 `operators` 字段里装的其实是字段名而不是运算符。
+
+### 改了什么
+
+1. `query_assets` 的说明和 `query`/`queries` 参数说明都直接点名 `get_engine_info`；`engines` 的取值列表补上遗漏的 `shodan`。
+2. `get_engine_info` 改发结构化速查表：`operators`、`field_format`、`quoting`、`example_simple` / `example_combined` / `example_complex`、`notes`，另附 `supported_fields` 与 `strengths`，与 `/api/v2/capabilities` 同源。
+3. 删掉 `EngineMeta.QuerySyntax` 字符串：语法只留 `Capabilities()` 一份，否则两份材料必然各自漂移。`QuerySyntaxInfo` 新增 `quoting` 与 `example_complex`。
+4. 五份速查表按 `D:\Project\Go_project\unimap` 里 2026-08-10 版的《网络空间测绘平台_查询语法及API文档》逐条重写，并参考同仓库 `docs/SEARCH_ENGINE_SYNTAX.md` 的对照表（分隔符、引号、AND/OR/NOT、分组、取值域）。字段清单同步补齐：fofa 14→25、hunter 13→21、quake 14→25、shodan 18→28、zoomeye 13→37。
+
+最容易被写错的三件事现在都写在材料里：分隔符（FOFA / Hunter / ZoomEye 用 `=`，Quake / Shodan 用 `:`）、连接符（符号 `&&` / 英文词 `AND` / Shodan 只能空格并列）、引号规则。Shodan 那一条还写明它没有括号、没有跨字段 OR，跨字段的"或"只能拆成多条查询。
+
+### 验证
+
+实机跑通三条路径并确认返回同一份速查表：`/skill/v1/call` 调 `get_engine_info`、`/api/v2/capabilities/{engine}`，以及真实 MCP 传输的 `initialize` + `tools/list`（后者的工具说明已指向 `get_engine_info`）。新增 4 个用例覆盖这次改动，其中 `internal/engine/capabilities_test.go` 会拦下"示例里用了别的引擎的连接符"和"速查表缺字段"这两类回归。
+
+## 未决事项
+
+- 四个旋钮（`log.level`、`system.max_concurrent`、`system.retry_attempts`、`system.user_agent`）因无读取方而删除：`logger.Init` 从未被调用；executor 的并行执行（`executeParallel`）按引擎数直接起 goroutine，没有任何并发上限，所以 `system.max_concurrent` 从来没有生效过；查询缓存 TTL 硬编码为 `service.DefaultQueryCacheTTL`（5 分钟）。若要恢复，每项约三行。
+- 五个引擎的语法速查表与字段清单来自仓库内 2026-08-10 版的语法核对文档，本轮没有真实账号可对照，属于"按文档逐条誊写"而不是"实机验证"。Hunter 那份文档自己就注明帮助页需要登录态，少见字段尤其不确定；拿到账号后应拿真实查询回跑一遍再改。
+- 未入库文件：`.gitattributes`、`scripts/build.ps1`（`scripts/start.ps1:27` 依赖它，未入库会导致新克隆无法启动）、`docs/CURRENT_STATUS.md`、`docs/CHANGELOG.md`，以及 `internal/skill/icp.go`、`internal/skill/icp_test.go`、`internal/appversion/appversion_test.go`、`internal/engine/capabilities_test.go`、`internal/processor/types_test.go`、`web/server_version_test.go`。
+- `pyghidra_mcp_projects/` 是与本项目无关的残留目录。
+
+## 2026-09-14 工程优化（构建与版本入口）
+
+- 构建脚本改为非交互，默认只构建本机 Web + CLI；跨平台构建显式选择。任何编译失败均中止并返回非零状态。
+- 产物统一进入 `dist/`，只复制示例配置；构建产物和本机归档 `.local/` 均排除在 Git 与 Docker 构建上下文之外。
+- 启动脚本默认运行本机服务，启动前增量构建并显示版本。使用本地配置时优先 `configs/config.yaml`，不存在则使用禁用引擎的 clean 配置。
+- Docker 启动需显式选择，使用 `docker compose`；端口提示修正为 `8449`，不把启动命令成功当作健康验收。
+- Web `-version`、CLI `version`/`-version`/`--version` 在读取配置前返回；健康响应增加 `build`。统一显示版本、提交、构建时间及源码修改标记。
+- 普通 `go build` 可读取 Go 自带的 VCS 提交信息；未注入构建时间时保持 `unknown`，不把提交时间误标成构建时间。
+
+## 本机目录
+
+`Go_project` 顶层的 UniMap 系列只保留 `unimap` 和 `unimap-v2`。其他项目未改动。
+
+原 `unimap-v2-artifacts`、`unimap-v2-rollback-check` 已可逆移入本仓库 `.local/archives/`，历史归档的关键文件哈希已复核。未删除历史材料，因此此次目录整理不释放这部分磁盘空间。
+
+旧记录中的绝对路径仍保留历史原文；读取时将其前缀映射到新的归档目录。旧回滚脚本默认针对当时分支，不应直接用于当前 `main`。
+
+## 常用命令
+
+从仓库根目录执行：
+
+```powershell
+.\build.bat
+.\dist\unimap-web.exe -version
+.\dist\unimap-cli.exe version
+pwsh -File .\scripts\start.ps1
+# Docker 模式：pwsh -File .\scripts\start.ps1 -Mode Docker
+```
+
+脚本以前默认 Docker，2026-09-14 起改为本机前台运行。需要原先容器启动行为时必须显式指定 Docker 模式。
+
+## 验证范围
+
+2026-09-17 这轮：`go build ./...` 与 `go vet ./...` 通过，`go test ./...` 全绿（`^func Test` 计 259 个，本轮新增 14 个）。实机验证用 `configs/config.clean.yaml` 启动服务，`/health` 与 `/openapi.yaml` 返回 200，`/api/v2/*` 无 Key 返回 401、带 Key 返回 200，`/skill/v1/tools` 返回 200；重写后的 `load_test.sh` 实跑 1599 请求、100% 成功。三份 YAML 均通过加载与校验。语句覆盖率总计 48.6%（`go test -cover` 在 `cmd/unimap-web` 与 `internal/error` 上报 `no such tool "covdata"`，是本地工具链问题，不影响测试结果）。热重载删除后重跑了 build/vet/test 与上述实机探测。
+
+2026-09-14 这轮的逐项命令和结果保存在本机 `.local/maintenance/20260914/verification.json`。
+
+本机没有 Docker CLI，容器部署未验收；跨平台发布矩阵也不等同于在各目标操作系统实际运行。真实引擎账号本轮未调用。历史证据见带日期的验收文档。

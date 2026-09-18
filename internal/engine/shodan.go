@@ -24,8 +24,6 @@ func NewShodanAdapter(apiKey string) *ShodanAdapter {
 			Name:       "shodan",
 			Type:       EngineTypeAPI,
 			AuthMethod: AuthMethodAPIKey,
-			QuerySyntax: `Supports: ip, port, hostname, os, org, isp, country, city, net, product, version, vuln, http.title, http.html, http.server, ssl, etc.
-Examples: port:80, country:CN, hostname:example.com, http.title:"login", product:nginx`,
 			RateLimit: RateLimitConfig{
 				QPS:               1,
 				RequestsPerMinute: 5,
@@ -49,17 +47,21 @@ func (s *ShodanAdapter) Meta() EngineMeta {
 	return s.meta
 }
 
+// Capabilities 返回该引擎的能力与语法速查表，逐条对照仓库内 2026-08-10 版的
+// 《Shodan查询语法及API文档》写成；官方平台语法会变，改这里之前先复核该文档。
 func (s *ShodanAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
 		Name: "Shodan",
 		QuerySyntax: QuerySyntaxInfo{
-			Operators:       `ip, port, hostname, os, org, isp, country, city, net, product, version, vuln, http.title, http.html, http.server, http.status, ssl, before, after`,
+			Operators:       `: (过滤器)  空格 (AND)  同字段逗号 (OR：port:80,443)  -filter:value (NOT)`,
 			FieldFormat:     `filter:value`,
-			ExampleSimple:   `port:80`,
-			ExampleCombined: `port:80 country:US http.title:"login"`,
-			Notes:           "Shodan uses filter:value syntax, supports logical operators (AND implicit, OR), negation (-), wildcards (*)",
+			Quoting:         `值不含空格可以不加引号；含空格必须加：org:"Amazon.com, Inc."`,
+			ExampleSimple:   `http.title:"Example"`,
+			ExampleCombined: `product:nginx country:JP port:443`,
+			ExampleComplex:  `net:203.0.113.0/24 port:443 after:2026-01-01`,
+			Notes:           `没有 && / || 也没有括号：多个过滤器用空格并列就是 AND，取反写 -filter:value。同一字段的"或"只能写成 port:80,443；跨字段 OR 无解，请拆成多条查询。不带过滤器的裸词搜的是 Banner 正文（nginx country:JP）。net: 收 CIDR，asn:AS13335 要带 AS 前缀，vuln:CVE-2026-1234 查漏洞，before: / after: 限定日期。完整过滤器列表以引擎 search/filters 接口为准。`,
 		},
-		SupportedFields: []string{"ip", "port", "hostname", "os", "org", "isp", "country", "city", "net", "product", "version", "vuln", "http.title", "http.html", "http.server", "http.status", "ssl.cert.subject", "ssl.cert.issuer"},
+		SupportedFields: []string{"ip", "net", "port", "transport", "country", "city", "region", "org", "isp", "asn", "hostname", "domain", "os", "product", "version", "cpe", "http.title", "http.html", "http.server", "http.status", "http.favicon.hash", "ssl.cert.subject.cn", "ssl.cert.issuer.cn", "ssl.cert.fingerprint", "vuln", "tag", "before", "after"},
 		Strengths:       []string{"Comprehensive port scanning data", "Service fingerprinting", "Vulnerability detection (vuln filter)", "SSL certificate search", "Internet-wide scanning"},
 		RateLimit:       s.meta.RateLimit,
 		CostModel:       s.meta.CostModel,

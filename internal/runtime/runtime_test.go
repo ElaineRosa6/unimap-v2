@@ -2,12 +2,17 @@ package runtime
 
 import (
 	"context"
+	"net"
 	"sync"
 	"testing"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/config"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/executor"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/processor"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
+	"github.com/ElaineRosa6/unimap-v2/internal/skill"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -51,9 +56,10 @@ func TestConfiguredProxyURLHonorsEnabledGlobalProxy(t *testing.T) {
 }
 
 type queryRecordingAdapter struct {
-	name  string
-	mu    sync.Mutex
-	query string
+	name   string
+	mu     sync.Mutex
+	query  string
+	assets []*model.Asset
 }
 
 func (a *queryRecordingAdapter) Meta() engine.EngineMeta {
@@ -70,7 +76,7 @@ func (a *queryRecordingAdapter) Search(_ context.Context, query string, _ engine
 	a.mu.Lock()
 	a.query = query
 	a.mu.Unlock()
-	return &engine.SearchResult{}, nil
+	return &engine.SearchResult{Assets: a.assets}, nil
 }
 
 func (a *queryRecordingAdapter) GetQuota(context.Context) (*engine.QuotaStatus, error) {
@@ -94,13 +100,85 @@ func TestQueryServiceAdapterPreservesNativeQueryMap(t *testing.T) {
 	registry.Register("hunter", hunter)
 
 	adapter := NewQueryServiceAdapter(service.NewV2QueryService(registry))
-	_, errors, stats, err := adapter.ExecuteNativeQuery(context.Background(), map[string]string{
-		"hunter": "web.title=TARGET",
-		"fofa":   "title=TARGET && port=443",
-	}, 20)
+	_, errors, stats, err := adapter.ExecuteNativeQuery(context.Background(), skill.QueryOptions{
+		Queries: map[string]string{
+			"hunter": "web.title=TARGET",
+			"fofa":   "title=TARGET && port=443",
+		},
+		PageSize: 20,
+	})
 	require.NoError(t, err)
 	assert.Empty(t, errors)
 	assert.Equal(t, map[string]int{"fofa": 0, "hunter": 0}, stats)
 	assert.Equal(t, "title=TARGET && port=443", fofa.recordedQuery())
 	assert.Equal(t, "web.title=TARGET", hunter.recordedQuery())
+}
+
+// TestQueryServiceAdapterReturnsProcessedAssets pins the reason the adapter
+// returns ProcessedAssets rather than raw assets: an LLM consuming the Skill
+// must see the reliability and cross-validation the server computed.
+func TestQueryServiceAdapterReturnsProcessedAssets(t *testing.T) {
+	shared := &model.Asset{IP: "203.0.113.10", Port: 443, Protocol: "https", Title: "shared"}
+	registry := engine.NewEngineRegistry()
+	registry.Register("fofa", &queryRecordingAdapter{name: "fofa", assets: []*model.Asset{shared}})
+	registry.Register("hunter", &queryRecordingAdapter{name: "hunter", assets: []*model.Asset{shared}})
+	adapter := NewQueryServiceAdapter(service.NewV2QueryService(registry))
+	queries := map[string]string{"fofa": "ip=203.0.113.10", "hunter": "ip=203.0.113.10"}
+
+	result, errors, stats, err := adapter.ExecuteNativeQuery(context.Background(), skill.QueryOptions{
+		Queries:   queries,
+		PageSize: 20,
+		Mode:     string(executor.ModePassive),
+	})
+	require.NoError(t, err)
+	assert.Empty(t, errors)
+	assert.Equal(t, map[string]int{"fofa": 1, "hunter": 1}, stats)
+
+	assets, ok := result.([]*processor.ProcessedAsset)
+	require.True(t, ok, "the Skill must receive processed assets, not raw engine output")
+	require.Len(t, assets, 1, "the same ip:port from two engines is one asset")
+	assert.Equal(t, "203.0.113.10", assets[0].IP)
+	assert.Equal(t, 2, assets[0].SourceCount)
+	assert.ElementsMatch(t, []string{"fofa", "hunter"}, assets[0].Sources)
+	assert.Equal(t, processor.ReliabilityL0, assets[0].Reliability, "passive mode performs no verification")
+
+	// ReliabilityL0 cannot clear a floor of L1, so an honoured floor empties the
+	// result. An ignored floor would still return the unverified asset.
+	filtered, _, _, err := adapter.ExecuteNativeQuery(context.Background(), skill.QueryOptions{
+		Queries:        queries,
+		PageSize:       20,
+		Mode:           string(executor.ModePassive),
+		MinReliability: int(processor.ReliabilityL1),
+	})
+	require.NoError(t, err)
+	assert.Empty(t, filtered.([]*processor.ProcessedAsset), "min_reliability must reach the executor")
+}
+
+// TestQueryServiceAdapterVerifiesWhenAsked uses an in-process listener so the
+// verification path is exercised without depending on the public network.
+func TestQueryServiceAdapterVerifiesWhenAsked(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	defer listener.Close()
+	port := listener.Addr().(*net.TCPAddr).Port
+
+	open := &model.Asset{IP: "127.0.0.1", Port: port, Protocol: "tcp"}
+	registry := engine.NewEngineRegistry()
+	registry.Register("fofa", &queryRecordingAdapter{name: "fofa", assets: []*model.Asset{open}})
+	registry.Register("hunter", &queryRecordingAdapter{name: "hunter", assets: []*model.Asset{open}})
+	adapter := NewQueryServiceAdapter(service.NewV2QueryService(registry))
+
+	result, _, _, err := adapter.ExecuteNativeQuery(context.Background(), skill.QueryOptions{
+		Queries:        map[string]string{"fofa": "ip=127.0.0.1", "hunter": "ip=127.0.0.1"},
+		PageSize:       20,
+		Mode:           string(executor.ModePassive),
+		VerifyAlive:    true,
+		MinReliability: int(processor.ReliabilityL1),
+	})
+	require.NoError(t, err)
+
+	assets := result.([]*processor.ProcessedAsset)
+	require.Len(t, assets, 1, "a listening port must survive the L1 floor")
+	assert.True(t, assets[0].Verified, "verify_alive must reach the executor")
+	assert.Equal(t, processor.ReliabilityL2, assets[0].Reliability, "two sources plus verification")
 }
