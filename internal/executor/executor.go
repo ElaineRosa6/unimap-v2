@@ -41,6 +41,10 @@ type ExecuteResponse struct {
 	Stats       *processor.ExecuteStats
 	EngineStats map[string]*EngineResultStats
 	Errors      []string
+	// Outcome is the run-level classification every transport reports. It is
+	// not the Go error: a per-engine failure keeps the call successful, and a
+	// successful empty result stays successful.
+	Outcome Outcome
 }
 
 // EngineResultStats holds statistics for a single engine
@@ -153,6 +157,7 @@ func (e *Executor) Execute(ctx context.Context, req *ExecuteRequest) (*ExecuteRe
 		Stats:       stats,
 		EngineStats: engineStats,
 		Errors:      errors,
+		Outcome:     DeriveOutcome(ctx, engineStats),
 	}, nil
 }
 

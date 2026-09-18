@@ -1,7 +1,9 @@
 package processor
 
 import (
+	"net/url"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -40,7 +42,12 @@ func (p *ResultProcessor) Process(results []*EngineRawResult) []*ProcessedAsset 
 		if processed[i].IP != processed[j].IP {
 			return processed[i].IP < processed[j].IP
 		}
-		return processed[i].Port < processed[j].Port
+		if processed[i].Port != processed[j].Port {
+			return processed[i].Port < processed[j].Port
+		}
+		// Domain-only records share IP="" and Port=0, so they need the host to
+		// stay in a deterministic order across runs.
+		return processed[i].Host < processed[j].Host
 	})
 
 	return processed
@@ -82,11 +89,85 @@ type EngineRawResult struct {
 
 // assetEntry tracks an asset across multiple sources
 type assetEntry struct {
-	asset     *model.UnifiedAsset
-	sources   map[string]bool
+	asset   *model.UnifiedAsset
+	sources map[string]bool
+	// hosts maps a lower-cased hostname to the engines that reported it.
+	hosts     map[string]map[string]bool
 	verified  bool
 	firstSeen time.Time
 	lastSeen  time.Time
+}
+
+// assetKey identifies the endpoint a record belongs to. IP+Port alone is not
+// enough: engines do return domain-only records (ZoomEye maps hostname/domain
+// into Host and leaves IP empty), and two unrelated domains both key as
+// {"", 0} — the second one was silently merged into the first and lost. A
+// record without an IP therefore keys by its host.
+func assetKey(asset *model.UnifiedAsset) AssetKey {
+	if asset == nil {
+		return AssetKey{}
+	}
+	if asset.IP != "" {
+		return AssetKey{IP: asset.IP, Port: asset.Port}
+	}
+	return AssetKey{Host: recordHost(asset)}
+}
+
+// recordHost normalises the hostname of a record that has no IP. The URL is the
+// fallback because an engine may report only a URL.
+func recordHost(asset *model.UnifiedAsset) string {
+	if host := strings.ToLower(strings.TrimSpace(asset.Host)); host != "" {
+		return host
+	}
+	raw := strings.TrimSpace(asset.URL)
+	if raw == "" {
+		return ""
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return strings.ToLower(raw)
+	}
+	return strings.ToLower(strings.TrimSpace(parsed.Hostname()))
+}
+
+// recordHostEvidence keeps every hostname seen for one endpoint together with
+// the engines that reported it. Merging one IP:port into a single asset is
+// intentional; dropping the extra hostnames was not.
+func recordHostEvidence(entry *assetEntry, asset *model.UnifiedAsset, engineName string) {
+	host := strings.ToLower(strings.TrimSpace(asset.Host))
+	if host == "" {
+		return
+	}
+	engines, ok := entry.hosts[host]
+	if !ok {
+		engines = make(map[string]bool)
+		entry.hosts[host] = engines
+	}
+	engines[engineName] = true
+}
+
+// hostEvidence lists the hostnames of a shared endpoint. A single hostname says
+// nothing the asset does not already say, so it is omitted; two or more means
+// the endpoint is shared and each hostname records which engines saw it.
+func hostEvidence(entry *assetEntry) []HostEvidence {
+	if len(entry.hosts) < 2 {
+		return nil
+	}
+	hosts := make([]string, 0, len(entry.hosts))
+	for host := range entry.hosts {
+		hosts = append(hosts, host)
+	}
+	sort.Strings(hosts)
+	evidence := make([]HostEvidence, 0, len(hosts))
+	for _, host := range hosts {
+		engines := make([]string, 0, len(entry.hosts[host]))
+		for engineName := range entry.hosts[host] {
+			engines = append(engines, engineName)
+		}
+		sort.Strings(engines)
+		evidence = append(evidence, HostEvidence{Host: host, Sources: engines})
+	}
+	return evidence
 }
 
 // collectAssets collects all assets from multiple engine results
@@ -101,13 +182,14 @@ func (p *ResultProcessor) collectAssets(results []*EngineRawResult) map[AssetKey
 
 		for i := range result.Assets {
 			asset := &result.Assets[i]
-			key := AssetKey{IP: asset.IP, Port: asset.Port}
+			key := assetKey(asset)
 
 			entry, exists := assetMap[key]
 			if !exists {
 				entry = &assetEntry{
 					asset:     asset,
 					sources:   make(map[string]bool),
+					hosts:     make(map[string]map[string]bool),
 					firstSeen: now,
 					lastSeen:  now,
 				}
@@ -116,6 +198,7 @@ func (p *ResultProcessor) collectAssets(results []*EngineRawResult) map[AssetKey
 
 			// Track source
 			entry.sources[result.Engine] = true
+			recordHostEvidence(entry, asset, result.Engine)
 
 			// Update last seen
 			if now.After(entry.lastSeen) {
@@ -180,6 +263,7 @@ func (p *ResultProcessor) calculateReliability(assetMap map[AssetKey]*assetEntry
 			Reliability:  reliability,
 			SourceCount:  sourceCount,
 			Sources:      sources,
+			Hosts:        hostEvidence(entry),
 			Verified:     entry.verified,
 			FirstSeen:    entry.firstSeen,
 			LastSeen:     entry.lastSeen,
@@ -206,7 +290,7 @@ func (p *ResultProcessor) calculateLevel(sourceCount int, verified bool) Reliabi
 // MarkVerified marks assets as verified (called after port verification)
 func (p *ResultProcessor) MarkVerified(assets []*ProcessedAsset, verifiedKeys map[AssetKey]bool) {
 	for _, asset := range assets {
-		key := AssetKey{IP: asset.IP, Port: asset.Port}
+		key := assetKey(asset.UnifiedAsset)
 		if verifiedKeys[key] {
 			asset.Verified = true
 			// Recalculate reliability with verification

@@ -8,6 +8,16 @@ func scalarProp(typ, description string) map[string]interface{} {
 	return map[string]interface{}{"type": typ, "description": description}
 }
 
+// enumProp 描述取值受限的字符串字段（例如执行 outcome）。枚举写进 schema 后
+// 调用方可以直接校验，不用靠说明文字猜有哪些取值。
+func enumProp(typ, description string, values ...string) map[string]interface{} {
+	return map[string]interface{}{
+		"type":        typ,
+		"description": description,
+		"enum":        values,
+	}
+}
+
 func arrayProp(description string, items map[string]interface{}) map[string]interface{} {
 	return map[string]interface{}{
 		"type":        "array",

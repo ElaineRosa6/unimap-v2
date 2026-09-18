@@ -118,7 +118,7 @@ func TestQueryServiceAdapterPreservesNativeQueryMap(t *testing.T) {
 	registry.Register("hunter", hunter)
 
 	adapter := NewQueryServiceAdapter(service.NewV2QueryService(registry))
-	_, errors, stats, err := adapter.ExecuteNativeQuery(context.Background(), skill.QueryOptions{
+	native, err := adapter.ExecuteNativeQuery(context.Background(), skill.QueryOptions{
 		Queries: map[string]string{
 			"hunter": "web.title=TARGET",
 			"fofa":   "title=TARGET && port=443",
@@ -126,8 +126,8 @@ func TestQueryServiceAdapterPreservesNativeQueryMap(t *testing.T) {
 		PageSize: 20,
 	})
 	require.NoError(t, err)
-	assert.Empty(t, errors)
-	assert.Equal(t, map[string]int{"fofa": 0, "hunter": 0}, totals(stats))
+	assert.Empty(t, native.Errors)
+	assert.Equal(t, map[string]int{"fofa": 0, "hunter": 0}, totals(native.Sources))
 	assert.Equal(t, "title=TARGET && port=443", fofa.recordedQuery())
 	assert.Equal(t, "web.title=TARGET", hunter.recordedQuery())
 	assert.Equal(t, engine.SearchOptions{Page: 1, PageSize: 20}, fofa.recordedOptions(), "page_size must reach the adapter untouched")
@@ -144,16 +144,16 @@ func TestQueryServiceAdapterReturnsProcessedAssets(t *testing.T) {
 	adapter := NewQueryServiceAdapter(service.NewV2QueryService(registry))
 	queries := map[string]string{"fofa": "ip=203.0.113.10", "hunter": "ip=203.0.113.10"}
 
-	result, errors, stats, err := adapter.ExecuteNativeQuery(context.Background(), skill.QueryOptions{
+	native, err := adapter.ExecuteNativeQuery(context.Background(), skill.QueryOptions{
 		Queries:  queries,
 		PageSize: 20,
 		Mode:     string(executor.ModePassive),
 	})
 	require.NoError(t, err)
-	assert.Empty(t, errors)
-	assert.Equal(t, map[string]int{"fofa": 1, "hunter": 1}, totals(stats))
+	assert.Empty(t, native.Errors)
+	assert.Equal(t, map[string]int{"fofa": 1, "hunter": 1}, totals(native.Sources))
 
-	assets, ok := result.([]*processor.ProcessedAsset)
+	assets, ok := native.Assets.([]*processor.ProcessedAsset)
 	require.True(t, ok, "the Skill must receive processed assets, not raw engine output")
 	require.Len(t, assets, 1, "the same ip:port from two engines is one asset")
 	assert.Equal(t, "203.0.113.10", assets[0].IP)
@@ -163,14 +163,14 @@ func TestQueryServiceAdapterReturnsProcessedAssets(t *testing.T) {
 
 	// ReliabilityL0 cannot clear a floor of L1, so an honoured floor empties the
 	// result. An ignored floor would still return the unverified asset.
-	filtered, _, _, err := adapter.ExecuteNativeQuery(context.Background(), skill.QueryOptions{
+	filtered, err := adapter.ExecuteNativeQuery(context.Background(), skill.QueryOptions{
 		Queries:        queries,
 		PageSize:       20,
 		Mode:           string(executor.ModePassive),
 		MinReliability: int(processor.ReliabilityL1),
 	})
 	require.NoError(t, err)
-	assert.Empty(t, filtered.([]*processor.ProcessedAsset), "min_reliability must reach the executor")
+	assert.Empty(t, filtered.Assets.([]*processor.ProcessedAsset), "min_reliability must reach the executor")
 }
 
 // TestQueryServiceAdapterVerifiesWhenAsked uses an in-process listener so the
@@ -187,7 +187,7 @@ func TestQueryServiceAdapterVerifiesWhenAsked(t *testing.T) {
 	registry.Register("hunter", &queryRecordingAdapter{name: "hunter", assets: []*model.Asset{open}})
 	adapter := NewQueryServiceAdapter(service.NewV2QueryService(registry))
 
-	result, _, _, err := adapter.ExecuteNativeQuery(context.Background(), skill.QueryOptions{
+	native, err := adapter.ExecuteNativeQuery(context.Background(), skill.QueryOptions{
 		Queries:        map[string]string{"fofa": "ip=127.0.0.1", "hunter": "ip=127.0.0.1"},
 		PageSize:       20,
 		Mode:           string(executor.ModePassive),
@@ -196,7 +196,7 @@ func TestQueryServiceAdapterVerifiesWhenAsked(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	assets := result.([]*processor.ProcessedAsset)
+	assets := native.Assets.([]*processor.ProcessedAsset)
 	require.Len(t, assets, 1, "a listening port must survive the L1 floor")
 	assert.True(t, assets[0].Verified, "verify_alive must reach the executor")
 	assert.Equal(t, processor.ReliabilityL2, assets[0].Reliability, "two sources plus verification")

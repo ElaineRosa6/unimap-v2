@@ -90,8 +90,30 @@ type QueryOptions struct {
 	MinReliability int
 }
 
+// NativeQueryResult is the facade's answer to one native query: the processed
+// assets, the per-engine evidence and the run-level outcome. It is a struct
+// rather than a return list because the outcome and the sources belong
+// together: a caller that sees per-engine errors must also see that the run
+// was partial rather than successful.
+type NativeQueryResult struct {
+	// Assets are the processed assets. They stay interface{} because the Skill
+	// only serialises them: the declared output schema is the contract, not a
+	// Go type shared across transports.
+	Assets interface{}
+	// Errors lists per-engine failures as "engine: reason"; empty when every
+	// engine answered.
+	Errors []string
+	// Sources is the per-engine evidence keyed by engine name.
+	Sources map[string]executor.EngineResultStats
+	// Outcome is how the run ended (succeeded / partial / failed / canceled /
+	// timed_out). The facade always sets it; an empty value means the
+	// implementation did not classify the run, and the declared schema rejects
+	// that instead of letting it pass as success.
+	Outcome executor.Outcome
+}
+
 type QueryService interface {
-	ExecuteNativeQuery(context.Context, QueryOptions) (interface{}, []string, map[string]executor.EngineResultStats, error)
+	ExecuteNativeQuery(context.Context, QueryOptions) (NativeQueryResult, error)
 	ResolveEngines(engines []string) []string
 }
 
@@ -132,7 +154,7 @@ func (s *QuerySkill) Execute(ctx context.Context, params map[string]interface{})
 	}
 
 	maxAssets := s.getInt(params, "max_assets", 1000)
-	assets, errors, sources, err := s.queryService.ExecuteNativeQuery(ctx, QueryOptions{
+	result, err := s.queryService.ExecuteNativeQuery(ctx, QueryOptions{
 		Queries:        queries,
 		Mode:           s.getString(params, "mode", string(executor.ModePassive)),
 		PageSize:       s.getInt(params, "page_size", 50),
@@ -145,7 +167,7 @@ func (s *QuerySkill) Execute(ctx context.Context, params map[string]interface{})
 		return nil, err
 	}
 
-	return s.queryResult(assets, errors, sources), nil
+	return s.queryResult(result), nil
 }
 
 // resolveQueries accepts either explicit per-engine native queries or the
@@ -177,12 +199,14 @@ func (s *QuerySkill) resolveQueries(params map[string]interface{}) (map[string]s
 	return queries, nil
 }
 
-func (s *QuerySkill) queryResult(assets interface{}, errors []string, sources map[string]executor.EngineResultStats) map[string]interface{} {
+func (s *QuerySkill) queryResult(result NativeQueryResult) map[string]interface{} {
 	// 契约把 errors/engine_stats 声明为 array/object；nil 切片和 nil map 会
 	// 序列化成 null，和声明对不上。这里统一归一成空集合。
+	errors := result.Errors
 	if errors == nil {
 		errors = []string{}
 	}
+	sources := result.Sources
 	if sources == nil {
 		sources = map[string]executor.EngineResultStats{}
 	}
@@ -192,12 +216,15 @@ func (s *QuerySkill) queryResult(assets interface{}, errors []string, sources ma
 	for name, source := range sources {
 		engineStats[name] = source.TotalAssets
 	}
+	// outcome 与 REST/MCP 同一套词表：空结果只要每台引擎都答了就是 succeeded，
+	// 逐引擎失败是 partial，全部失败才是 failed。
 	return map[string]interface{}{
-		"assets":       assets,
-		"total":        len(s.toAssetList(assets)),
+		"assets":       result.Assets,
+		"total":        len(s.toAssetList(result.Assets)),
 		"engine_stats": engineStats,
 		"errors":       errors,
 		"sources":      sources,
+		"outcome":      string(result.Outcome),
 	}
 }
 
@@ -273,14 +300,15 @@ func (s *QuerySkill) GetSchema() SkillSchema {
 		},
 		Returns: ReturnSchema{
 			Type:        "object",
-			Description: "Successful calls return processed assets plus per-engine counts and in-band per-engine errors. Zero matches is success with an empty assets array and total 0 — not an error. One engine failing shows up in errors and leaves the other engines' assets intact; the call only fails as a whole when the request is invalid, no requested engine is enabled, the quota check fails, or every engine is unreachable. Only one upstream page is fetched per engine: read sources[].pagination to see whether the match set was exhausted, and page/page_size to fetch more.",
-			Required:    []string{"assets", "total", "engine_stats", "errors", "sources"},
+			Description: "Successful calls return processed assets plus per-engine counts and in-band per-engine errors. Zero matches is success with an empty assets array and total 0 — not an error. One engine failing shows up in errors and leaves the other engines' assets intact; the call only fails as a whole when the request is invalid, no requested engine is enabled, the quota check fails, or every engine is unreachable. Only one upstream page is fetched per engine: read sources[].pagination to see whether the match set was exhausted, and page/page_size to fetch more. Read outcome for the run-level verdict: every engine answering (even with zero matches) is succeeded, one engine failing makes the run partial, and no engine answering makes it failed.",
+			Required:    []string{"assets", "total", "engine_stats", "errors", "sources", "outcome"},
 			Properties: map[string]interface{}{
 				"assets":       arrayProp("Deduplicated assets ordered by reliability (3 = strongest evidence). Fields the pipeline could not fill are omitted", assetSchema()),
 				"total":        scalarProp("integer", "Number of assets in this response"),
 				"engine_stats": mapProp("Assets contributed by each queried engine", scalarProp("integer", "")),
 				"errors":       stringListProp("Per-engine failures as \"engine: reason\"; empty when every engine answered"),
 				"sources":      mapProp("Per-engine completeness evidence keyed by engine name; engine_stats is the same data reduced to asset counts. pagination.has_more_known=false means completeness is unknown, not that the result is complete", engineSourceSchema()),
+				"outcome":      enumProp("string", "How the run ended: succeeded (every requested engine answered, including zero matches), partial (some answered, some failed), failed (no engine answered), canceled or timed_out. Read this instead of inferring success from an empty errors array, and read sources[] for which engine failed", string(executor.OutcomeSucceeded), string(executor.OutcomePartial), string(executor.OutcomeFailed), string(executor.OutcomeCanceled), string(executor.OutcomeTimedOut)),
 			},
 		},
 		RequiredAlternatives: []SchemaAlternative{

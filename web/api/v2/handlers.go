@@ -199,6 +199,7 @@ func (h *Handler) handleQuery(w http.ResponseWriter, r *http.Request) {
 			Reliability:  processed.Reliability.String(),
 			SourceCount:  processed.SourceCount,
 			Sources:      processed.Sources,
+			Hosts:        processed.Hosts,
 			Verified:     processed.Verified,
 			Verification: processed.Verification,
 			Annotations:  processed.Annotations,
@@ -217,6 +218,7 @@ func (h *Handler) handleQuery(w http.ResponseWriter, r *http.Request) {
 		TotalCount:  response.TotalCount,
 		EngineStats: response.EngineStats,
 		SourceStats: response.DetailedEngineStats,
+		Outcome:     string(response.Outcome),
 		Errors:      response.Errors,
 	}
 
@@ -723,6 +725,7 @@ func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request) {
 			Banner:       a.BodySnippet,
 			Source:       a.Source,
 			Sources:      a.Sources,
+			Hosts:        a.Hosts,
 			CountryCode:  a.CountryCode,
 			Region:       a.Region,
 			City:         a.City,
@@ -739,6 +742,7 @@ func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request) {
 		Assets:      assets,
 		Stats:       resp.Stats,
 		EngineStats: resp.DetailedEngineStats,
+		Outcome:     string(resp.Outcome),
 		Errors:      resp.Errors,
 	})
 }

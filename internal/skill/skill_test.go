@@ -76,16 +76,20 @@ type queryServiceSpy struct {
 	resolveTo []string
 }
 
-func (s *queryServiceSpy) ExecuteNativeQuery(_ context.Context, opts skill.QueryOptions) (interface{}, []string, map[string]executor.EngineResultStats, error) {
+func (s *queryServiceSpy) ExecuteNativeQuery(_ context.Context, opts skill.QueryOptions) (skill.NativeQueryResult, error) {
 	s.nativeCalls++
 	s.nativeOpts = opts
 	s.nativeQuery = make(map[string]string, len(opts.Queries))
 	for name, query := range opts.Queries {
 		s.nativeQuery[name] = query
 	}
-	return []interface{}{"native-asset"}, nil, map[string]executor.EngineResultStats{
-		"fofa":   {Engine: "fofa", TotalAssets: 1},
-		"hunter": {Engine: "hunter", TotalAssets: 1},
+	return skill.NativeQueryResult{
+		Assets: []interface{}{"native-asset"},
+		Sources: map[string]executor.EngineResultStats{
+			"fofa":   {Engine: "fofa", TotalAssets: 1},
+			"hunter": {Engine: "hunter", TotalAssets: 1},
+		},
+		Outcome: executor.OutcomeSucceeded,
 	}, nil
 }
 

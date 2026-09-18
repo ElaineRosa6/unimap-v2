@@ -71,14 +71,26 @@ func (r *ReliabilityLevel) UnmarshalJSON(data []byte) error {
 // ProcessedAsset represents an asset after processing with reliability information
 type ProcessedAsset struct {
 	*model.UnifiedAsset
-	Reliability  ReliabilityLevel    `json:"reliability"`
-	SourceCount  int                 `json:"source_count"`
-	Sources      []string            `json:"sources"`
+	Reliability ReliabilityLevel `json:"reliability"`
+	SourceCount int              `json:"source_count"`
+	Sources     []string         `json:"sources"`
+	// Hosts lists every hostname seen for this endpoint when more than one was
+	// reported, with the engines that reported each. A shared endpoint (one
+	// IP:port serving several vhosts) keeps all of them; the first host used to
+	// be the only survivor.
+	Hosts        []HostEvidence      `json:"hosts,omitempty"`
 	Verified     bool                `json:"verified"`
 	Verification *model.Verification `json:"verification,omitempty"`
 	Annotations  *model.Annotation   `json:"annotations,omitempty"`
 	FirstSeen    time.Time           `json:"first_seen"`
 	LastSeen     time.Time           `json:"last_seen"`
+}
+
+// HostEvidence is one hostname observed for an endpoint together with the
+// engines that reported it.
+type HostEvidence struct {
+	Host    string   `json:"host"`
+	Sources []string `json:"sources"`
 }
 
 // EngineResultStats holds statistics for a single engine's results
@@ -100,8 +112,13 @@ type ExecuteStats struct {
 	L3Count        int `json:"l3_count"`
 }
 
-// AssetKey is the deduplication key for assets (ip:port)
+// AssetKey is the deduplication key for assets. IP+Port identifies an endpoint;
+// Host is used only for records that have no IP (domain-only results), because
+// those would otherwise all collapse onto {"", 0}.
 type AssetKey struct {
 	IP   string
 	Port int
+	// Host is the lower-cased hostname of a record without an IP. It keeps
+	// unrelated domain-only records from being merged into one another.
+	Host string
 }

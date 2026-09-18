@@ -9,7 +9,7 @@
 ## [2026-09-18] 可信查询底座（决议 A/B 阶段，分支 `fix/20260918-trustworthy-query`）
 
 按 `UNIMAP_V2_FINAL_DECISION_f81ed37_20260918.md` 执行，基线 `f81ed37`。本轮只做 A→B→C 三段，
-这里记录 A、B1 与 F4。真实上游、Docker 与 GitHub Actions 均未验证。
+这里记录 A 与整个 B 段（B1、B2、B3）。真实上游、Docker 与 GitHub Actions 均未验证。
 
 **A 验证门禁**
 
@@ -66,6 +66,37 @@
   直接回 `consume_quota`/`rest_quota`（字符串和数字都认），就照上游字段名原样记录；其余四家
   不回计数，`known=false` 是“未知”，不是“免费”。配置单价仍只在 `get_engine_info` 的
   `cost_model` 里当价目表展示，不参与本次消耗计算，查询响应里没有任何声称“已扣费”的字段。
+
+**B3 统一执行结果、域名证据与端口验证证据**
+
+- 新增统一 `outcome`（`internal/executor/outcome.go`）：`succeeded` / `partial` / `failed` /
+  `canceled` / `timed_out`，由逐引擎证据与 context 推导。查到 0 条仍是 `succeeded`；取消与超时
+  优先于逐引擎统计，因为被中断的运行里“全部引擎失败”是中断的产物，不是对引擎的判断。
+  `/api/v2/query`、`/api/v2/search`、Skill `query_assets`、MCP 结构化返回与异步任务终态共用这一套
+  词表；`web/outcome_contract_test.go` 用真实 MCP 会话逐条比对三条传输的取值。
+- F6：`AsyncQueryManager` 不再只看 `Execute` 的 Go error。终态由 `outcome` 映射（任务状态新增
+  `partial`），并且**任何终态都保留 `result`**——失败、超时、取消都留下资产、逐引擎错误与来源
+  状态，不再只剩一个空任务。请求的引擎一个都不存在时，任务由旧行为的 `succeeded`
+  （只有 `engine_error_count=1` 暗示有问题）变为 `failed`。
+- F7：去重键从 `{IP, Port}` 扩展为 `{IP, Port}` 或（记录没有 IP 时）小写 hostname。domain-only
+  记录过去全部落在 `{"", 0}` 上互相吞并，现在两个不同域名是两条记录；同一 IP:port 上的多个
+  hostname 以 `hosts`（host + 报出它的引擎）保留，只有一个 host 时不输出该字段。REST 侧此前
+  `/api/v2/search` 带 `hosts` 而 `/api/v2/query` 不带，现已一致。
+- F8：端口验证不再把所有 dial 错误写成 `closed`。只有对端明确拒绝（RST）是关闭证据；取消记
+  `unknown`/`canceled`、超时记 `filtered`/`timeout`、其余（不可达、DNS 失败等）记
+  `unknown`/`unreachable`，且都不带 `status_changed`。Windows 上 Winsock 返回的是
+  `WSAECONNREFUSED(10061)`，而 Go 在 Windows 把 `syscall.ECONNREFUSED` 定义成另一个合成值，
+  `errors.Is` 匹配不到——新增 `errno_windows.go` / `errno_other.go` 按平台取真实错误码，否则这个
+  修复在 Windows 上会退化成“永远判不出端口关闭”。
+- 新增回归用例：`internal/executor/outcome_test.go`（五态推导 + 空结果/部分/全失败/取消）、
+  `internal/service/async_outcome_test.go`（任务终态、结果保留、超时与取消）、
+  `internal/processor/host_evidence_test.go`（domain-only 不互吞、共享端点域名证据、URL 回退、
+  验证写回用同一套键）、`internal/verifier/port_failure_test.go`（取消/超时/拒绝/不可达加真实
+  拒绝连接）、`web/outcome_contract_test.go`（REST/Skill/MCP 语义一致，含未知额度不短路）。
+  全仓 `go test ./...` 与 `CGO_ENABLED=1 go test -race ./...` 通过。
+- 文档：`API.md` 补 `outcome` 词表、`hosts` 语义，以及异步任务只在进程内存、没有断点续跑的说明；
+  `openapi.yaml` 补 `Outcome`/`HostEvidence`/`ProcessedAsset`/`QueryData`/`TaskResult` schema，
+  任务状态枚举补 `partial`。
 
 ## [2026-09-17] ICP 备案查询接入
 

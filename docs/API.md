@@ -78,6 +78,40 @@ curl -X POST http://localhost:8449/api/v2/query \
 不返回任何账单数据，服务因此既不编造金额，也不把 `len(assets) × 配置单价` 当成已扣费。
 `/api/v2/capabilities` 的 `cost_model` 是配置的价目表，不是账单。
 
+一次运行的 `outcome`：`/api/v2/query` 与 `/api/v2/search` 的响应顶层、Skill `query_assets`、
+MCP `tools/call` 的结构化返回、以及异步任务的终态，用的是同一套词表。
+
+| outcome | 含义 |
+|---|---|
+| `succeeded` | 请求的每台引擎都答了，包括答“没有匹配”。`assets: []` 且 `total_count: 0` 就是这种成功 |
+| `partial` | 至少一台引擎答了、至少一台没答。答了的资产照常返回，没答的原因在 `errors` 与 `sources[].error` 里 |
+| `failed` | 没有任何一台引擎答话（引擎不存在或未启用、认证失败、额度耗尽、上游错误）。这时响应里的资产不构成目标的证据 |
+| `canceled` | 调用方取消 |
+| `timed_out` | 运行超过当前工作流模式的超时 |
+
+取消与超时优先于逐引擎统计：被中断的运行里“全部引擎失败”是中断的产物，不是对引擎的判断。
+`outcome` 不是 Go error，也不改 HTTP 状态码——逐引擎失败时调用本身仍是 200，细节在 `errors`
+和 `sources` 里。判断“这次查到什么”应看 `outcome` 与 `total_count`，不要只看 `errors` 是否为空，
+也不要把空 `assets` 直接读成失败。
+
+共享端点的 `hosts`：同一 IP:port 上有多个 hostname 时（一个端点承载多个站点），资产只合并成
+一条，但每个 hostname 和报出它的引擎都留着。只有一个 hostname 时不出现这个字段——它已经在
+资产的 `host` 里。
+
+| 字段 | 含义 |
+|---|---|
+| `hosts[].host` | 观测到的 hostname（小写） |
+| `hosts[].sources` | 报出这个 hostname 的引擎 |
+
+没有 IP 的记录（上游只给域名或 URL）按 hostname 去重：两个不同域名是两条记录，不会像过去那样
+被并成 `{IP: "", Port: 0}` 的一条。
+
+异步查询任务：`POST /api/v2/query/async` 立即返回任务对象，用 `GET /api/v2/query/tasks/{id}` 轮询。
+`status` 除 `queued`/`running` 两个中间态外就是同一套 outcome 词表，`progress` 到 100 即终态。
+任何终态都保留 `result`（资产、`errors`、`sources`、`outcome`），失败与中断不会只留下一个空任务。
+任务只存在于进程内存：进程重启后任务 ID 失效，也没有“从断点续跑”的能力——当前的持久化
+（`persistence.enabled`）只保存查询结果快照，不保存执行阶段、页码或预算。
+
 资产验证示例：
 
 ```json
@@ -293,7 +327,7 @@ MCP 说另一套的情况。没有 `Returns` 定义的技能不发 `outputSchema
 | `verify_alive` | 在 `passive` 模式下也做端口存活探测 |
 | `min_reliability` | 丢弃低于该可靠性等级的资产（0-3）。大于 0 时需要验证：否则未验证资产恒为 `L0`，会被整体过滤掉 |
 
-返回的 `assets` 是服务端处理后的资产，序列化后的 JSON 与 `/api/v2/search` 一致，含 `reliability`（`L0`-`L3`）、`source_count`、`sources`、`verified`、`verification`、`annotations`。同一查询在 API 与 Skill 之间复用同一 facade 缓存。
+返回的 `assets` 是服务端处理后的资产，序列化后的 JSON 与 `/api/v2/search` 一致，含 `reliability`（`L0`-`L3`）、`source_count`、`sources`、`hosts`、`verified`、`verification`、`annotations`。同一查询在 API 与 Skill 之间复用同一 facade 缓存。
 
 `/mcp/v1/*` 继续提供旧版 Skill REST 映射，用于现有集成迁移；它不是标准 MCP 传输端点。
 

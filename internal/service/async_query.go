@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/ElaineRosa6/unimap-v2/internal/executor"
 )
 
 type QueryTaskStatus string
@@ -19,6 +21,9 @@ const (
 	TaskFailed    QueryTaskStatus = "failed"
 	TaskCanceled  QueryTaskStatus = "canceled"
 	TaskTimedOut  QueryTaskStatus = "timed_out"
+	// TaskPartial：至少一台引擎答了、至少一台没答。终态词表与执行 outcome
+	// 一致，调用方不需要在传输之间做翻译。
+	TaskPartial QueryTaskStatus = "partial"
 )
 
 type QueryTaskEvent struct {
@@ -29,7 +34,9 @@ type QueryTaskEvent struct {
 }
 
 type QueryTask struct {
-	ID          string           `json:"id"`
+	ID string `json:"id"`
+	// Status 的终态取值就是统一的执行 outcome（succeeded / partial / failed /
+	// canceled / timed_out）；queued 与 running 是只有任务才有的中间态。
 	Status      QueryTaskStatus  `json:"status"`
 	Progress    int              `json:"progress"`
 	CreatedAt   time.Time        `json:"created_at"`
@@ -99,7 +106,17 @@ func (m *AsyncQueryManager) run(ctx context.Context, id string, req QueryRequest
 		return
 	}
 	task.CompletedAt, task.Progress = &completed, 100
+	// 无论成功、部分成功、失败还是被中断，都保留这次运行已经拿到的结果：
+	// 资产、逐引擎错误和来源状态都在里面，丢掉它们只会留下一个空任务。
+	task.Result = result
 	switch {
+	case result != nil:
+		// 执行真的跑到管线，就以管线自己的 outcome 为准：逐引擎失败已经记在
+		// 结果里，不能只看 Execute 的 Go error 是否为 nil。
+		task.Status = taskStatusFor(result.Outcome)
+		if err != nil {
+			task.Error = err.Error()
+		}
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		task.Status, task.Error = TaskTimedOut, context.DeadlineExceeded.Error()
 	case errors.Is(ctx.Err(), context.Canceled):
@@ -107,9 +124,27 @@ func (m *AsyncQueryManager) run(ctx context.Context, id string, req QueryRequest
 	case err != nil:
 		task.Status, task.Error = TaskFailed, err.Error()
 	default:
-		task.Status, task.Result = TaskSucceeded, result
+		task.Status, task.Error = TaskFailed, "query produced no result"
 	}
-	task.Events = append(task.Events, QueryTaskEvent{At: completed, Status: task.Status, Progress: 100, Message: "execution finished"})
+	task.Events = append(task.Events, QueryTaskEvent{At: completed, Status: task.Status, Progress: 100, Message: "execution finished: " + string(task.Status)})
+}
+
+// taskStatusFor 把执行 outcome 映射成任务状态。终态直接用同一套词表：某台引擎
+// 不存在或全部失败时必须读出 failed，而不是旧行为里的 succeeded。
+func taskStatusFor(outcome executor.Outcome) QueryTaskStatus {
+	switch outcome {
+	case executor.OutcomeSucceeded:
+		return TaskSucceeded
+	case executor.OutcomePartial:
+		return TaskPartial
+	case executor.OutcomeCanceled:
+		return TaskCanceled
+	case executor.OutcomeTimedOut:
+		return TaskTimedOut
+	default:
+		// failed、以及任何没被分类的结果：宁可报失败，也不谎报成功。
+		return TaskFailed
+	}
 }
 
 func (m *AsyncQueryManager) Get(id string) (*QueryTask, bool) {

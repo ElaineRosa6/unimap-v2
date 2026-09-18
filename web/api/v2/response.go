@@ -73,30 +73,39 @@ type QueryResponse struct {
 	// SourceStats carries the per-engine pagination evidence (page, upstream
 	// total, has_more, stop reason) that engine_stats reduces to a count.
 	SourceStats map[string]*executor.EngineResultStats `json:"sources,omitempty"`
-	Errors      []string                               `json:"errors,omitempty"`
+	// Outcome is the run-level verdict shared with /api/v2/search, the Skills
+	// and MCP: succeeded / partial / failed / canceled / timed_out. Zero
+	// matches is succeeded, and per-engine failures show up in errors and
+	// sources without turning the whole call into an error.
+	Outcome string   `json:"outcome"`
+	Errors  []string `json:"errors,omitempty"`
 }
 
 type AssetResponse struct {
-	ID           string                 `json:"id"`
-	IP           string                 `json:"ip"`
-	Port         int                    `json:"port"`
-	Protocol     string                 `json:"protocol"`
-	URL          string                 `json:"url,omitempty"`
-	Host         string                 `json:"host,omitempty"`
-	Title        string                 `json:"title,omitempty"`
-	Server       string                 `json:"server,omitempty"`
-	Banner       string                 `json:"banner,omitempty"`
-	Source       string                 `json:"source"`
-	CountryCode  string                 `json:"country_code,omitempty"`
-	Region       string                 `json:"region,omitempty"`
-	City         string                 `json:"city,omitempty"`
-	Extra        map[string]interface{} `json:"extra,omitempty"`
-	Reliability  string                 `json:"reliability"`
-	SourceCount  int                    `json:"source_count"`
-	Sources      []string               `json:"sources,omitempty"`
-	Verified     bool                   `json:"verified"`
-	Verification *model.Verification    `json:"verification,omitempty"`
-	Annotations  *model.Annotation      `json:"annotations,omitempty"`
+	ID          string                 `json:"id"`
+	IP          string                 `json:"ip"`
+	Port        int                    `json:"port"`
+	Protocol    string                 `json:"protocol"`
+	URL         string                 `json:"url,omitempty"`
+	Host        string                 `json:"host,omitempty"`
+	Title       string                 `json:"title,omitempty"`
+	Server      string                 `json:"server,omitempty"`
+	Banner      string                 `json:"banner,omitempty"`
+	Source      string                 `json:"source"`
+	CountryCode string                 `json:"country_code,omitempty"`
+	Region      string                 `json:"region,omitempty"`
+	City        string                 `json:"city,omitempty"`
+	Extra       map[string]interface{} `json:"extra,omitempty"`
+	Reliability string                 `json:"reliability"`
+	SourceCount int                    `json:"source_count"`
+	Sources     []string               `json:"sources,omitempty"`
+	// Hosts carries the extra hostnames of a shared endpoint (one IP:port
+	// serving several vhosts) with the engines that reported each, exactly as
+	// /api/v2/search does. It is absent when the endpoint has a single hostname.
+	Hosts        []processor.HostEvidence `json:"hosts,omitempty"`
+	Verified     bool                     `json:"verified"`
+	Verification *model.Verification      `json:"verification,omitempty"`
+	Annotations  *model.Annotation        `json:"annotations,omitempty"`
 }
 
 type QuotaResponse struct {
@@ -131,30 +140,37 @@ type SearchResponse struct {
 	Assets      []ProcessedAssetResponse               `json:"assets"`
 	Stats       *processor.ExecuteStats                `json:"stats"`
 	EngineStats map[string]*executor.EngineResultStats `json:"engine_stats"`
-	Errors      []string                               `json:"errors,omitempty"`
+	// Outcome uses the same vocabulary as /api/v2/query so one run cannot look
+	// successful here and failed there.
+	Outcome string   `json:"outcome"`
+	Errors  []string `json:"errors,omitempty"`
 }
 
 // ProcessedAssetResponse represents an asset with reliability information
 type ProcessedAssetResponse struct {
-	IP           string                 `json:"ip"`
-	Port         int                    `json:"port"`
-	Protocol     string                 `json:"protocol"`
-	URL          string                 `json:"url,omitempty"`
-	Host         string                 `json:"host,omitempty"`
-	Title        string                 `json:"title,omitempty"`
-	Server       string                 `json:"server,omitempty"`
-	Banner       string                 `json:"banner,omitempty"`
-	Source       string                 `json:"source"`
-	Sources      []string               `json:"sources"`
-	CountryCode  string                 `json:"country_code,omitempty"`
-	Region       string                 `json:"region,omitempty"`
-	City         string                 `json:"city,omitempty"`
-	Reliability  string                 `json:"reliability"`
-	SourceCount  int                    `json:"source_count"`
-	Verified     bool                   `json:"verified"`
-	Verification *model.Verification    `json:"verification,omitempty"`
-	Annotations  *model.Annotation      `json:"annotations,omitempty"`
-	Extra        map[string]interface{} `json:"extra,omitempty"`
+	IP       string   `json:"ip"`
+	Port     int      `json:"port"`
+	Protocol string   `json:"protocol"`
+	URL      string   `json:"url,omitempty"`
+	Host     string   `json:"host,omitempty"`
+	Title    string   `json:"title,omitempty"`
+	Server   string   `json:"server,omitempty"`
+	Banner   string   `json:"banner,omitempty"`
+	Source   string   `json:"source"`
+	Sources  []string `json:"sources"`
+	// Hosts carries the extra hostnames of a shared endpoint (one IP:port
+	// serving several vhosts) with the engines that reported each. It is absent
+	// when the endpoint has a single hostname.
+	Hosts        []processor.HostEvidence `json:"hosts,omitempty"`
+	CountryCode  string                   `json:"country_code,omitempty"`
+	Region       string                   `json:"region,omitempty"`
+	City         string                   `json:"city,omitempty"`
+	Reliability  string                   `json:"reliability"`
+	SourceCount  int                      `json:"source_count"`
+	Verified     bool                     `json:"verified"`
+	Verification *model.Verification      `json:"verification,omitempty"`
+	Annotations  *model.Annotation        `json:"annotations,omitempty"`
+	Extra        map[string]interface{}   `json:"extra,omitempty"`
 }
 
 // EngineCapabilityResponse represents engine capabilities

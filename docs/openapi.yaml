@@ -268,8 +268,17 @@ components:
               min_reliability: {type: integer, minimum: 0, maximum: 3}
   responses:
     QuerySuccess:
-      description: Unified processed assets, engine statistics, reliability and cache status
-      content: {application/json: {schema: {$ref: '#/components/schemas/Success'}}}
+      description: |
+        Unified processed assets, per-engine statistics and completeness evidence, and the
+        run-level outcome shared with the Skill, MCP and async task surfaces.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, data]
+            properties:
+              success: {type: boolean, enum: [true]}
+              data: {$ref: '#/components/schemas/QueryData'}
     Error:
       description: Structured error envelope
       content:
@@ -287,6 +296,26 @@ components:
         outputSchema: {type: object, description: "JSON Schema for the successful return value; its description records what empty results and partial success mean"}
         annotations: {type: object, additionalProperties: {type: string}}
     Mode: {type: string, enum: [passive, active, aggressive, stealth], default: passive}
+    Outcome:
+      type: string
+      description: |
+        How one run ended. /api/v2/query, /api/v2/search, the Skill query_assets result, the MCP
+        structured content and the async task terminal status all report this same value, so one
+        run cannot look successful on one transport and failed on another. It is not the Go error:
+        per-engine failures keep the HTTP call successful (200) and appear in errors/sources, and
+        zero matches is succeeded. Cancellation and timeout win over the per-engine tally, because
+        in an interrupted run "every engine failed" is an artefact of the interruption.
+      enum: [succeeded, partial, failed, canceled, timed_out]
+    HostEvidence:
+      type: object
+      description: |
+        One hostname observed on a shared endpoint (one IP:port serving several vhosts) with the
+        engines that reported it. Only emitted when an endpoint has more than one hostname; a
+        single hostname already lives in the asset host field.
+      required: [host, sources]
+      properties:
+        host: {type: string, description: "Lower-cased hostname"}
+        sources: {type: array, items: {type: string}, description: "Engines that reported this hostname"}
     Pagination:
       type: object
       description: |
@@ -344,6 +373,68 @@ components:
         last_check_time: {type: integer, description: Unix seconds}
         expires_at: {type: integer, description: Unix seconds}
         error: {type: string, description: Present when the balance is unknown}
+    ProcessedAsset:
+      type: object
+      description: |
+        One processed asset. /api/v2/query returns the id field, /api/v2/search omits it; both
+        carry reliability, per-engine sources and the shared-endpoint hosts evidence.
+      required: [ip, port, source, reliability, source_count, verified]
+      properties:
+        id: {type: string}
+        ip: {type: string}
+        port: {type: integer}
+        protocol: {type: string}
+        url: {type: string}
+        host: {type: string, description: "The hostname this asset is stored under"}
+        title: {type: string}
+        server: {type: string}
+        banner: {type: string}
+        source: {type: string}
+        sources: {type: array, items: {type: string}}
+        hosts: {type: array, items: {$ref: '#/components/schemas/HostEvidence'}}
+        country_code: {type: string}
+        region: {type: string}
+        city: {type: string}
+        reliability: {type: string, enum: [L0, L1, L2, L3], description: "Cross-validation level, not asset-ownership confidence"}
+        source_count: {type: integer}
+        verified: {type: boolean}
+        verification: {type: object}
+        annotations: {type: object}
+        extra: {type: object}
+    QueryData:
+      type: object
+      description: |
+        Body of /api/v2/query and /api/v2/search. /api/v2/query also returns query, engines and
+        total_count; /api/v2/search returns stats instead. Both always report assets and outcome.
+        Read outcome together with total_count: an empty assets array with outcome succeeded is a
+        valid empty answer, while partial/failed means part or all of the query is not evidence.
+      required: [assets, outcome]
+      properties:
+        query: {type: string}
+        engines: {type: array, items: {type: string}}
+        assets: {type: array, items: {$ref: '#/components/schemas/ProcessedAsset'}}
+        total_count: {type: integer, description: "Assets returned by this call; 0 with outcome succeeded is a valid empty answer"}
+        engine_stats: {type: object, additionalProperties: {type: integer}, description: "Per-engine asset counts; sources carries the same data plus completeness evidence"}
+        sources: {type: object, additionalProperties: {$ref: '#/components/schemas/EngineSource'}}
+        stats: {type: object}
+        outcome: {$ref: '#/components/schemas/Outcome'}
+        errors: {type: array, items: {type: string}}
+    TaskResult:
+      type: object
+      description: |
+        What the run itself produced, kept for EVERY terminal state: failure, cancellation and
+        timeout do not leave an empty shell. Assets here are the raw unified assets (the async
+        path does not run the processed-asset projection that /api/v2/query and the Skills use),
+        so reliability and hosts live on those surfaces; per-engine evidence is under
+        detailed_engine_stats.
+      properties:
+        assets: {type: array, items: {type: object}}
+        total_count: {type: integer}
+        engine_stats: {type: object, additionalProperties: {type: integer}}
+        detailed_engine_stats: {type: object, additionalProperties: {$ref: '#/components/schemas/EngineSource'}}
+        errors: {type: array, items: {type: string}}
+        outcome: {$ref: '#/components/schemas/Outcome'}
+        cached: {type: boolean}
     QueryRequest:
       type: object
       properties:
@@ -360,12 +451,22 @@ components:
     Error: {type: object, required: [success, error], properties: {success: {type: boolean, enum: [false]}, error: {type: object, required: [code, message], properties: {code: {type: string}, message: {type: string}, details: {type: object}}}}}
     Task:
       type: object
+      description: |
+        Async query task. queued and running are the only non-terminal statuses; every terminal
+        status is the shared Outcome vocabulary, so a task cannot read as succeeded here and
+        failed on /api/v2/query. Tasks live in process memory only: the id is gone after a
+        restart and there is no resume-from-checkpoint support.
       properties:
         success: {type: boolean}
         data:
           type: object
           properties:
             id: {type: string}
-            status: {type: string, enum: [queued, running, succeeded, failed, canceled, timed_out]}
+            status:
+              type: string
+              description: "Terminal values are the Outcome vocabulary; partial means some engines answered and some did not"
+              enum: [queued, running, succeeded, partial, failed, canceled, timed_out]
             progress: {type: integer, minimum: 0, maximum: 100}
+            result: {$ref: '#/components/schemas/TaskResult'}
+            error: {type: string, description: "Present when the run carried a Go error; per-engine failures are inside result instead"}
             events: {type: array, items: {type: object}}

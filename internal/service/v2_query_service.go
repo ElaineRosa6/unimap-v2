@@ -30,8 +30,15 @@ type QueryResponse struct {
 	DetailedEngineStats map[string]*executor.EngineResultStats `json:"detailed_engine_stats,omitempty"`
 	Stats               *processor.ExecuteStats                `json:"stats,omitempty"`
 	Errors              []string                               `json:"errors,omitempty"`
-	Cached              bool                                   `json:"cached"`
-	ProcessedAssets     []*processor.ProcessedAsset            `json:"-"`
+	// Outcome is how the run ended: succeeded (including zero matches),
+	// partial (some engines answered, some did not), failed (none answered),
+	// canceled or timed_out. REST, Skill, MCP and the task manager report this
+	// same value, so a run cannot look successful on one transport and failed
+	// on another. It is not the Go error: per-engine failures keep the call
+	// successful and appear in Errors plus the per-engine sources.
+	Outcome         executor.Outcome            `json:"outcome"`
+	Cached          bool                        `json:"cached"`
+	ProcessedAssets []*processor.ProcessedAsset `json:"-"`
 }
 
 // QueryRequest is the application-layer contract shared by API, Skill and CLI.
@@ -289,6 +296,7 @@ func (s *V2QueryService) Execute(ctx context.Context, req QueryRequest) (*QueryR
 		Assets: assets, TotalCount: len(assets), EngineStats: engineStats,
 		DetailedEngineStats: execResp.EngineStats, Stats: execResp.Stats,
 		Errors: execResp.Errors, ProcessedAssets: execResp.Assets,
+		Outcome: execResp.Outcome,
 	}
 	if s.resultStore != nil {
 		queriesCopy := make(map[string]string, len(req.Queries))

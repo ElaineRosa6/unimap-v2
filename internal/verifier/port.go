@@ -3,6 +3,7 @@ package verifier
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net"
 	"regexp"
@@ -151,14 +152,7 @@ func (v *PortVerifier) Verify(ctx context.Context, asset *model.Asset) *model.As
 
 	conn, dialTime, err := v.dialTCP(ctx, asset.IP, asset.Port)
 	if err != nil {
-		asset.Verification = &model.Verification{
-			Status:         string(StatusClosed),
-			Confidence:     0.9,
-			CurrentStatus:  "closed",
-			OriginalStatus: "open",
-			StatusChanged:  true,
-			VerifiedAt:     time.Now(),
-		}
+		asset.Verification = failureEvidence(ctx, err)
 		return asset
 	}
 	defer conn.Close()
@@ -185,6 +179,67 @@ func (v *PortVerifier) Verify(ctx context.Context, asset *model.Asset) *model.As
 	_ = banner
 
 	return asset
+}
+
+// failureEvidence turns a failed dial into the evidence it actually provides.
+// A refusal (RST) is the only failure that proves the port is closed: the
+// remote host answered "nothing is listening here". A canceled context, an
+// expired deadline, a dropped packet and an unreachable network say nothing
+// about the port, so none of them may be recorded as closed. The previous code
+// reported every dial error as a confident "closed" — including its own
+// cancellation, which is a statement the verifier was in no position to make.
+func failureEvidence(ctx context.Context, err error) *model.Verification {
+	now := time.Now()
+	unknown := func(current string, confidence float64) *model.Verification {
+		return &model.Verification{
+			Status:         string(StatusUnknown),
+			Confidence:     confidence,
+			CurrentStatus:  current,
+			OriginalStatus: "unknown",
+			StatusChanged:  false,
+			VerifiedAt:     now,
+		}
+	}
+	switch {
+	case errors.Is(ctx.Err(), context.Canceled):
+		// The caller stopped the run: no probe ever produced a verdict.
+		return unknown("canceled", 0)
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return &model.Verification{
+			Status:         string(StatusFiltered),
+			Confidence:     0.2,
+			CurrentStatus:  "timeout",
+			OriginalStatus: "unknown",
+			StatusChanged:  false,
+			VerifiedAt:     now,
+		}
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		// A silent timeout is consistent with filtering and with a slow or
+		// unreachable host: it is not evidence that the port is closed.
+		return &model.Verification{
+			Status:         string(StatusFiltered),
+			Confidence:     0.2,
+			CurrentStatus:  "timeout",
+			OriginalStatus: "unknown",
+			StatusChanged:  false,
+			VerifiedAt:     now,
+		}
+	}
+	if errors.Is(err, errConnectionRefused) {
+		return &model.Verification{
+			Status:         string(StatusClosed),
+			Confidence:     0.9,
+			CurrentStatus:  "closed",
+			OriginalStatus: "open",
+			StatusChanged:  true,
+			VerifiedAt:     now,
+		}
+	}
+	// No route, DNS failure, network unreachable and anything else we have not
+	// classified: inconclusive, not closed.
+	return unknown("unreachable", 0)
 }
 
 // dialTCP performs TCP connection test

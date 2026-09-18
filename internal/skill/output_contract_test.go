@@ -19,7 +19,7 @@ import (
 // 的占位字符串只能验证顶层键，验证不了字段类型。
 type realisticQueryServiceSpy struct{}
 
-func (realisticQueryServiceSpy) ExecuteNativeQuery(context.Context, skill.QueryOptions) (interface{}, []string, map[string]executor.EngineResultStats, error) {
+func (realisticQueryServiceSpy) ExecuteNativeQuery(context.Context, skill.QueryOptions) (skill.NativeQueryResult, error) {
 	assets := []*processor.ProcessedAsset{{
 		// Headers/Extra 非 nil：转换层总是给出 map，哪怕为空。
 		UnifiedAsset: &model.UnifiedAsset{
@@ -39,9 +39,15 @@ func (realisticQueryServiceSpy) ExecuteNativeQuery(context.Context, skill.QueryO
 	fofa.FinishPagination()
 	hunter := &engine.SearchResult{Pagination: engine.Pagination{PageSize: 50}}
 	hunter.FinishPagination()
-	return assets, []string{"hunter: upstream 503"}, map[string]executor.EngineResultStats{
-		"fofa":   {Engine: "fofa", TotalAssets: 1, Duration: 12, Pagination: fofa.Pagination},
-		"hunter": {Engine: "hunter", TotalAssets: 0, Duration: 8, Error: "upstream 503", Pagination: hunter.Pagination},
+	// outcome 因此必须是 partial：有引擎答了，也有引擎没答。
+	return skill.NativeQueryResult{
+		Assets: assets,
+		Errors: []string{"hunter: upstream 503"},
+		Sources: map[string]executor.EngineResultStats{
+			"fofa":   {Engine: "fofa", TotalAssets: 1, Duration: 12, Pagination: fofa.Pagination},
+			"hunter": {Engine: "hunter", TotalAssets: 0, Duration: 8, Error: "upstream 503", Pagination: hunter.Pagination},
+		},
+		Outcome: executor.OutcomePartial,
 	}, nil
 }
 
@@ -56,8 +62,10 @@ func (realisticQueryServiceSpy) ResolveEngines(engines []string) []string {
 // engine_stats 都是 nil。契约把它们声明成 array/object，序列化后不能是 null。
 type emptyResultQueryServiceSpy struct{}
 
-func (emptyResultQueryServiceSpy) ExecuteNativeQuery(context.Context, skill.QueryOptions) (interface{}, []string, map[string]executor.EngineResultStats, error) {
-	return []*processor.ProcessedAsset{}, nil, nil, nil
+func (emptyResultQueryServiceSpy) ExecuteNativeQuery(context.Context, skill.QueryOptions) (skill.NativeQueryResult, error) {
+	// 成功但没有结果：资产是空数组，errors 与 sources 都是 nil。契约把它们声明成
+	// array/object，序列化后不能是 null；outcome 仍然是 succeeded。
+	return skill.NativeQueryResult{Assets: []*processor.ProcessedAsset{}, Outcome: executor.OutcomeSucceeded}, nil
 }
 
 func (emptyResultQueryServiceSpy) ResolveEngines([]string) []string { return []string{"fofa"} }
