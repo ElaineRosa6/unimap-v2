@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -16,13 +17,41 @@ const okBody = `{"code":200,"params":{"list":[
   {"domain":"api.example.com","unitName":"示例科技有限公司","licence":"京ICP备00000000号-1"}
 ],"total":2}}`
 
+// requestRecorder 记录上游收到的请求。八种类型是并发查询的，httptest 的
+// handler 会在不同 goroutine 里写入，所以写入必须自带同步；读取一律返回
+// 快照，避免调用方拿到正在被追加的底层切片（race 检测器会报 growslice 与
+// append 竞争）。
+type requestRecorder struct {
+	mu       sync.Mutex
+	requests []*http.Request
+}
+
+func (r *requestRecorder) add(request *http.Request) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.requests = append(r.requests, request)
+}
+
+// snapshot 返回记录到的请求副本，顺序即到达顺序。
+func (r *requestRecorder) snapshot() []*http.Request {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]*http.Request(nil), r.requests...)
+}
+
+func (r *requestRecorder) len() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.requests)
+}
+
 // stubUpstream 起一个假的 ICP_Query 服务，并记录收到的请求。base_url 由它填，
 // 其余配置由调用方决定。
-func stubUpstream(t *testing.T, config Config, status int, body string) (*Client, *[]*http.Request) {
+func stubUpstream(t *testing.T, config Config, status int, body string) (*Client, *requestRecorder) {
 	t.Helper()
-	requests := &[]*http.Request{}
+	requests := &requestRecorder{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		*requests = append(*requests, r.Clone(r.Context()))
+		requests.add(r.Clone(r.Context()))
 		w.WriteHeader(status)
 		fmt.Fprint(w, body)
 	}))
@@ -51,10 +80,10 @@ func TestSearchBuildsUpstreamRequest(t *testing.T) {
 		t.Fatalf("Search returned error: %v", err)
 	}
 
-	if len(*requests) != 1 {
-		t.Fatalf("expected 1 upstream request, got %d", len(*requests))
+	if requests.len() != 1 {
+		t.Fatalf("expected 1 upstream request, got %d", requests.len())
 	}
-	got := (*requests)[0]
+	got := requests.snapshot()[0]
 	if got.Method != http.MethodGet {
 		t.Errorf("expected GET, got %s", got.Method)
 	}
@@ -89,7 +118,7 @@ func TestSearchSendsAPIKeyOnlyWhenConfigured(t *testing.T) {
 	if _, err := plain.Search(context.Background(), "example.com", nil, 0, 0); err != nil {
 		t.Fatalf("Search returned error: %v", err)
 	}
-	if key := (*requests)[0].Header.Get("X-ICP-API-Key"); key != "" {
+	if key := requests.snapshot()[0].Header.Get("X-ICP-API-Key"); key != "" {
 		t.Errorf("expected no API key header, got %q", key)
 	}
 
@@ -97,7 +126,7 @@ func TestSearchSendsAPIKeyOnlyWhenConfigured(t *testing.T) {
 	if _, err := authed.Search(context.Background(), "example.com", nil, 0, 0); err != nil {
 		t.Fatalf("Search returned error: %v", err)
 	}
-	if key := (*authedRequests)[0].Header.Get("X-ICP-API-Key"); key != "secret" {
+	if key := authedRequests.snapshot()[0].Header.Get("X-ICP-API-Key"); key != "secret" {
 		t.Errorf("expected API key header, got %q", key)
 	}
 }
@@ -110,10 +139,10 @@ func TestSearchUsesConfiguredDefaultTypeAndPaging(t *testing.T) {
 		t.Fatalf("Search returned error: %v", err)
 	}
 
-	if got := (*requests)[0].URL.Path; got != "/query/app" {
+	if got := requests.snapshot()[0].URL.Path; got != "/query/app" {
 		t.Errorf("expected default type app, got %s", got)
 	}
-	query := (*requests)[0].URL.Query()
+	query := requests.snapshot()[0].URL.Query()
 	if query.Get("pageNum") != "1" || query.Get("pageSize") != fmt.Sprint(DefaultPageSize) {
 		t.Errorf("expected pageNum=1&pageSize=%d, got %s/%s", DefaultPageSize, query.Get("pageNum"), query.Get("pageSize"))
 	}
@@ -128,7 +157,7 @@ func TestSearchDefaultsToWebsiteType(t *testing.T) {
 	if _, err := client.Search(context.Background(), "example.com", nil, 0, 0); err != nil {
 		t.Fatalf("Search returned error: %v", err)
 	}
-	if got := (*requests)[0].URL.Path; got != "/query/web" {
+	if got := requests.snapshot()[0].URL.Path; got != "/query/web" {
 		t.Errorf("expected unset default_type to fall back to web, got %s", got)
 	}
 }
@@ -140,7 +169,7 @@ func TestSearchCapsPageSize(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Search returned error: %v", err)
 	}
-	if got := (*requests)[0].URL.Query().Get("pageSize"); got != fmt.Sprint(MaxPageSize) {
+	if got := requests.snapshot()[0].URL.Query().Get("pageSize"); got != fmt.Sprint(MaxPageSize) {
 		t.Errorf("expected pageSize capped at %d, got %s", MaxPageSize, got)
 	}
 	if result.PageSize != MaxPageSize {
@@ -156,7 +185,7 @@ func TestSearchDeduplicatesTypesPreservingOrder(t *testing.T) {
 		t.Fatalf("Search returned error: %v", err)
 	}
 
-	if got := strings.Join(recordedPaths(*requests), ","); got != "/query/app,/query/web" {
+	if got := strings.Join(recordedPaths(requests.snapshot()), ","); got != "/query/app,/query/web" {
 		t.Errorf("expected each type queried once, got %s", got)
 	}
 	if len(result.Groups) != 2 || result.Groups[0].Type != "app" || result.Groups[1].Type != "web" {
@@ -256,7 +285,7 @@ func TestSearchRejectsInvalidInput(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			before := len(*requests)
+			before := requests.len()
 
 			result, err := client.Search(context.Background(), tc.keyword, tc.types, 1, 1)
 
@@ -270,7 +299,7 @@ func TestSearchRejectsInvalidInput(t *testing.T) {
 			if result != nil {
 				t.Error("expected no result")
 			}
-			if len(*requests) != before {
+			if requests.len() != before {
 				t.Error("invalid input must be rejected before calling the upstream")
 			}
 		})

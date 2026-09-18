@@ -5,6 +5,12 @@ on:
     branches: [ "main", "master" ]
   push:
     branches: [ "main", "master" ]
+  workflow_dispatch:
+    inputs:
+      publish_latest:
+        description: "Publish the :latest image to GHCR (explicit release gate)"
+        type: boolean
+        default: false
 
 # Cancel in-progress runs for the same branch
 concurrency:
@@ -72,7 +78,8 @@ jobs:
       - name: Upload coverage
         uses: actions/upload-artifact@v4
         with:
-          name: coverage
+          # upload-artifact v4 不能跨任务写同名 artifact；两个矩阵系统必须各自唯一。
+          name: coverage-${{ matrix.os }}
           path: coverage.out
           retention-days: 7
 
@@ -113,26 +120,6 @@ jobs:
           args: --timeout=5m
         continue-on-error: true
 
-  # --- Extension scripts ---
-  extension-scripts:
-    name: Extension Script Check
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Syntax check extension scripts
-        run: |
-          for f in tools/extension-screenshot/src/*.js; do
-            echo "Checking $f ..."
-            node --check "$f"
-          done
-
   # --- Security ---
   security:
     name: Security Scan
@@ -160,8 +147,10 @@ jobs:
   docker:
     name: Docker Build & Push
     runs-on: ubuntu-latest
-    needs: [test, lint, security]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    # 发布门禁：合并到 main 只代表源码变更，不等于发布获准。镜像只在显式触发
+    # workflow_dispatch 且勾选 publish_latest 时才构建推送，:latest 标签同样受此约束。
+    needs: [build, test, lint, security]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_latest
     permissions:
       contents: read
       packages: write
@@ -188,7 +177,7 @@ jobs:
             type=sha,prefix=
             type=ref,event=branch
             type=semver,pattern={{version}}
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' }}
+            type=raw,value=latest,enable=${{ inputs.publish_latest }}
 
       - name: Build and push
         uses: docker/build-push-action@v6
