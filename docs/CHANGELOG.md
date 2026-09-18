@@ -52,3 +52,25 @@
 - 启动脚本默认运行本机服务，启动前增量构建并显示版本；本地配置优先 `configs/config.yaml`，不存在则用禁用引擎的 clean 配置。Docker 模式需显式指定，端口提示修正为 `8449`。
 - Web `-version`、CLI `version`/`-version`/`--version` 在读取配置前返回；健康响应增加 `build`。
 - 普通 `go build` 可读取 Go 自带的 VCS 提交信息；未注入构建时间时保持 `unknown`，不把提交时间当成构建时间。
+## [2026-09-18] 稳定化交付
+
+不新增业务功能、不扩大重构范围的一轮收口，四个阶段各一个独立提交（分支
+`stabilize/20260918`，`main` 未动）。
+
+- **保全与基线**：先把工作区（已暂存 + 未暂存 + 必要未跟踪文件）做成可恢复快照
+  （`.local/snapshots/20260918/`，含 `git bundle verify` 通过的 bundle），再建立
+  源码基线提交，并把必要源码、测试、脚本与配置示例一并入库。
+- **真实健康状态**：`/health` 与 `/api/v2/health` 不再用"对象非空"冒充可用。
+  新增 `internal/health` 统一状态词汇（`disabled`/`missing_dependency`/`ready`/
+  `partial`/`error`/`unverified`），新增 `components` 字段给出状态、原因与逐工具
+  明细；单个工具缺依赖只让组件变 `partial`；可选组件关闭或出错不改变 `status`。
+  健康检查只做本地自检，不访问上游、不执行外部工具。
+- **四技能输出契约**：技能的 `Returns` 升级为可机读 JSON Schema，Skill REST 的
+  `outputSchema`、MCP `tools/list` 的 `outputSchema` 与 `tools/call` 的
+  `structuredContent` 出自同一处定义；各技能写明空结果与部分成功的语义；ICP 八种
+  类型的字段按真实探测证据标注，未取到证据的部分明确标注。
+- **有限清理**：删除无消费者的浏览器登录遗留（连带去除 chromedp 系列依赖，直接
+  依赖 9 → 7）；`logger` 补上初始化与 `LOG_LEVEL` 生效路径；审计产物归档到
+  `.local/archives/audit-20260918/` 并取消跟踪。
+
+详细命令与结果见 [VERIFICATION_20260918.md](VERIFICATION_20260918.md)。

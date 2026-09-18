@@ -1,15 +1,48 @@
 # UniMap v2 当前工程状态
 
-核对日期：2026-09-17（Asia/Shanghai）。本文件是工程状态入口；账号、引擎和部署的历史验证不替代实时检查。
+核对日期：2026-09-18（Asia/Shanghai）。本文件是工程状态入口；账号、引擎和部署的历史验证不替代实时检查。
+
+最近一轮（稳定化交付）的逐项命令与结果见 [VERIFICATION_20260918.md](VERIFICATION_20260918.md)。
 
 按日期记录的历次改动见 [CHANGELOG.md](CHANGELOG.md)；本文件只描述当前状态。
 
 ## 代码基线
 
-- 本地和远端 `main` 都停在 `a6355d59806e4566e2ad34083112c422d99d665e`（2026-09-03）。2026-09-14 与 2026-09-17 两轮的改动都在工作区，**尚未提交**。
+- `main` 与 `origin/main` 仍停在 `a6355d59806e4566e2ad34083112c422d99d665e`（2026-09-03）。
+- 2026-09-14 与 2026-09-17 两轮改动，连同 2026-09-18 的稳定化交付，已全部提交在
+  分支 `stabilize/20260918` 上（`a6355d5 → c2038c7 → ed8b6ab → 48ffcac → 1af6f3e → 验收提交`），
+  `main` 未被改动。合并与否由使用者决定。
+- 本轮之后：生产 Go 代码 12379 行、测试 6318 行，`internal` 顶层包 20 个，直接依赖 7 个，`go.sum` 107 行，`^func Test` 计 287 个。
 - 统一 Runtime、Skill 多引擎原生查询和标准 MCP Streamable HTTP `/mcp` 已合入。
 - 2026-09-17 最小化削减后：生产 Go 23176 → 13620 行，全部 Go 37915 → 20693 行；`internal` 顶层包 24 → 19；直接依赖 13 → 9，间接依赖 30 → 23，`go.sum` 152 → 126 行。
 - v1 保留 Web UI、浏览器自动化等职责；v2 为纯 API/CLI/Agent 执行服务，没有 GUI 构建目标。
+
+## 2026-09-18 稳定化交付
+
+不新增业务功能、不扩大重构范围的一轮收口，五步各自独立提交，全部验证命令与结果
+记录在 [VERIFICATION_20260918.md](VERIFICATION_20260918.md)。
+
+- **保全与基线**：`main` 之上建立保全分支，工作区先做可恢复快照
+  （`.local/snapshots/20260918/`，bundle 通过 `git bundle verify`），再提交源码基线；
+  未入库的必要文件（`internal/skill/icp.go`、`scripts/build.ps1`、`.gitattributes`、
+  若干测试、`docs/CURRENT_STATUS.md`、`docs/CHANGELOG.md`）全部补齐。
+- **真实健康状态**：`/health` 与 `/api/v2/health` 过去用"对象非空"冒充 ICP/PDTools
+  可用（`s.icpClient != nil`、`s.pdTools != nil`），v2 健康接口还上报了并不存在的
+  `database`/`cache` 组件。现在统一由 `internal/health` 表达状态：`disabled`、
+  `missing_dependency`、`ready`、`partial`、`error`、`unverified`。顶层 `icp`/`pdtools`
+  等于组件 `usable`，另有 `components` 给出原因与逐工具明细；单个工具缺依赖只让组件
+  变 `partial`；可选组件关闭或出错都不改变 `status`。两个状态方法都只做本地自检
+  （配置完整性、`LookPath`），健康检查不消耗任何查询额度。
+- **四技能输出契约**：`Returns` 升级为可机读 JSON Schema，`DescribeSkill` 同时产出
+  `inputSchema` 与 `outputSchema`；Skill REST、MCP `tools/list` 与 `tools/call` 的
+  `structuredContent` 出自同一处定义。空结果与部分成功的既有语义写进各自的 schema
+  描述；ICP 八种类型的字段按真实探测证据标注，违法违规四类没有样本的部分明确标注
+  为"字段未经证实"。
+- **有限清理**：删除 `internal/auth/browser_login.go` 与 `v2_auth.go`（互相引用、无其它
+  消费者、无测试），`go mod tidy` 后 chromedp 系列依赖全部退出（直接依赖 9 → 7）；
+  `logger` 补上 `InitFromEnv` 并由 `cmd/unimap-web` 调用，`LOG_LEVEL` 才真正生效；
+  审计产物归档到 `.local/archives/audit-20260918/` 并取消跟踪；`pyghidra_mcp_projects/`
+  加入 `.gitignore`。
 
 ## 2026-09-17 ICP 备案查询接入
 
@@ -112,10 +145,20 @@ v2 的前提是「AI 负责生成引擎原生查询」，但服务交给 AI 的�
 
 ## 未决事项
 
-- 四个旋钮（`log.level`、`system.max_concurrent`、`system.retry_attempts`、`system.user_agent`）因无读取方而删除：`logger.Init` 从未被调用；executor 的并行执行（`executeParallel`）按引擎数直接起 goroutine，没有任何并发上限，所以 `system.max_concurrent` 从来没有生效过；查询缓存 TTL 硬编码为 `service.DefaultQueryCacheTTL`（5 分钟）。若要恢复，每项约三行。
+- 日志开关在 2026-09-18 恢复了一条真实路径：`logger.Init` 过去从未被调用，现在由
+  `cmd/unimap-web` 通过 `logger.InitFromEnv` 调用，`LOG_LEVEL`（debug/info/warn/error）
+  生效，未知值回落 `info`；没有恢复 `log.file` 等文件输出旋钮。
+- 其余三个旋钮（`system.max_concurrent`、`system.retry_attempts`、`system.user_agent`）
+  仍因无读取方而缺失：executor 的并行执行（`executeParallel`）按引擎数直接起 goroutine，
+  没有并发上限；查询缓存 TTL 硬编码为 `service.DefaultQueryCacheTTL`（5 分钟）。若要恢复，每项约三行。
 - 五个引擎的语法速查表与字段清单来自仓库内 2026-08-10 版的语法核对文档，本轮没有真实账号可对照，属于"按文档逐条誊写"而不是"实机验证"。Hunter 那份文档自己就注明帮助页需要登录态，少见字段尤其不确定；拿到账号后应拿真实查询回跑一遍再改。
-- 未入库文件：`.gitattributes`、`scripts/build.ps1`（`scripts/start.ps1:27` 依赖它，未入库会导致新克隆无法启动）、`docs/CURRENT_STATUS.md`、`docs/CHANGELOG.md`，以及 `internal/skill/icp.go`、`internal/skill/icp_test.go`、`internal/appversion/appversion_test.go`、`internal/engine/capabilities_test.go`、`internal/processor/types_test.go`、`web/server_version_test.go`。
-- `pyghidra_mcp_projects/` 是与本项目无关的残留目录。
+- 未入库文件问题在 2026-09-18 的基线提交中已解决：`.gitattributes`、`scripts/build.ps1`、
+  `docs/CURRENT_STATUS.md`、`docs/CHANGELOG.md` 以及 `internal/skill/icp.go` 等测试文件
+  都已进入版本库，干净检出已实测可构建、可测试、可启动。
+- `pyghidra_mcp_projects/` 是与本项目无关的残留目录，2026-09-18 起加入 `.gitignore`，
+  文件原地保留。
+- `main` 尚未合并 `stabilize/20260918`；真实引擎账号、Docker 与跨平台验收仍未完成，
+  逐项状态见 [VERIFICATION_20260918.md](VERIFICATION_20260918.md)。
 
 ## 2026-09-14 工程优化（构建与版本入口）
 

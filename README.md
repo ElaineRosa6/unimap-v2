@@ -74,6 +74,9 @@ pwsh -File .\scripts\start.ps1      # 增量构建后前台启动，避免误用
 启动脚本优先使用 `configs/config.yaml`；文件不存在时使用禁用引擎的 `configs/config.clean.yaml`。
 配置真实引擎时，先复制 `configs/config.yaml.example` 为 `configs/config.yaml`，再填写自己的配置。
 默认端口为 `8449`；可用 `-Config <path> -Port <port>` 显式覆盖。`/health` 的 `build` 字段与命令行版本信息来自同一模块。
+`/health` 的 `components` 字段报告 ICP 与 PDTools 的真实就绪状态（`disabled`、`missing_dependency`、
+`ready`、`partial`、`unverified`、`error`），它只做本地自检，不访问上游也不执行外部工具；日志级别用
+环境变量 `LOG_LEVEL`（`debug`/`info`/`warn`/`error`）控制，缺省或无法识别时为 `info`。
 
 Linux/macOS：
 
