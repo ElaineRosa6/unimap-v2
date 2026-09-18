@@ -63,7 +63,6 @@ func TestVerificationCache_Clear(t *testing.T) {
 func TestPortVerifier_DefaultConfig(t *testing.T) {
 	v := verifier.NewPortVerifier()
 
-	assert.Equal(t, verifier.StrategyFull, v.Mode)
 	assert.Equal(t, 100, v.Concurrency)
 }
 

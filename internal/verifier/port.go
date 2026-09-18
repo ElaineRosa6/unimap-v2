@@ -24,15 +24,6 @@ const (
 	StatusUnknown  PortStatus = "unknown"
 )
 
-// VerificationStrategy defines the verification depth
-type VerificationStrategy string
-
-const (
-	StrategyQuick VerificationStrategy = "quick"
-	StrategyFull  VerificationStrategy = "full"
-	StrategyDeep  VerificationStrategy = "deep"
-)
-
 // ProtocolProbe defines a protocol detection probe
 type ProtocolProbe struct {
 	Name     string
@@ -44,7 +35,6 @@ type ProtocolProbe struct {
 
 // PortVerifier verifies port liveness and identifies protocols
 type PortVerifier struct {
-	Mode           VerificationStrategy
 	ConnectTimeout time.Duration
 	ReadTimeout    time.Duration
 	Concurrency    int
@@ -55,7 +45,6 @@ type PortVerifier struct {
 // NewPortVerifier creates a new port verifier
 func NewPortVerifier(opts ...func(*PortVerifier)) *PortVerifier {
 	v := &PortVerifier{
-		Mode:           StrategyFull,
 		ConnectTimeout: 5 * time.Second,
 		ReadTimeout:    3 * time.Second,
 		Concurrency:    100,

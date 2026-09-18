@@ -113,16 +113,13 @@ func (e *Executor) Execute(ctx context.Context, req *ExecuteRequest) (*ExecuteRe
 	// Step 3: Process results (dedup + merge + reliability)
 	processed := e.processor.Process(rawResults)
 
-	// Step 4: Port verification (mode-dependent)
+	// Step 4: Port verification (when the mode or the request asks for it)
 	if (modeConfig.VerifyPorts || req.VerifyAlive) && len(processed) > 0 {
 		rawAssets := processedToRawAssets(processed)
-		strategy := verifier.StrategyQuick
-		if modeConfig.VerifyStrategy == "full" {
-			strategy = verifier.StrategyFull
-		} else if modeConfig.VerifyStrategy == "deep" {
-			strategy = verifier.StrategyDeep
-		}
-		e.verifier.Mode = strategy
+		// The verifier is stateless between calls: every call dials and probes the
+		// same way. Per-mode depth (quick/full) is not implemented, so the executor
+		// selects nothing here. Writing a shared strategy field on the verifier was
+		// both a data race under concurrent queries and a promise nothing kept.
 		verified := e.verifier.VerifyBatch(ctx, rawAssets)
 		applyVerification(processed, verified)
 		e.processor.RefreshReliability(processed)

@@ -18,13 +18,12 @@ const (
 
 // ModeConfig holds configuration for each query mode
 type ModeConfig struct {
-	VerifyPorts    bool          // Whether to verify port liveness
-	VerifyStrategy string        // "quick", "full", or "deep"
-	Annotate       bool          // Whether to run annotation engine
-	CrossVerify    bool          // Whether cross-validation is required
-	UsePDTools     bool          // Whether to run PDTools workflow
-	Timeout        time.Duration // Query timeout
-	Description    string        // Human-readable description
+	VerifyPorts bool          // Whether to verify port liveness
+	Annotate    bool          // Whether to run annotation engine
+	CrossVerify bool          // Whether cross-validation is required
+	UsePDTools  bool          // Whether to run PDTools workflow
+	Timeout     time.Duration // Query timeout
+	Description string        // Human-readable description
 }
 
 // DefaultModeConfigs holds default configurations for each mode
@@ -35,14 +34,14 @@ var DefaultModeConfigs = map[QueryMode]ModeConfig{
 		Description: "Passive: engine queries only, no active scanning",
 	},
 	ModeActive: {
-		VerifyPorts: true, VerifyStrategy: "quick", Annotate: true,
+		VerifyPorts: true, Annotate: true,
 		CrossVerify: true, UsePDTools: false, Timeout: 120 * time.Second,
-		Description: "Active: engine queries + quick port verification + annotation",
+		Description: "Active: engine queries + port verification + annotation",
 	},
 	ModeAggressive: {
-		VerifyPorts: true, VerifyStrategy: "full", Annotate: true,
+		VerifyPorts: true, Annotate: true,
 		CrossVerify: true, UsePDTools: true, Timeout: 300 * time.Second,
-		Description: "Aggressive: full verification + annotation + PDTools workflow",
+		Description: "Aggressive: port verification + annotation + PDTools workflow",
 	},
 	ModeStealth: {
 		VerifyPorts: false, Annotate: false, CrossVerify: false,

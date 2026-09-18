@@ -2,9 +2,25 @@
 
 > 本文件按发生日期记录变更，最新在上。条目只代表对应日期的事实，当时的“待办”“未提交”不代表现在；当前状态以 README、API、ARCHITECTURE 和 [CURRENT_STATUS.md](CURRENT_STATUS.md) 为准，更细的清单在后者。
 
-**基线**：本地与远端 `main` 都停在 `a6355d59806e4566e2ad34083112c422d99d665e`（2026-09-03）。以下条目都还在工作区，**尚未提交**。
+**基线**：本地与远端 `main` 都停在 `a6355d59806e4566e2ad34083112c422d99d665e`（2026-09-03）。2026-09-18 起的
+A/B/C 改动已提交在本地分支 `fix/20260918-trustworthy-query`，**尚未推送、尚未合并**。
 
 ---
+
+## [2026-09-19] 修掉查询路径的并发写竞态（分支 `fix/20260918-trustworthy-query`）
+
+- `Executor.Execute` 每次验证都在共享的 `PortVerifier` 上写 `Mode`（`internal/executor/executor.go:125`），
+  而 `PortVerifier.Mode` 在整个 verifier 包里从未被读取。这个字段同时做了两件坏事：并发 `/api/v2/query`
+  互相踩同一个字段（4 个并发请求带 `verify_alive` 即可在 `-race` 下稳定复现 write/write），并且让模式表里的
+  quick/full/deep 变成一个没人兑现的承诺。现在删掉该字段和那段赋值：验证行为不变（本来就没人读），竞态消失。
+- 同步清掉随之失去唯一消费者的 `VerificationStrategy` 类型/常量与 `ModeConfig.VerifyStrategy`，并改掉两处
+  对外口径：Skill 的 `mode` 参数说明与 `ARCHITECTURE.md` 的模式表不再宣称 active=quick、aggressive=full，
+  改为"打开验证就走同一条 TCP 连接加协议探测路径"。模式表里的 `CrossVerify` 同样没有消费者，本次未动。
+- 新增回归用例 `internal/executor/concurrent_verify_test.go`：8 个并发请求各 5 轮，走真实 loopback 监听端口，
+  断言每次都拿到 `open`/`http` 验证证据（把验证悄悄关掉也会失败）。该用例已在旧实现上验证过：必报
+  `executor.go:125` 的竞态。
+- 如果确实需要按模式区分验证深度，那是一次行为变更（active 模式将不再做协议探测，`service`/`version`/`banner`
+  会缺失），应单独一轮，不在这条修复里顺手实现。
 
 ## [2026-09-18] 可信查询底座（决议 A/B/C 阶段，分支 `fix/20260918-trustworthy-query`）
 

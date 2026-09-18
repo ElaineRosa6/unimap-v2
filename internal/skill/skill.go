@@ -279,7 +279,7 @@ func (s *QuerySkill) GetSchema() SkillSchema {
 			{
 				Name:        "mode",
 				Type:        "string",
-				Description: "Execution mode: passive (query only), active (quick port verify + annotation), aggressive (full verify + annotation + PDTools), stealth (first engine only, minimal footprint)",
+				Description: "Execution mode: passive (query only), active (port verify + annotation), aggressive (port verify + annotation + PDTools), stealth (first engine only, minimal footprint)",
 				Required:    false,
 				Default:     "passive",
 			},

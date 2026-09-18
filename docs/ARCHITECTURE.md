@@ -36,9 +36,12 @@ HTTP API / Standard MCP / Skill REST compatibility / CLI
 | 模式 | 引擎 | 端口验证 | 标注 | PDTools |
 |---|---|---|---|---|
 | passive | 全部指定引擎 | 按请求可选 | 否 | 否 |
-| active | 全部指定引擎 | quick | 是 | 否 |
-| aggressive | 全部指定引擎 | full | 是 | 是 |
+| active | 全部指定引擎 | 是 | 是 | 否 |
+| aggressive | 全部指定引擎 | 是 | 是 | 是 |
 | stealth | 排序后的首个引擎 | 否 | 否 | 否 |
+
+端口验证只有开关，没有深度档位：任何一种模式打开验证后走的都是同一条 TCP 连接加协议探测路径。
+不要按“quick/full/deep”去预期不同强度的探测，那些档位从未实现。
 
 ## 核心模块
 

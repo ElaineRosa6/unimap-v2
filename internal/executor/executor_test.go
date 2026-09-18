@@ -64,54 +64,49 @@ func TestExecute_InvalidEngine(t *testing.T) {
 
 func TestGetModeConfig(t *testing.T) {
 	tests := []struct {
-		name           string
-		mode           executor.QueryMode
-		verifyPorts    bool
-		verifyStrategy string
-		annotate       bool
-		crossVerify    bool
-		usePDTools     bool
-		timeout        time.Duration
+		name        string
+		mode        executor.QueryMode
+		verifyPorts bool
+		annotate    bool
+		crossVerify bool
+		usePDTools  bool
+		timeout     time.Duration
 	}{
 		{
-			name:           "passive",
-			mode:           executor.ModePassive,
-			verifyPorts:    false,
-			verifyStrategy: "",
-			annotate:       false,
-			crossVerify:    false,
-			usePDTools:     false,
-			timeout:        60 * time.Second,
+			name:        "passive",
+			mode:        executor.ModePassive,
+			verifyPorts: false,
+			annotate:    false,
+			crossVerify: false,
+			usePDTools:  false,
+			timeout:     60 * time.Second,
 		},
 		{
-			name:           "active",
-			mode:           executor.ModeActive,
-			verifyPorts:    true,
-			verifyStrategy: "quick",
-			annotate:       true,
-			crossVerify:    true,
-			usePDTools:     false,
-			timeout:        120 * time.Second,
+			name:        "active",
+			mode:        executor.ModeActive,
+			verifyPorts: true,
+			annotate:    true,
+			crossVerify: true,
+			usePDTools:  false,
+			timeout:     120 * time.Second,
 		},
 		{
-			name:           "aggressive",
-			mode:           executor.ModeAggressive,
-			verifyPorts:    true,
-			verifyStrategy: "full",
-			annotate:       true,
-			crossVerify:    true,
-			usePDTools:     true,
-			timeout:        300 * time.Second,
+			name:        "aggressive",
+			mode:        executor.ModeAggressive,
+			verifyPorts: true,
+			annotate:    true,
+			crossVerify: true,
+			usePDTools:  true,
+			timeout:     300 * time.Second,
 		},
 		{
-			name:           "stealth",
-			mode:           executor.ModeStealth,
-			verifyPorts:    false,
-			verifyStrategy: "",
-			annotate:       false,
-			crossVerify:    false,
-			usePDTools:     false,
-			timeout:        30 * time.Second,
+			name:        "stealth",
+			mode:        executor.ModeStealth,
+			verifyPorts: false,
+			annotate:    false,
+			crossVerify: false,
+			usePDTools:  false,
+			timeout:     30 * time.Second,
 		},
 	}
 
@@ -120,7 +115,6 @@ func TestGetModeConfig(t *testing.T) {
 			cfg := executor.GetModeConfig(tc.mode)
 
 			assert.Equal(t, tc.verifyPorts, cfg.VerifyPorts, "VerifyPorts")
-			assert.Equal(t, tc.verifyStrategy, cfg.VerifyStrategy, "VerifyStrategy")
 			assert.Equal(t, tc.annotate, cfg.Annotate, "Annotate")
 			assert.Equal(t, tc.crossVerify, cfg.CrossVerify, "CrossVerify")
 			assert.Equal(t, tc.usePDTools, cfg.UsePDTools, "UsePDTools")
