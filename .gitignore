@@ -67,6 +67,8 @@ skills/*/node_modules/
 .monkeycode/
 .audit-results/
 .audit-results-incremental/
+# 与本项目无关的残留目录（PyGhidra 工程数据）；不跟踪，也不改动其中的内容。
+pyghidra_mcp_projects/
 
 # Claude/Codex local state
 .claude/

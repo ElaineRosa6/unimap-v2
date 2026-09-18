@@ -23,6 +23,11 @@ func main() {
 		return
 	}
 
+	// 先起日志再读配置：配置错误也要有统一格式的输出。logger 写标准输出，
+	// CLI 不初始化它，避免污染 CLI 的数据输出。
+	logger.InitFromEnv("unimap-web", appversion.Short())
+	defer func() { _ = logger.Sync() }()
+
 	cfgManager := config.NewManager(*configPath)
 	if err := cfgManager.Load(); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to load config: %v\n", err)
