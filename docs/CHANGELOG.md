@@ -21,6 +21,13 @@ A/B/C 改动已提交在本地分支 `fix/20260918-trustworthy-query`，**尚未
   `executor.go:125` 的竞态。
 - 如果确实需要按模式区分验证深度，那是一次行为变更（active 模式将不再做协议探测，`service`/`version`/`banner`
   会缺失），应单独一轮，不在这条修复里顺手实现。
+- 新增 `internal/engine/credential_rotation_integration_test.go`：真实 FOFA 适配器打本地 HTTP 上游，在真实
+  状态码上验证池子的轮换决策，而不是喂一个构造好的错误——401 换到第二把并把结果归到它；403 与 503 一次都
+  不换（另一把 Key 的请求数为 0）；429 换 Key；同 `quota_group` 的 429 不换（第二个请求根本不会发出）。
+- 迁移与回滚在真实二进制上演练过（`main` 的旧二进制写 v1 → 新代码迁移出 v2 → 回滚）：`.bak` 与迁移前的
+  v1 文件字节相同（SHA256 一致）；旧二进制读不了 v2 文件本身（`cannot unmarshal number into ...
+  credentials.Record`），所以回滚靠的是 `.bak`——把 `.bak` 覆盖回主文件、以及直接删掉 v2 主文件让旧代码
+  自动回退，两条路都验证过、都能读回原凭据。本地没有真实引擎 Key、没有 Docker，所以真实上游与镜像仍未验证。
 
 ## [2026-09-18] 可信查询底座（决议 A/B/C 阶段，分支 `fix/20260918-trustworthy-query`）
 
