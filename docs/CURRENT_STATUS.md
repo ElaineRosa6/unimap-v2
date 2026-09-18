@@ -4,6 +4,9 @@
 
 最近一轮（稳定化交付）的逐项命令与结果见 [VERIFICATION_20260918.md](VERIFICATION_20260918.md)。
 
+下一轮的能力缺口核实与实施规划见 [GAP_ANALYSIS_20260918.md](GAP_ANALYSIS_20260918.md) 与
+[PLAN_NEXT_20260918.md](PLAN_NEXT_20260918.md)；两者都是待办，尚未实施。
+
 按日期记录的历次改动见 [CHANGELOG.md](CHANGELOG.md)；本文件只描述当前状态。
 
 ## 代码基线
