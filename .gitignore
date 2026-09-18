@@ -69,6 +69,9 @@ skills/*/node_modules/
 .audit-results-incremental/
 # 与本项目无关的残留目录（PyGhidra 工程数据）；不跟踪，也不改动其中的内容。
 pyghidra_mcp_projects/
+# 用户提供的参考资料（网络测绘技能包导出），只作核对依据，不入库。
+自动化信息收集Skills/
+自动化信息收集Skills.zip
 
 # Claude/Codex local state
 .claude/
