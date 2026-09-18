@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -28,9 +29,11 @@ import (
 const (
 	// DefaultPageSize 与上游默认值一致。
 	DefaultPageSize = 20
-	// MaxPageSize 是上游之外自设的上限：一次工具调用不应该把整份备案列表
-	// 拖进调用方的上下文。
-	MaxPageSize = 100
+	// MaxPageSize 是本适配器的单页上限。上游当前实测的单页上限是 40：超过就整页
+	// 取不到，所以把旧的 41–100 输入 clamp 到 40，而不是放大成 400。这是"当前
+	// 观察到的兼容上限"（依据 TestSearchCapsPageSize 与 docs/GAP_ANALYSIS_20260918.md），
+	// 不是"ICP 接口永远限制 40"。
+	MaxPageSize = 40
 	// MaxKeywordLength 沿用 v1 在 HTTP 层的限制。
 	MaxKeywordLength = 256
 	// errorSnippetLimit 限制错误信息里回显的上游响应长度。
@@ -132,14 +135,111 @@ type Record struct {
 	UpdateRecordTime string          `json:"updateRecordTime,omitempty"`
 }
 
+// GroupOutcome 描述一种类型的结果有多可信。只给一句 error 文案不足以让调用方
+// 区分"上游限流"与"确实没有备案"，所以可信度单独成为一个可判定字段。
+type GroupOutcome string
+
+const (
+	// OutcomeOK：上游返回了记录。
+	OutcomeOK GroupOutcome = "ok"
+	// OutcomeEmptyUnverified：上游用成功响应返回了零条记录。实测材料
+	// （docs/GAP_ANALYSIS_20260918.md）记录限流/验证码失败也可能落成 200 空列表，
+	// 客户端拿到响应后无法区分，因此不得据此断言"没有备案"。
+	OutcomeEmptyUnverified GroupOutcome = "empty_unverified"
+	// OutcomeRateLimited：上游限流或拦截，查询没有被真正执行——HTTP 429，或上游
+	// 文案指向调用过频、验证码失败。
+	OutcomeRateLimited GroupOutcome = "rate_limited"
+	// OutcomeTimeout：上游或客户端超时。
+	OutcomeTimeout GroupOutcome = "timeout"
+	// OutcomeCanceled：调用方取消。
+	OutcomeCanceled GroupOutcome = "canceled"
+	// OutcomeUpstreamError：其它上游或协议错误。
+	OutcomeUpstreamError GroupOutcome = "upstream_error"
+)
+
+// upstreamError 给上游失败附上机器可读的分类，避免调用方只能靠匹配错误文案
+// 判断该退避重试，还是该换个关键词。
+type upstreamError struct {
+	outcome GroupOutcome
+	message string
+	cause   error
+}
+
+func (e *upstreamError) Error() string { return e.message }
+
+// Unwrap 保留原始错误，让调用方仍能用 errors.Is / errors.As 判断底层原因
+// （例如 context.DeadlineExceeded）。
+func (e *upstreamError) Unwrap() error { return e.cause }
+
+func newUpstreamError(outcome GroupOutcome, format string, args ...interface{}) error {
+	return &upstreamError{outcome: outcome, message: fmt.Sprintf(format, args...)}
+}
+
+// wrapUpstreamError 与 newUpstreamError 相同，但保留 cause 供 errors.Is 使用。
+func wrapUpstreamError(outcome GroupOutcome, cause error, format string, args ...interface{}) error {
+	return &upstreamError{outcome: outcome, message: fmt.Sprintf(format, args...), cause: cause}
+}
+
+// outcomeOf 取出错误里携带的分类；没有分类的按普通上游错误处理。
+func outcomeOf(err error) GroupOutcome {
+	var upstream *upstreamError
+	if errors.As(err, &upstream) {
+		return upstream.outcome
+	}
+	return OutcomeUpstreamError
+}
+
+// rateLimitHints 是上游在限流/拦截时用的文案片段。上游没有稳定的错误码，
+// 只能同时看 HTTP 状态与文案；命中就归类为限流，而不是当成普通失败。
+var rateLimitHints = []string{"限流", "频繁", "过快", "稍后", "验证码", "too many", "rate limit", "rate-limit", "throttl"}
+
+func isRateLimited(statusCode int, text string) bool {
+	if statusCode == http.StatusTooManyRequests {
+		return true
+	}
+	lowered := strings.ToLower(text)
+	for _, hint := range rateLimitHints {
+		if strings.Contains(lowered, strings.ToLower(hint)) {
+			return true
+		}
+	}
+	return false
+}
+
+// classifyUpstreamFailure 归类一次非成功响应。
+func classifyUpstreamFailure(statusCode int, text string) GroupOutcome {
+	if isRateLimited(statusCode, text) {
+		return OutcomeRateLimited
+	}
+	return OutcomeUpstreamError
+}
+
+// classifyTransportError 把传输层错误映射成分组状态：调用方取消与超时必须与
+// 普通上游错误分开，否则调用方无法判断该重试还是放弃。
+func classifyTransportError(ctx context.Context, err error) GroupOutcome {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return OutcomeCanceled
+	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) {
+		return OutcomeTimeout
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return OutcomeTimeout
+	}
+	return OutcomeUpstreamError
+}
+
 // TypeGroup 是一种类型的结果。某一种类型失败只记在该组的 Error 上，
-// 不影响其它类型——八种类型里通常只有一两种能命中。
+// 不影响其它类型——八种类型里通常只有一两种能命中。Outcome 让调用方不看
+// 错误文案也能判断这一组结果是否可信。
 type TypeGroup struct {
-	Type    string   `json:"type"`
-	Label   string   `json:"label"`
-	Total   int      `json:"total"`
-	Results []Record `json:"results"`
-	Error   string   `json:"error,omitempty"`
+	Type    string       `json:"type"`
+	Label   string       `json:"label"`
+	Outcome GroupOutcome `json:"outcome"`
+	Total   int          `json:"total"`
+	Results []Record     `json:"results"`
+	Error   string       `json:"error,omitempty"`
 }
 
 // Config 是 ICP 查询配置。
@@ -231,35 +331,53 @@ func (c *Client) DefaultType() QueryType {
 // SearchResult 是一次查询的完整结果。技能与 HTTP 接口都返回它，
 // 避免两处各自拼同一个响应。
 type SearchResult struct {
-	Search   string      `json:"search"`
-	Page     int         `json:"page"`
-	PageSize int         `json:"page_size"`
-	Total    int         `json:"total"`
-	Groups   []TypeGroup `json:"groups"`
+	Search string `json:"search"`
+	Page   int    `json:"page"`
+	// PageSize 是本次实际生效的每页条数：调用方翻页时必须沿用它，不能用
+	// 自己原本请求的值，否则跨页会出现重叠或漏页。
+	PageSize int `json:"page_size"`
+	// RequestedPageSize 是调用方请求的每页条数（补默认值后、clamp 前）。
+	RequestedPageSize int `json:"requested_page_size"`
+	// PageSizeNote 说明实际 page_size 与请求值不同的原因，一致时省略。
+	PageSizeNote string      `json:"page_size_note,omitempty"`
+	Total        int         `json:"total"`
+	Groups       []TypeGroup `json:"groups"`
 }
 
 // Search 校验参数、归一化分页并并发查询各类型。types 为空时查询默认类型。
+//
+// 翻页的证据链：同一次枚举的每一页必须带同一个 page_size，下一页用上一次
+// 返回的 page_size 请求。上游返回的成功空页不代表枚举结束——它可能是限流
+// 被吞掉的结果，此时该分组的 outcome 是 empty_unverified，调用方必须停下
+// 核对，而不是把已收到的部分当成全部。
 func (c *Client) Search(ctx context.Context, keyword string, types []string, page, pageSize int) (*SearchResult, error) {
-	groups, err := c.searchTypes(ctx, keyword, types, page, pageSize)
+	page, effectivePageSize, requestedPageSize := normalizePaging(page, pageSize)
+	groups, err := c.searchTypes(ctx, keyword, types, page, effectivePageSize)
 	if err != nil {
 		return nil, err
 	}
 
-	page, pageSize = normalizePaging(page, pageSize)
 	total := 0
 	for _, group := range groups {
 		total += group.Total
 	}
-	return &SearchResult{
-		Search:   strings.TrimSpace(keyword),
-		Page:     page,
-		PageSize: pageSize,
-		Total:    total,
-		Groups:   groups,
-	}, nil
+	result := &SearchResult{
+		Search:            strings.TrimSpace(keyword),
+		Page:              page,
+		PageSize:          effectivePageSize,
+		RequestedPageSize: requestedPageSize,
+		Total:             total,
+		Groups:            groups,
+	}
+	if requestedPageSize != effectivePageSize {
+		result.PageSizeNote = fmt.Sprintf("requested page_size %d exceeds this adapter's ceiling of %d; used %d", requestedPageSize, MaxPageSize, effectivePageSize)
+	}
+	return result, nil
 }
 
 // searchTypes 并发查询多个类型，返回结果按 types 入参顺序排列。
+// page/pageSize 由 Search 归一化后传入：同一次调用里所有类型共用同一个有效
+// page_size，翻页时才不会出现某一类型用了别的页宽。
 func (c *Client) searchTypes(ctx context.Context, keyword string, types []string, page, pageSize int) ([]TypeGroup, error) {
 	if !c.IsEnabled() {
 		return nil, ErrNotConfigured
@@ -277,7 +395,6 @@ func (c *Client) searchTypes(ctx context.Context, keyword string, types []string
 	if err != nil {
 		return nil, err
 	}
-	page, pageSize = normalizePaging(page, pageSize)
 
 	groups := make([]TypeGroup, len(queryTypes))
 	var wg sync.WaitGroup
@@ -290,6 +407,7 @@ func (c *Client) searchTypes(ctx context.Context, keyword string, types []string
 				groups[index] = TypeGroup{
 					Type:    string(name),
 					Label:   TypeLabel(name),
+					Outcome: outcomeOf(err),
 					Results: []Record{},
 					Error:   err.Error(),
 				}
@@ -298,9 +416,16 @@ func (c *Client) searchTypes(ctx context.Context, keyword string, types []string
 			if records == nil {
 				records = []Record{}
 			}
+			// 成功但零条记录不能当成"确认没有备案"：上游限流/验证码失败同样会
+			// 落成 200 空列表，客户端拿到响应后无从区分。
+			outcome := OutcomeOK
+			if len(records) == 0 {
+				outcome = OutcomeEmptyUnverified
+			}
 			groups[index] = TypeGroup{
 				Type:    string(name),
 				Label:   TypeLabel(name),
+				Outcome: outcome,
 				Total:   total,
 				Results: records,
 			}
@@ -337,23 +462,27 @@ func (c *Client) resolveTypes(raw []string) ([]QueryType, error) {
 	return types, nil
 }
 
-func normalizePaging(page, pageSize int) (int, int) {
+// normalizePaging 把请求分页收敛到有效范围，并保留调用方请求的每页条数，
+// 好让返回结果如实说明是否做过 clamp。
+func normalizePaging(page, pageSize int) (pageOut, pageSizeOut, requested int) {
 	if page <= 0 {
 		page = 1
 	}
-	if pageSize <= 0 {
-		pageSize = DefaultPageSize
+	requested = pageSize
+	if requested <= 0 {
+		requested = DefaultPageSize
 	}
+	pageSize = requested
 	if pageSize > MaxPageSize {
 		pageSize = MaxPageSize
 	}
-	return page, pageSize
+	return page, pageSize, requested
 }
 
 func (c *Client) searchOne(ctx context.Context, keyword string, queryType QueryType, page, pageSize int) ([]Record, int, error) {
 	endpoint, err := url.Parse(fmt.Sprintf("%s/query/%s", c.baseURL, queryType))
 	if err != nil {
-		return nil, 0, fmt.Errorf("invalid ICP base_url %q: %w", c.baseURL, err)
+		return nil, 0, wrapUpstreamError(OutcomeUpstreamError, err, "invalid ICP base_url %q: %v", c.baseURL, err)
 	}
 	query := endpoint.Query()
 	query.Set("search", keyword)
@@ -363,7 +492,7 @@ func (c *Client) searchOne(ctx context.Context, keyword string, queryType QueryT
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
 	if err != nil {
-		return nil, 0, fmt.Errorf("build ICP request failed: %w", err)
+		return nil, 0, wrapUpstreamError(OutcomeUpstreamError, err, "build ICP request failed: %v", err)
 	}
 	if c.config.APIKey != "" {
 		request.Header.Set("X-ICP-API-Key", c.config.APIKey)
@@ -371,24 +500,26 @@ func (c *Client) searchOne(ctx context.Context, keyword string, queryType QueryT
 
 	response, err := c.httpClient.Do(request)
 	if err != nil {
-		return nil, 0, fmt.Errorf("ICP query request failed: %w", err)
+		return nil, 0, wrapUpstreamError(classifyTransportError(ctx, err), err, "ICP query request failed: %v", err)
 	}
 	defer response.Body.Close()
 
 	body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
 	if err != nil {
-		return nil, 0, fmt.Errorf("read ICP response failed: %w", err)
+		return nil, 0, wrapUpstreamError(OutcomeUpstreamError, err, "read ICP response failed: %v", err)
 	}
 	if response.StatusCode != http.StatusOK {
-		return nil, 0, fmt.Errorf("ICP API returned HTTP %d: %s", response.StatusCode, errorSnippet(string(body)))
+		text := errorSnippet(string(body))
+		return nil, 0, newUpstreamError(classifyUpstreamFailure(response.StatusCode, text), "ICP API returned HTTP %d: %s", response.StatusCode, text)
 	}
 
 	var payload searchResponse
 	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, 0, fmt.Errorf("decode ICP response failed: %w", err)
+		return nil, 0, wrapUpstreamError(OutcomeUpstreamError, err, "decode ICP response failed: %v", err)
 	}
 	if payload.Code != http.StatusOK {
-		return nil, 0, fmt.Errorf("ICP API error (code %d): %s", payload.Code, errorSnippet(payload.errorText(string(body))))
+		text := payload.errorText(string(body))
+		return nil, 0, newUpstreamError(classifyUpstreamFailure(http.StatusOK, text), "ICP API error (code %d): %s", payload.Code, errorSnippet(text))
 	}
 
 	// 上游当前返回 {"code":200,"params":{"list":[...],"total":N}}；早期版本把

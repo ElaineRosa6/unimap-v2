@@ -2,7 +2,9 @@ package skill_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/icp"
@@ -137,4 +139,69 @@ func TestICPSkillDescriptionNamesTypesAndKeywordForms(t *testing.T) {
 	assert.Equal(t, "array", parameters["types"].Type)
 	assert.Equal(t, icp.DefaultPageSize, parameters["page_size"].Default)
 	assert.Contains(t, icpSkill.Description(), "grouped", "分组返回要说清楚")
+}
+
+// 关键词形态必须写成可执行的样子：模糊简称查不到，完整单位名才能枚举。
+func TestICPSkillDescriptionStatesExactKeywordForms(t *testing.T) {
+	icpSkill := skill.NewICPSkill(&icpSearcherSpy{})
+	description := icpSkill.Description()
+
+	assert.Contains(t, description, "character-exactly", "字符精确匹配要写明")
+	assert.Contains(t, description, "paged through", "完整单位名要翻页收集")
+	assert.Contains(t, description, "empty_unverified", "空结果的可信度要写进描述")
+
+	var search skill.ParameterSchema
+	for _, parameter := range icpSkill.GetSchema().Parameters {
+		if parameter.Name == "search" {
+			search = parameter
+		}
+	}
+	require.NotEmpty(t, search.Description)
+	assert.Contains(t, search.Description, "Complete registered company name")
+	assert.Contains(t, search.Description, "深圳市腾讯计算机系统有限公司", "完整单位名要作为正面示例")
+	assert.Contains(t, search.Description, "usually returns nothing", "简称查不到要明说")
+	assert.NotContains(t, search.Description, "example.com, 腾讯, or", "旧的模糊示例必须删掉")
+}
+
+// 上限与 clamp 行为要写在参数说明里，调用方才知道 41–100 会被收敛而不是放大。
+func TestICPSkillPageSizeParameterDocumentsCeiling(t *testing.T) {
+	icpSkill := skill.NewICPSkill(&icpSearcherSpy{})
+
+	var pageSize skill.ParameterSchema
+	for _, parameter := range icpSkill.GetSchema().Parameters {
+		if parameter.Name == "page_size" {
+			pageSize = parameter
+		}
+	}
+	require.NotEmpty(t, pageSize.Description)
+	assert.Contains(t, pageSize.Description, fmt.Sprint(icp.MaxPageSize))
+	assert.Contains(t, pageSize.Description, "clamped")
+	assert.Contains(t, pageSize.Description, "requested_page_size")
+	assert.NotContains(t, pageSize.Description, "maximum 100")
+}
+
+// 输出 schema 必须真的声明 outcome 与 requested_page_size，而不是只在描述里提一句。
+func TestICPOutputSchemaDeclaresOutcomeAndRequestedPageSize(t *testing.T) {
+	descriptor := skill.DescribeSkill(skill.NewICPSkill(&icpSearcherSpy{result: newSearchResult()}))
+
+	var schema map[string]interface{}
+	require.NoError(t, json.Unmarshal(descriptor.OutputSchema, &schema))
+
+	required := make([]string, 0, 8)
+	for _, item := range schema["required"].([]interface{}) {
+		required = append(required, item.(string))
+	}
+	assert.Contains(t, required, "requested_page_size")
+
+	properties := schema["properties"].(map[string]interface{})
+	assert.Contains(t, properties, "requested_page_size")
+	assert.Contains(t, properties, "page_size_note")
+
+	groups := properties["groups"].(map[string]interface{})
+	items := groups["items"].(map[string]interface{})
+	groupRequired := items["required"].([]interface{})
+	assert.Contains(t, groupRequired, "outcome")
+	groupProperties := items["properties"].(map[string]interface{})
+	outcome := groupProperties["outcome"].(map[string]interface{})
+	assert.Contains(t, outcome["description"], "empty_unverified")
 }

@@ -67,7 +67,7 @@ func assetSchema() map[string]interface{} {
 			"isp":          scalarProp("string", "ISP"),
 			"source":       scalarProp("string", "Engine that produced the record"),
 			"extra":        mapProp("Engine-specific leftovers", map[string]interface{}{}),
-			"reliability":  scalarProp("integer", "L0-L3 reliability: 0 unverified, 3 strongest evidence"),
+			"reliability":  reliabilityProp(),
 			"source_count": scalarProp("integer", "How many engines saw this asset"),
 			"sources":      stringListProp("Engines that saw this asset"),
 			"verified":     scalarProp("boolean", "Whether port verification ran and succeeded"),
@@ -76,6 +76,16 @@ func assetSchema() map[string]interface{} {
 			"first_seen":   scalarProp("string", "Earliest sighting (RFC3339)"),
 			"last_seen":    scalarProp("string", "Latest sighting (RFC3339)"),
 		})
+}
+
+// reliabilityProp 描述 L0-L3 等级。类型必须是 string：ReliabilityLevel 自己的
+// MarshalJSON 就输出 "L0".."L3"，声明成 integer 会让调用方按数字解析。
+func reliabilityProp() map[string]interface{} {
+	return map[string]interface{}{
+		"type":        "string",
+		"description": "L0-L3 reliability: L0 single engine without verification, L1 single engine + port verification, L2 two-engine cross-validation, L3 three or more engines. Encoded as a string, not an integer",
+		"enum":        []string{"L0", "L1", "L2", "L3"},
+	}
 }
 
 func verificationSchema() map[string]interface{} {

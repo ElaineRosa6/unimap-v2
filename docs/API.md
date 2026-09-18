@@ -160,10 +160,30 @@ Cookie 请求：
 ```
 
 `search` 为必填（旧字段名 `domain` 仍接受，等同 `search`）；`types` 省略时查配置里的 `icp.default_type`，
-取值 `web`/`app`/`mapp`/`kapp`（备案）与 `bweb`/`bapp`/`bmapp`/`bkapp`（违法违规）；`page_size` 上限 100。
+取值 `web`/`app`/`mapp`/`kapp`（备案）与 `bweb`/`bapp`/`bmapp`/`bkapp`（违法违规）。
+
+`search` 是字符精确匹配：完整单位名、根域名或主备案号才有结果，品牌简称或公司名缩写通常查不到。
+用完整单位名查询会返回该主体的**全部**备案记录（`total` 可达上千），要翻页收集。
+
+`page_size` 默认 20，上限 40（当前上游实测的单页上限）。请求值超过上限时会被收敛到 40，
+实际生效值在 `page_size`，原始请求值在 `requested_page_size`，两者不同时 `page_size_note` 说明原因；
+正常返回里 `page_size_note` 不出现。翻页必须沿用上一次返回的 `page_size`，否则会出现重叠或漏页。
 
 参数问题返回 400，上游不可达或上游返回错误返回 502（原因原样带在 `error.message` 里）。
 八种类型各查各的，某一种类型失败只记在该分组的 `error` 上，不影响其它类型，也不影响整次调用的状态码。
+
+每个分组带一个机器可读的 `outcome`：
+
+| outcome | 含义 |
+|---|---|
+| `ok` | 上游返回了记录 |
+| `empty_unverified` | 上游以成功响应返回零条记录。这既可能是确实没有备案，也可能是上游限流/验证码失败被吞掉的结果，两者无法区分——**不得据此断言"没有备案"** |
+| `rate_limited` | 上游限流或拦截（HTTP 429，或文案指向调用过频、验证码失败） |
+| `timeout` | 上游超时 |
+| `canceled` | 调用方取消 |
+| `upstream_error` | 其它上游或协议错误 |
+
+成功空页同样落在 `empty_unverified`，不代表枚举结束；上游报告的总数保留在 `total`，不要当成 0 条。
 
 ## Skill API
 

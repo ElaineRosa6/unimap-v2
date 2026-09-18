@@ -173,6 +173,14 @@ func (s *QuerySkill) resolveQueries(params map[string]interface{}) (map[string]s
 }
 
 func (s *QuerySkill) queryResult(assets interface{}, errors []string, engineStats map[string]int) map[string]interface{} {
+	// 契约把 errors/engine_stats 声明为 array/object；nil 切片和 nil map 会
+	// 序列化成 null，和声明对不上。这里统一归一成空集合。
+	if errors == nil {
+		errors = []string{}
+	}
+	if engineStats == nil {
+		engineStats = map[string]int{}
+	}
 	return map[string]interface{}{
 		"assets":       assets,
 		"total":        len(s.toAssetList(assets)),
@@ -444,9 +452,11 @@ func (s *QuotaSkill) GetSchema() SkillSchema {
 			Properties: map[string]interface{}{
 				"engine":  scalarProp("string", "Echo of the requested engine; absent when all engines were requested"),
 				"engines": stringListProp("Enabled engine names; absent when a single engine was requested"),
+				// anyOf 而不是 oneOf：一个配额对象同样满足"按引擎名索引的对象"
+				// 分支，两个分支本来就会同时命中，oneOf 会把合法返回判成非法。
 				"status": map[string]interface{}{
 					"description": "Quota detail. Single-engine form is one quota object; all-engines form maps engine name to quota object",
-					"oneOf": []interface{}{
+					"anyOf": []interface{}{
 						quotaSchema(),
 						mapProp("Quota per engine", quotaSchema()),
 					},

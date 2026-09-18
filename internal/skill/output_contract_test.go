@@ -6,10 +6,48 @@ import (
 	"testing"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/model"
+	"github.com/ElaineRosa6/unimap-v2/internal/processor"
 	"github.com/ElaineRosa6/unimap-v2/internal/skill"
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// realisticQueryServiceSpy 返回与 V2QueryService 同形的资产。queryServiceSpy
+// 的占位字符串只能验证顶层键，验证不了字段类型。
+type realisticQueryServiceSpy struct{}
+
+func (realisticQueryServiceSpy) ExecuteNativeQuery(context.Context, skill.QueryOptions) (interface{}, []string, map[string]int, error) {
+	return []*processor.ProcessedAsset{{
+		// Headers/Extra 非 nil：转换层总是给出 map，哪怕为空。
+		UnifiedAsset: &model.UnifiedAsset{
+			IP: "192.0.2.1", Port: 443, Protocol: "https", Host: "example.com", Source: "fofa",
+			Headers: map[string]string{}, Extra: map[string]interface{}{"asn": "AS64500"},
+		},
+		Reliability: processor.ReliabilityL2,
+		SourceCount: 2,
+		Sources:     []string{"fofa", "hunter"},
+		Verified:    true,
+	}}, []string{"hunter: upstream 503"}, map[string]int{"fofa": 1, "hunter": 0}, nil
+}
+
+func (realisticQueryServiceSpy) ResolveEngines(engines []string) []string {
+	if len(engines) == 0 {
+		return []string{"fofa", "hunter"}
+	}
+	return append([]string(nil), engines...)
+}
+
+// emptyResultQueryServiceSpy 返回"成功但没有结果"：资产是空数组、errors 与
+// engine_stats 都是 nil。契约把它们声明成 array/object，序列化后不能是 null。
+type emptyResultQueryServiceSpy struct{}
+
+func (emptyResultQueryServiceSpy) ExecuteNativeQuery(context.Context, skill.QueryOptions) (interface{}, []string, map[string]int, error) {
+	return []*processor.ProcessedAsset{}, nil, nil, nil
+}
+
+func (emptyResultQueryServiceSpy) ResolveEngines([]string) []string { return []string{"fofa"} }
 
 func registryWithFofa() *engine.EngineRegistry {
 	registry := engine.NewEngineRegistry()
@@ -146,6 +184,48 @@ func TestICPOutputSchemaDocumentsTypesAndFieldEvidence(t *testing.T) {
 	assert.Contains(t, schema, "serviceName")
 	assert.Contains(t, schema, "NOT verified")
 	assert.Contains(t, schema, "no violation exists")
+}
+
+// 声明的契约要与真实返回值逐字段对齐：这里把执行结果按 outputSchema 走一遍
+// 真正的 JSON Schema 校验，而不是只数顶层键。类型、必填项和嵌套结构写错了
+// 都会被这个用例拦下。
+func TestDeclaredOutputSchemaValidatesRealResults(t *testing.T) {
+	shapes := []struct {
+		name   string
+		target skill.Skill
+		params map[string]interface{}
+	}{
+		{"query_assets", skill.NewQuerySkill(realisticQueryServiceSpy{}, &quotaSpy{}), map[string]interface{}{"queries": map[string]interface{}{"fofa": "title=login", "hunter": "web.title=login"}}},
+		{"query_assets legacy", skill.NewQuerySkill(realisticQueryServiceSpy{}, &quotaSpy{}), map[string]interface{}{"query": "title=login", "engines": []interface{}{"fofa"}}},
+		{"query_assets empty success", skill.NewQuerySkill(emptyResultQueryServiceSpy{}, &quotaSpy{}), map[string]interface{}{"query": "title=login", "engines": []interface{}{"fofa"}}},
+		{"check_quota single", skill.NewQuotaSkill(&quotaSpy{}, registryWithFofa()), map[string]interface{}{"engine": "fofa"}},
+		{"check_quota all", skill.NewQuotaSkill(&quotaSpy{}, registryWithFofa()), map[string]interface{}{}},
+		{"get_engine_info single", skill.NewEngineSkill(registryWithFofa()), map[string]interface{}{"engine": "fofa"}},
+		{"get_engine_info all", skill.NewEngineSkill(registryWithFofa()), map[string]interface{}{}},
+		{"query_icp", skill.NewICPSkill(&icpSearcherSpy{result: newSearchResult()}), map[string]interface{}{"search": "example.com"}},
+	}
+
+	for _, shape := range shapes {
+		t.Run(shape.name, func(t *testing.T) {
+			result, err := shape.target.Execute(context.Background(), shape.params)
+			require.NoError(t, err)
+
+			descriptor := skill.DescribeSkill(shape.target)
+			require.NotEmpty(t, descriptor.OutputSchema)
+
+			var schema jsonschema.Schema
+			require.NoError(t, json.Unmarshal(descriptor.OutputSchema, &schema))
+			resolved, err := schema.Resolve(nil)
+			require.NoError(t, err, "declared output schema must itself be a valid schema")
+
+			encoded, err := json.Marshal(result)
+			require.NoError(t, err)
+			var instance interface{}
+			require.NoError(t, json.Unmarshal(encoded, &instance))
+
+			assert.NoError(t, resolved.Validate(instance), "execution result does not satisfy the declared output schema")
+		})
+	}
 }
 
 func topLevelKeys(t *testing.T, result interface{}) map[string]json.RawMessage {

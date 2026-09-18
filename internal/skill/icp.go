@@ -19,6 +19,13 @@ type ICPSkill struct {
 	searcher ICPSearcher
 }
 
+// icpSkillDescription 只写一次：技能描述与 schema 描述共用，避免两处漂移。
+//
+// 关键词形态必须写死，因为上游是字符精确匹配：把"腾讯"这种简称喂进去只会
+// 得到空结果，模型却会把它当成"没有备案"。空结果的可信度同样要写明——
+// 上游限流/验证码失败也会回 200 空列表，客户端无法与真实无匹配区分。
+const icpSkillDescription = "Query China ICP filing records (工信部备案). Search by a complete registered company name, a root domain, or a main filing licence number; types are web (website), app, mapp (mini program), kapp (quick app), and bweb/bapp/bmapp/bkapp for the violation lists. Omit types to use the configured default. Results are grouped per type and one failing type does not fail the others, so partial success is expected. The upstream matches character-exactly: a partial or abbreviated name (a brand or short company name) usually returns nothing, so pass a complete value. Querying with a complete entity name returns every filing of that entity (total can reach thousands) and must be paged through. Every group carries an outcome field: ok, empty_unverified, rate_limited, timeout, canceled or upstream_error."
+
 func NewICPSkill(searcher ICPSearcher) *ICPSkill {
 	return &ICPSkill{searcher: searcher}
 }
@@ -28,7 +35,7 @@ func (s *ICPSkill) Name() string {
 }
 
 func (s *ICPSkill) Description() string {
-	return "Query China ICP filing records. Search by domain, company name or filing licence number; types are web (website), app, mapp (mini program), kapp (quick app), and bweb/bapp/bmapp/bkapp for the violation lists. Omit types to use the configured default. Results are grouped per type and one failing type does not fail the others"
+	return icpSkillDescription
 }
 
 func (s *ICPSkill) Version() string {
@@ -57,12 +64,12 @@ func (s *ICPSkill) Execute(ctx context.Context, params map[string]interface{}) (
 func (s *ICPSkill) GetSchema() SkillSchema {
 	return SkillSchema{
 		Name:        "query_icp",
-		Description: "Query China ICP filing records. Search by domain, company name or filing licence number; types are web (website), app, mapp (mini program), kapp (quick app), and bweb/bapp/bmapp/bkapp for the violation lists. Omit types to use the configured default. Results are grouped per type and one failing type does not fail the others",
+		Description: icpSkillDescription,
 		Parameters: []ParameterSchema{
 			{
 				Name:        "search",
 				Type:        "string",
-				Description: "Domain, company name or filing licence number, e.g. example.com, 腾讯, or 京ICP证030173号",
+				Description: "Complete registered company name, root domain, or main filing licence number, e.g. 深圳市腾讯计算机系统有限公司, example.com, or 粤B2-20090059. Matched character-exactly: a partial or abbreviated name (e.g. 腾讯 on its own) is missing characters and usually returns nothing",
 				Required:    true,
 				MinLength:   1,
 			},
@@ -76,28 +83,30 @@ func (s *ICPSkill) GetSchema() SkillSchema {
 			{
 				Name:        "page",
 				Type:        "integer",
-				Description: "Result page per type, starting at 1",
+				Description: "Result page per type, starting at 1. Every page of one enumeration must reuse the effective page_size returned by the previous call, otherwise pages can overlap or skip records",
 				Required:    false,
 				Default:     1,
 			},
 			{
 				Name:        "page_size",
 				Type:        "integer",
-				Description: fmt.Sprintf("Records per type per page, maximum %d", icp.MaxPageSize),
+				Description: fmt.Sprintf("Records per type per page, default %d, maximum %d. Values above %d are clamped to %d; the response reports requested_page_size, the effective page_size and a page_size_note when they differ. Use the returned page_size for the next page", icp.DefaultPageSize, icp.MaxPageSize, icp.MaxPageSize, icp.MaxPageSize),
 				Required:    false,
 				Default:     icp.DefaultPageSize,
 			},
 		},
 		Returns: ReturnSchema{
-			Type: "object",
-			Description: "Per-type groups of filing records for one keyword. Empty is a normal answer: a group with zero records and no error means that type has no matching filing, and reporting it as an error would be wrong. A group whose upstream query failed carries the upstream's original reason in its error and never affects the other groups — the eight types are queried independently, so partial success is expected rather than exceptional. Field evidence comes from probing a real ICP_Query service: web returns domain, while app/mapp/kapp return serviceName + serviceType and no domain at all, so a domain keyword cannot match an app filing. The four violation types (bweb/bapp/bmapp/bkapp) returned no rows for the keywords tried and their fields are NOT verified — report those empty groups as \"no data returned\", never as \"no violation exists\".",
-			Required:    []string{"search", "page", "page_size", "total", "groups"},
+			Type:        "object",
+			Description: "Per-type groups of filing records for one keyword. Every group carries a machine-readable outcome. ok means records were returned. empty_unverified means the upstream answered 200 with zero rows: that may be a real no-match, or a throttled / captcha-suppressed response that was swallowed upstream, and the two cannot be told apart — never report it as 'no filing exists'. rate_limited, timeout, canceled and upstream_error mean that type alone could not be answered; the other types are unaffected, so partial success is expected rather than exceptional. Querying with a complete entity name returns all of that entity's filings (total can reach thousands): page through using the returned page_size, and treat a successful empty page as empty_unverified rather than as the end of the enumeration. Field evidence comes from probing a real ICP_Query service: web returns domain, while app/mapp/kapp return serviceName + serviceType and no domain at all, so a domain keyword cannot match an app filing. The four violation types (bweb/bapp/bmapp/bkapp) returned no rows for the keywords tried and their fields are NOT verified — report those empty groups as \"no data returned\", never as \"no violation exists\".",
+			Required:    []string{"search", "page", "page_size", "requested_page_size", "total", "groups"},
 			Properties: map[string]interface{}{
-				"search":    scalarProp("string", "Echo of the keyword that was queried"),
-				"page":      scalarProp("integer", "Page index, applied per type"),
-				"page_size": scalarProp("integer", "Records requested per type"),
-				"total":     scalarProp("integer", "Sum of the group totals"),
-				"groups":    arrayProp("One entry per queried type, in a stable order", icpGroupSchema()),
+				"search":              scalarProp("string", "Echo of the keyword that was queried"),
+				"page":                scalarProp("integer", "Page index, applied per type"),
+				"page_size":           scalarProp("integer", "Effective records per type per page after clamping; reuse this value when paging"),
+				"requested_page_size": scalarProp("integer", "Records per type per page the caller asked for, before clamping"),
+				"page_size_note":      scalarProp("string", "Present only when the requested page_size was clamped, and says so"),
+				"total":               scalarProp("integer", "Sum of the group totals"),
+				"groups":              arrayProp("One entry per queried type, in a stable order", icpGroupSchema()),
 			},
 		},
 	}
@@ -115,8 +124,8 @@ func icpTypeNames() []string {
 
 func icpGroupSchema() map[string]interface{} {
 	return objectProp(
-		"One queried type. An empty results array with no error is a definitive 'no match'; an error means this type alone could not be answered",
-		[]string{"type", "label", "total", "results"},
+		"One queried type. outcome is the machine-readable verdict: ok (records returned), empty_unverified (200 with zero rows — a real no-match and an upstream-suppressed response are indistinguishable, so it must not be reported as 'no filing'), rate_limited, timeout, canceled or upstream_error (this type alone could not be answered; the others still stand). An error string accompanies the failure outcomes as the upstream's own reason",
+		[]string{"type", "label", "outcome", "total", "results"},
 		map[string]interface{}{
 			"type": map[string]interface{}{
 				"type":        "string",
@@ -124,9 +133,10 @@ func icpGroupSchema() map[string]interface{} {
 				"enum":        icpTypeNames(),
 			},
 			"label":   scalarProp("string", "Human-readable type name as returned by the service"),
-			"total":   scalarProp("integer", "Records the upstream reports for this type"),
-			"results": arrayProp("Filing records for this type; empty when the type matched nothing", icpRecordSchema()),
-			"error":   scalarProp("string", "Upstream reason when this type failed; absent on success and on an empty-but-successful group"),
+			"outcome": scalarProp("string", "ok | empty_unverified | rate_limited | timeout | canceled | upstream_error"),
+			"total":   scalarProp("integer", "Records the upstream reports for this type; 0 when the upstream reported nothing, including on an unverified empty page"),
+			"results": arrayProp("Filing records for this type; empty whenever the upstream returned no rows (see outcome)", icpRecordSchema()),
+			"error":   scalarProp("string", "Upstream reason when outcome is a failure; absent for ok and empty_unverified"),
 		})
 }
 

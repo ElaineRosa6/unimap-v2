@@ -118,14 +118,17 @@ curl -X POST http://localhost:8449/api/v2/icp/query \
   -H "X-API-Key: $UNIMAP_API_KEY" \
   -d '{"search": "example.com"}'
 
-# 同一个关键词查多种类型：域名、单位名称、备案号都行
+# 同一个关键词查多种类型：完整单位名、根域名、主备案号都行（字符精确匹配，简称查不到）
 curl -X POST http://localhost:8449/api/v2/icp/query \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $UNIMAP_API_KEY" \
-  -d '{"search": "腾讯", "types": ["web", "app", "mapp"], "page_size": 10}'
+  -d '{"search": "深圳市腾讯计算机系统有限公司", "types": ["web", "app", "mapp"], "page_size": 10}'
 ```
 
 返回按类型分组，每种类型自带 `total` 与 `results`；某一种类型失败时在该分组带 `error`，其它分组照常返回。
+每个分组还带 `outcome`：`ok` 表示有记录，`empty_unverified` 表示上游成功返回零条——这既可能是真的没有备案，
+也可能是上游限流被吞掉，不能据此断言"没有备案"；其余取值（`rate_limited`/`timeout`/`canceled`/`upstream_error`）
+说明该类型本身没答上来。`page_size` 上限 40，超出会收敛并在 `page_size_note` 说明；翻页请沿用返回的 `page_size`。
 
 ### 子域名发现
 
