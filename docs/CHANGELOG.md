@@ -28,6 +28,19 @@ A/B/C 改动已提交在本地分支 `fix/20260918-trustworthy-query`，**尚未
   v1 文件字节相同（SHA256 一致）；旧二进制读不了 v2 文件本身（`cannot unmarshal number into ...
   credentials.Record`），所以回滚靠的是 `.bak`——把 `.bak` 覆盖回主文件、以及直接删掉 v2 主文件让旧代码
   自动回退，两条路都验证过、都能读回原凭据。本地没有真实引擎 Key、没有 Docker，所以真实上游与镜像仍未验证。
+- CI 门禁在干净 LF 检出（`git -c core.autocrlf=false archive HEAD`）上逐条复现：`go mod download`、
+  `go build ./...`、两个 cmd 二进制、`go vet ./...`、`gofmt -l .`（输出为空，即 Linux 侧格式门禁通过）、
+  `GOOS=linux/darwin go build ./...`（覆盖 `errno_other.go` 这类只在非 Windows 编译的文件）、
+  `CGO_ENABLED=1 go test -race -count=1 ./...` 全部通过。coverage 步骤在 23 个含测试的包上通过，
+  只有本机 1.25.7 工具链缺 `covdata.exe` 导致 3 个无测试包的覆盖记录无法生成（官方发行版自带该工具，
+  与仓库无关）。Docker 未跑：本机没有 docker，且镜像 job 只在显式 `workflow_dispatch` + `publish_latest` 时触发。
+- `govulncheck ./...` 报出 **16 个可达的标准库漏洞**（`net/url`、`net/http`、`crypto/tls`、`crypto/x509`、
+  `encoding/xml`、`encoding/asn1`、`net`、`net/textproto`），`Fixed in` 最高要求 **go1.25.13**；另有
+  `golang.org/x/net` v0.52.0 的条目要求 **≥ v0.55.0**。`go.mod` 目前声明 `go 1.25.7`。该步骤在 CI 里是
+  `continue-on-error`，不会拦住 PR，但这是一条真实待办：升级工具链与 `x/net` 后重跑 govulncheck。
+- `golangci-lint run ./...` 报 28 条（CI 里同样 `continue-on-error`）：26 条在既有文件里，2 条是本分支新
+  `store_test.go` 的 `govet` shadow；今天的两个新测试文件没有命中任何规则。本机版本 v1.64.8，CI 用 latest，
+  结论仅供参照。
 
 ## [2026-09-18] 可信查询底座（决议 A/B/C 阶段，分支 `fix/20260918-trustworthy-query`）
 
