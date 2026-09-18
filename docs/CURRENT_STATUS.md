@@ -1,24 +1,41 @@
 # UniMap v2 当前工程状态
 
-核对日期：2026-09-18（Asia/Shanghai）。本文件是工程状态入口；账号、引擎和部署的历史验证不替代实时检查。
+核对日期：2026-09-19（Asia/Shanghai）。本文件是工程状态入口；账号、引擎和部署的历史验证不替代实时检查。
 
 最近一轮（稳定化交付）的逐项命令与结果见 [VERIFICATION_20260918.md](VERIFICATION_20260918.md)。
 
-下一轮的能力缺口核实与实施规划见 [GAP_ANALYSIS_20260918.md](GAP_ANALYSIS_20260918.md) 与
-[PLAN_NEXT_20260918.md](PLAN_NEXT_20260918.md)；两者都是待办，尚未实施。
+能力缺口核实与实施规划见 [GAP_ANALYSIS_20260918.md](GAP_ANALYSIS_20260918.md) 与
+[PLAN_NEXT_20260918.md](PLAN_NEXT_20260918.md)；其中被批准为下一轮范围的 A/B/C 三段见
+[UNIMAP_V2_FINAL_DECISION_f81ed37_20260918.md](UNIMAP_V2_FINAL_DECISION_f81ed37_20260918.md)，
+已实施在分支 `fix/20260918-trustworthy-query` 上（逐条结果见 CHANGELOG 的 2026-09-18 与
+2026-09-19 条目），尚未合并；两份规划里 A/B/C 之外的条目仍是待办。
 
 按日期记录的历次改动见 [CHANGELOG.md](CHANGELOG.md)；本文件只描述当前状态。
 
 ## 代码基线
 
 - `main` 与 `origin/main` 仍停在 `a6355d59806e4566e2ad34083112c422d99d665e`（2026-09-03）。
-- 2026-09-14 与 2026-09-17 两轮改动，连同 2026-09-18 的稳定化交付，已全部提交在
-  分支 `stabilize/20260918` 上（`a6355d5 → c2038c7 → ed8b6ab → 48ffcac → 1af6f3e → 验收提交`），
-  `main` 未被改动。合并与否由使用者决定。
-- 本轮之后：生产 Go 代码 12379 行、测试 6318 行，`internal` 顶层包 20 个，直接依赖 7 个，`go.sum` 107 行，`^func Test` 计 287 个。
+- 2026-09-14 与 2026-09-17 两轮改动，连同 2026-09-18 的稳定化交付，已全部提交在分支
+  `stabilize/20260918` 上（`a6355d5 → c2038c7 → ed8b6ab → 48ffcac → 1af6f3e → f81ed37`）。
+- 2026-09-18/19 的可信查询交付（决议 A/B/C，含 Go 工具链与依赖安全升级）提交在以上分支之上新建的
+  `fix/20260918-trustworthy-query`（`f81ed37` + 11 个提交）。两个分支都未合并到 `main`，是否合并由使用者决定。
+- 2026-09-18 稳定化交付后的规模统计（该轮口径，未在新分支上重算）：生产 Go 代码 12379 行、测试 6318 行，`internal` 顶层包 20 个，直接依赖 7 个，`go.sum` 107 行，`^func Test` 计 287 个。
 - 统一 Runtime、Skill 多引擎原生查询和标准 MCP Streamable HTTP `/mcp` 已合入。
 - 2026-09-17 最小化削减后：生产 Go 23176 → 13620 行，全部 Go 37915 → 20693 行；`internal` 顶层包 24 → 19；直接依赖 13 → 9，间接依赖 30 → 23，`go.sum` 152 → 126 行。
 - v1 保留 Web UI、浏览器自动化等职责；v2 为纯 API/CLI/Agent 执行服务，没有 GUI 构建目标。
+
+## 2026-09-19 工具链与依赖安全升级
+
+- `go.mod` 声明的 Go 版本从 `1.25.7` 升到 `1.25.13`，`golang.org/x/net` 从 `v0.52.0` 升到 `v0.56.0`
+  （连带 `golang.org/x/sys` 到 `v0.46.0`）。升级前 `govulncheck ./...` 报 16 个可达的标准库漏洞，
+  `Fixed in` 最高要求 `go1.25.13`；`golang.org/x/net` 另有模块级条目要求 ≥ `v0.55.0`，升到 `v0.55.0`
+  后还暴露一条要求 ≥ `v0.56.0` 的条目。升级后同一条命令报 0 个可达漏洞、0 个模块级待办。
+- 新工具链上 `go build ./...`、`go vet ./...`、`CGO_ENABLED=1 go test -count=1 ./...` 与
+  `CGO_ENABLED=1 go test -race -count=1 ./...` 全部通过。此前 1.25.7 工具链缺 `covdata` 导致全量
+  覆盖记录失败的问题随之消失：`go test -coverprofile=... ./...` 全量通过，语句覆盖率 60.5%。
+- `Dockerfile` 保持浮动的 `golang:1.25-alpine`：镜像内的 Go 若低于 `go.mod` 声明，`GOTOOLCHAIN=auto`
+  会在构建阶段自行取用 1.25.13，浮动在 1.25 线上也能持续拿到安全补丁。本机没有 Docker，镜像构建与
+  容器运行仍未实跑，Docker 状态仍按未验证处理。CI 用 `go-version-file: go.mod`，随 `go.mod` 自动切换。
 
 ## 2026-09-18 稳定化交付
 

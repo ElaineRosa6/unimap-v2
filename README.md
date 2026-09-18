@@ -187,7 +187,7 @@ proxy:
 | E2E 管线测试（mock FOFA，3 条路径） | ✅ |
 | CLI 工具（engines/tools/quota/直接查询） | ✅ |
 | Prometheus 指标 | ❌ 未接入（`internal/metrics` 无任何消费者，已按最小化原则移除） |
-| Docker 生产化（health check，非 root，alpine） | ✅ |
+| Docker 生产化（health check，非 root，alpine） | ⚠️ 未验证：本机没有 docker，2026-09-18 起的分支未实跑；最近一次实跑是 2026-08-02 的旧修订（见 docs/VERIFICATION_20260802.md） |
 | 结果持久化（权限受限 JSON 快照 + 保留策略） | ✅ |
 | 凭据加密存储、Cookie TTL 与适配器热更新 | ✅ |
 | 多凭据池（配置顺序换 Key、失败分类、共享额度分组、冷却记忆跨热更新保留） | ✅ |
@@ -197,7 +197,7 @@ proxy:
 | 无远端请求的路由预览 | ✅ |
 | 标准 MCP Streamable HTTP（`/mcp`） | ✅ |
 | OpenAPI 3.1（`/openapi.yaml`） | ✅ |
-| Docker 非 root、只读根与重启恢复验收脚本 | ✅ |
+| Docker 非 root、只读根与重启恢复验收脚本（`scripts/verify-docker.ps1` / `.sh`） | ✅ 脚本已提供，本分支未执行 |
 | Apache-2.0 许可证 | ✅ |
 
 ## 文档
@@ -212,7 +212,7 @@ proxy:
 - 标准 MCP 端点：`/mcp`（需 `api:execute`）；Skill REST 端点：`/skill/v1/tools`、`/skill/v1/execute`
 - 兼容端点：`/mcp/v1/*`（旧版 Skill REST 映射）
 
-Docker 发布验收：`pwsh scripts/verify-docker.ps1`（Windows Docker）或 `sh scripts/verify-docker.sh`。脚本会验证非 root、健康检查、只读根文件系统、凭据/结果重启恢复，并自动清理测试资源。
+Docker 发布验收：`pwsh scripts/verify-docker.ps1`（Windows Docker）或 `sh scripts/verify-docker.sh`。脚本会验证非 root、健康检查、只读根文件系统、凭据/结果重启恢复，并自动清理测试资源。本机没有 Docker CLI，2026-09-18 起的分支没有执行过这两个脚本，Docker 相关结论一律按未验证处理；最近一次通过的实跑记录是 [2026-08-02 的验收记录](docs/VERIFICATION_20260802.md)，对应当时的旧修订。
 
 ## 许可证
 

@@ -3,7 +3,8 @@
 > 本文件按发生日期记录变更，最新在上。条目只代表对应日期的事实，当时的“待办”“未提交”不代表现在；当前状态以 README、API、ARCHITECTURE 和 [CURRENT_STATUS.md](CURRENT_STATUS.md) 为准，更细的清单在后者。
 
 **基线**：本地与远端 `main` 都停在 `a6355d59806e4566e2ad34083112c422d99d665e`（2026-09-03）。2026-09-18 起的
-A/B/C 改动已提交在本地分支 `fix/20260918-trustworthy-query`，**尚未推送、尚未合并**。
+A/B/C 改动提交在分支 `fix/20260918-trustworthy-query` 上（基于 `stabilize/20260918` 的 `f81ed37`），
+尚未合并进 `main`。
 
 ---
 
@@ -31,16 +32,28 @@ A/B/C 改动已提交在本地分支 `fix/20260918-trustworthy-query`，**尚未
 - CI 门禁在干净 LF 检出（`git -c core.autocrlf=false archive HEAD`）上逐条复现：`go mod download`、
   `go build ./...`、两个 cmd 二进制、`go vet ./...`、`gofmt -l .`（输出为空，即 Linux 侧格式门禁通过）、
   `GOOS=linux/darwin go build ./...`（覆盖 `errno_other.go` 这类只在非 Windows 编译的文件）、
-  `CGO_ENABLED=1 go test -race -count=1 ./...` 全部通过。coverage 步骤在 23 个含测试的包上通过，
-  只有本机 1.25.7 工具链缺 `covdata.exe` 导致 3 个无测试包的覆盖记录无法生成（官方发行版自带该工具，
-  与仓库无关）。Docker 未跑：本机没有 docker，且镜像 job 只在显式 `workflow_dispatch` + `publish_latest` 时触发。
+  `CGO_ENABLED=1 go test -race -count=1 ./...` 全部通过。coverage 步骤当时只在 23 个含测试的包上通过，
+  另有 3 个无测试的包因本机 1.25.7 工具链缺 `covdata.exe` 而无法生成覆盖记录（与仓库无关）；同一天升级到
+  1.25.13 后，全量 `go test -coverprofile=... ./...` 已通过，语句覆盖率 60.5%。Docker 未跑：本机没有
+  docker，且镜像 job 只在显式 `workflow_dispatch` + `publish_latest` 时触发。
 - `govulncheck ./...` 报出 **16 个可达的标准库漏洞**（`net/url`、`net/http`、`crypto/tls`、`crypto/x509`、
   `encoding/xml`、`encoding/asn1`、`net`、`net/textproto`），`Fixed in` 最高要求 **go1.25.13**；另有
-  `golang.org/x/net` v0.52.0 的条目要求 **≥ v0.55.0**。`go.mod` 目前声明 `go 1.25.7`。该步骤在 CI 里是
-  `continue-on-error`，不会拦住 PR，但这是一条真实待办：升级工具链与 `x/net` 后重跑 govulncheck。
+  `golang.org/x/net` v0.52.0 的条目要求 **≥ v0.55.0**。`go.mod` 当时声明 `go 1.25.7`。该步骤在 CI 里是
+  `continue-on-error`，不会拦住 PR，但这是一条真实待办——同一天已修，见本节末条。
 - `golangci-lint run ./...` 报 28 条（CI 里同样 `continue-on-error`）：26 条在既有文件里，2 条是本分支新
   `store_test.go` 的 `govet` shadow；今天的两个新测试文件没有命中任何规则。本机版本 v1.64.8，CI 用 latest，
   结论仅供参照。
+- Go 工具链与依赖安全升级：`go.mod` 声明的 Go 版本 `1.25.7` → `1.25.13`，`golang.org/x/net` `v0.52.0` →
+  `v0.56.0`（连带 `golang.org/x/sys` → `v0.46.0`；升到 `v0.55.0` 后还暴露一条要求 ≥ `v0.56.0` 的模块级
+  条目）。升级后 `govulncheck ./...` 报 **0 个可达漏洞、0 个模块级待办**；`go build ./...`、`go vet ./...`、
+  `CGO_ENABLED=1 go test -count=1 ./...` 与 `CGO_ENABLED=1 go test -race -count=1 ./...` 在 1.25.13 上
+  全部通过。`Dockerfile` 保持浮动的 `golang:1.25-alpine`：镜像内的 Go 若低于 `go.mod` 声明，
+  `GOTOOLCHAIN=auto` 会在构建阶段自行取用 1.25.13，浮动在 1.25 线上也能持续拿到安全补丁；本机没有
+  Docker，镜像构建与容器运行仍未实跑。
+- 文档口径修正：`docs/CURRENT_STATUS.md` 的代码基线此前只写"`main` 停在 `a6355d5`"，现在同时记录
+  `stabilize/20260918` 与 `fix/20260918-trustworthy-query` 两条分支，并把 A/B/C 的落地状态指向决议文档；
+  `README.md` 能力表里的两行 Docker 由 ✅ 改为"未验证/脚本已提供"，Docker 验收段落写明本机没有 Docker CLI、
+  最近一次通过的实跑记录是 2026-08-02 的旧修订。
 
 ## [2026-09-18] 可信查询底座（决议 A/B/C 阶段，分支 `fix/20260918-trustworthy-query`）
 
