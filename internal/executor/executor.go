@@ -23,10 +23,14 @@ type EngineQuery struct {
 
 // ExecuteRequest represents a request to execute queries
 type ExecuteRequest struct {
-	Queries        []EngineQuery
-	Mode           QueryMode
-	PageSize       int
-	MaxAssets      int
+	Queries   []EngineQuery
+	Mode      QueryMode
+	PageSize  int
+	MaxAssets int
+	// Page selects the upstream page (continuation) to fetch for every engine.
+	// Zero means the first page. One call fetches exactly this one page; nothing
+	// here auto-paginates.
+	Page           int
 	VerifyAlive    bool
 	MinReliability processor.ReliabilityLevel
 }
@@ -45,6 +49,12 @@ type EngineResultStats struct {
 	TotalAssets int    `json:"total_assets"`
 	Error       string `json:"error,omitempty"`
 	Duration    int64  `json:"duration_ms"`
+	// Pagination says how complete this engine's contribution is: which page was
+	// requested, what the upstream total was, and whether more matches exist.
+	Pagination engine.Pagination `json:"pagination"`
+	// Cost is the consumption evidence the engine itself reported for this call;
+	// known=false is the explicit unknown, not a zero charge.
+	Cost engine.SearchCost `json:"cost"`
 }
 
 // Executor executes queries across multiple engines
@@ -91,7 +101,7 @@ func (e *Executor) Execute(ctx context.Context, req *ExecuteRequest) (*ExecuteRe
 	queries := e.resolveQueries(req, modeConfig)
 
 	// Step 2: Execute queries in parallel
-	rawResults := e.executeParallel(ctx, queries, req.PageSize)
+	rawResults := e.executeParallel(ctx, queries, req.PageSize, req.MaxAssets, req.Page)
 
 	// Step 3: Process results (dedup + merge + reliability)
 	processed := e.processor.Process(rawResults)
@@ -161,7 +171,7 @@ func (e *Executor) resolveQueries(req *ExecuteRequest, modeConfig ModeConfig) []
 }
 
 // executeParallel executes all queries in parallel
-func (e *Executor) executeParallel(ctx context.Context, queries []EngineQuery, pageSize int) []*processor.EngineRawResult {
+func (e *Executor) executeParallel(ctx context.Context, queries []EngineQuery, pageSize, maxAssets, page int) []*processor.EngineRawResult {
 	results := make([]*processor.EngineRawResult, len(queries))
 	var wg sync.WaitGroup
 
@@ -169,7 +179,7 @@ func (e *Executor) executeParallel(ctx context.Context, queries []EngineQuery, p
 		wg.Add(1)
 		go func(idx int, query EngineQuery) {
 			defer wg.Done()
-			results[idx] = e.executeSingle(ctx, query, pageSize)
+			results[idx] = e.executeSingle(ctx, query, pageSize, maxAssets, page)
 		}(i, q)
 	}
 
@@ -178,7 +188,7 @@ func (e *Executor) executeParallel(ctx context.Context, queries []EngineQuery, p
 }
 
 // executeSingle executes a single engine query
-func (e *Executor) executeSingle(ctx context.Context, query EngineQuery, pageSize int) *processor.EngineRawResult {
+func (e *Executor) executeSingle(ctx context.Context, query EngineQuery, pageSize, maxAssets, page int) *processor.EngineRawResult {
 	start := time.Now()
 
 	adapter, err := e.registry.GetAdapter(query.Engine)
@@ -229,8 +239,9 @@ func (e *Executor) executeSingle(ctx context.Context, query EngineQuery, pageSiz
 		pageSize = 50
 	}
 	opts := engine.SearchOptions{
-		PageSize: pageSize,
-		Page:     1,
+		PageSize:  pageSize,
+		MaxAssets: maxAssets,
+		Page:      page,
 	}
 	result, err := adapter.Search(ctx, query.Query, opts)
 	if err != nil {
@@ -253,9 +264,11 @@ func (e *Executor) executeSingle(ctx context.Context, query EngineQuery, pageSiz
 	assets := e.convertAssets(result.Assets, query.Engine)
 
 	return &processor.EngineRawResult{
-		Engine:   query.Engine,
-		Assets:   assets,
-		Duration: time.Since(start).Milliseconds(),
+		Engine:     query.Engine,
+		Assets:     assets,
+		Duration:   time.Since(start).Milliseconds(),
+		Pagination: result.Pagination,
+		Cost:       result.Cost,
 	}
 }
 
@@ -380,6 +393,8 @@ func (e *Executor) buildEngineStats(results []*processor.EngineRawResult) map[st
 			Engine:      r.Engine,
 			TotalAssets: len(r.Assets),
 			Duration:    r.Duration,
+			Pagination:  r.Pagination,
+			Cost:        r.Cost,
 		}
 		if r.Error != nil {
 			s.Error = r.Error.Error()

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/executor"
 	"github.com/ElaineRosa6/unimap-v2/internal/skill"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -75,14 +76,17 @@ type queryServiceSpy struct {
 	resolveTo []string
 }
 
-func (s *queryServiceSpy) ExecuteNativeQuery(_ context.Context, opts skill.QueryOptions) (interface{}, []string, map[string]int, error) {
+func (s *queryServiceSpy) ExecuteNativeQuery(_ context.Context, opts skill.QueryOptions) (interface{}, []string, map[string]executor.EngineResultStats, error) {
 	s.nativeCalls++
 	s.nativeOpts = opts
 	s.nativeQuery = make(map[string]string, len(opts.Queries))
 	for name, query := range opts.Queries {
 		s.nativeQuery[name] = query
 	}
-	return []interface{}{"native-asset"}, nil, map[string]int{"fofa": 1, "hunter": 1}, nil
+	return []interface{}{"native-asset"}, nil, map[string]executor.EngineResultStats{
+		"fofa":   {Engine: "fofa", TotalAssets: 1},
+		"hunter": {Engine: "hunter", TotalAssets: 1},
+	}, nil
 }
 
 func (s *queryServiceSpy) ResolveEngines(engines []string) []string {
@@ -162,12 +166,32 @@ func TestQuerySkillForwardsExecutionOptions(t *testing.T) {
 	assert.Equal(t, skill.QueryOptions{
 		Queries:        map[string]string{"fofa": "title=TARGET"},
 		Mode:           "aggressive",
-		PageSize:       25,
+		PageSize:       50,
+		MaxAssets:      25,
+		Page:           1,
 		VerifyAlive:    true,
 		MinReliability: 2,
 	}, queryService.nativeOpts)
 }
 
+// max_assets 是结果预算，page_size 是上游页宽：两者不能再互相冒充，page 是
+// 上游续页位置。F5 的根因就是这三者被揉成了一个数。
+func TestQuerySkillKeepsPageSizeMaxAssetsAndPageApart(t *testing.T) {
+	queryService := &queryServiceSpy{}
+	querySkill := skill.NewQuerySkill(queryService, nil)
+
+	_, err := querySkill.Execute(context.Background(), map[string]interface{}{
+		"queries":    map[string]interface{}{"fofa": "title=TARGET"},
+		"page_size":  10,
+		"max_assets": 3,
+		"page":       4,
+	})
+	require.NoError(t, err)
+
+	assert.Equal(t, 10, queryService.nativeOpts.PageSize, "page_size controls the upstream width")
+	assert.Equal(t, 3, queryService.nativeOpts.MaxAssets, "max_assets stays the result budget")
+	assert.Equal(t, 4, queryService.nativeOpts.Page, "page selects the upstream continuation")
+}
 func TestQuerySkillLegacyQueryAndMissingContract(t *testing.T) {
 	queryService := &queryServiceSpy{resolved: []string{"mock"}}
 	querySkill := skill.NewQuerySkill(queryService, nil)

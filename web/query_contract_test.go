@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/executor"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
 	skillruntime "github.com/ElaineRosa6/unimap-v2/internal/runtime"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
@@ -30,9 +31,19 @@ func (a *contractAdapter) Capabilities() engine.EngineCapabilities {
 	return engine.EngineCapabilities{Name: "mock"}
 }
 func (a *contractAdapter) Authenticate(context.Context) error { return nil }
-func (a *contractAdapter) Search(context.Context, string, engine.SearchOptions) (*engine.SearchResult, error) {
+func (a *contractAdapter) Search(_ context.Context, _ string, opts engine.SearchOptions) (*engine.SearchResult, error) {
 	atomic.AddInt32(&a.calls, 1)
-	return &engine.SearchResult{Assets: []*model.Asset{{IP: "192.0.2.10", Port: 443, Protocol: "https", Source: "mock"}}, Total: 1}, nil
+	result := &engine.SearchResult{
+		Assets: []*model.Asset{{IP: "192.0.2.10", Port: 443, Protocol: "https", Source: "mock"}},
+		Pagination: engine.Pagination{
+			Page:               opts.EffectivePage(),
+			PageSize:           opts.EffectivePageSize(50, 10000),
+			UpstreamTotal:      1,
+			UpstreamTotalKnown: true,
+		},
+	}
+	result.FinishPagination()
+	return result, nil
 }
 func (a *contractAdapter) GetQuota(context.Context) (*engine.QuotaStatus, error) {
 	return &engine.QuotaStatus{Engine: "mock"}, nil
@@ -54,7 +65,9 @@ func TestAPIAndSkillShareQueryContractAndCache(t *testing.T) {
 	handler := v2.NewHandler(facade, contractServerInfo{})
 	router := mux.NewRouter()
 	handler.RegisterRoutes(router, nil)
-	req := httptest.NewRequest(http.MethodPost, "/api/v2/query", bytes.NewBufferString(`{"query":"port=443","engines":["mock"],"page_size":10}`))
+	// page_size 与 max_assets 都进 facade 缓存键：这里两侧给同一组值，验证
+	// 的是"等价请求共享缓存"，不是"默认值恰好相同"。
+	req := httptest.NewRequest(http.MethodPost, "/api/v2/query", bytes.NewBufferString(`{"query":"port=443","engines":["mock"],"page_size":10,"max_assets":10}`))
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
@@ -68,7 +81,7 @@ func TestAPIAndSkillShareQueryContractAndCache(t *testing.T) {
 
 	querySkill := skill.NewQuerySkill(skillruntime.NewQueryServiceAdapter(facade), nil)
 	result, err := querySkill.Execute(context.Background(), map[string]interface{}{
-		"query": "port=443", "engines": []string{"mock"}, "max_assets": 10,
+		"query": "port=443", "engines": []string{"mock"}, "page_size": 10, "max_assets": 10,
 	})
 	require.NoError(t, err)
 	skillBody := result.(map[string]interface{})
@@ -77,10 +90,16 @@ func TestAPIAndSkillShareQueryContractAndCache(t *testing.T) {
 	assert.Equal(t, 1, apiBody.Data.EngineStats["mock"])
 	assert.Equal(t, 1, skillBody["total"])
 	assert.Equal(t, map[string]int{"mock": 1}, skillBody["engine_stats"])
+	// 逐引擎完整度证据必须随 Skill 结果一起出来，否则调用方没法判断结果
+	// 是不是只取了第一页。
+	sources, ok := skillBody["sources"].(map[string]executor.EngineResultStats)
+	require.True(t, ok, "skill result must carry per-engine sources")
+	assert.Equal(t, 10, sources["mock"].Pagination.PageSize)
 	assert.Equal(t, int32(1), atomic.LoadInt32(&adapter.calls), "Skill must reuse the facade cache instead of issuing a second remote query")
 
 	nativeResult, err := querySkill.Execute(context.Background(), map[string]interface{}{
 		"queries":    map[string]interface{}{"mock": "port=443"},
+		"page_size":  10,
 		"max_assets": 10,
 	})
 	require.NoError(t, err)

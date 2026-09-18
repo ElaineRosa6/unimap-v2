@@ -76,19 +76,22 @@ type QuerySkill struct {
 // QueryOptions carries the execution constraints the caller may select. The
 // engine-native queries stay the caller's responsibility.
 //
-// PageSize is the facade's per-engine page size and is the only result limit
-// carried here: the API's query path sets no separate asset cap, and inventing
-// one for Skills would give an identical query a different facade cache key.
+// PageSize is the upstream page width; MaxAssets is the budget for the final
+// result set. They are different limits, and both are part of the facade cache
+// key, so callers that leave them at their defaults share one cached entry
+// across transports instead of each transport inventing its own.
 type QueryOptions struct {
 	Queries        map[string]string
 	Mode           string
 	PageSize       int
+	MaxAssets      int
+	Page           int
 	VerifyAlive    bool
 	MinReliability int
 }
 
 type QueryService interface {
-	ExecuteNativeQuery(context.Context, QueryOptions) (interface{}, []string, map[string]int, error)
+	ExecuteNativeQuery(context.Context, QueryOptions) (interface{}, []string, map[string]executor.EngineResultStats, error)
 	ResolveEngines(engines []string) []string
 }
 
@@ -129,10 +132,12 @@ func (s *QuerySkill) Execute(ctx context.Context, params map[string]interface{})
 	}
 
 	maxAssets := s.getInt(params, "max_assets", 1000)
-	assets, errors, engineStats, err := s.queryService.ExecuteNativeQuery(ctx, QueryOptions{
+	assets, errors, sources, err := s.queryService.ExecuteNativeQuery(ctx, QueryOptions{
 		Queries:        queries,
 		Mode:           s.getString(params, "mode", string(executor.ModePassive)),
-		PageSize:       maxAssets,
+		PageSize:       s.getInt(params, "page_size", 50),
+		MaxAssets:      maxAssets,
+		Page:           s.getInt(params, "page", 1),
 		VerifyAlive:    s.getBool(params, "verify_alive", false),
 		MinReliability: s.getInt(params, "min_reliability", 0),
 	})
@@ -140,7 +145,7 @@ func (s *QuerySkill) Execute(ctx context.Context, params map[string]interface{})
 		return nil, err
 	}
 
-	return s.queryResult(assets, errors, engineStats), nil
+	return s.queryResult(assets, errors, sources), nil
 }
 
 // resolveQueries accepts either explicit per-engine native queries or the
@@ -172,20 +177,27 @@ func (s *QuerySkill) resolveQueries(params map[string]interface{}) (map[string]s
 	return queries, nil
 }
 
-func (s *QuerySkill) queryResult(assets interface{}, errors []string, engineStats map[string]int) map[string]interface{} {
+func (s *QuerySkill) queryResult(assets interface{}, errors []string, sources map[string]executor.EngineResultStats) map[string]interface{} {
 	// 契约把 errors/engine_stats 声明为 array/object；nil 切片和 nil map 会
 	// 序列化成 null，和声明对不上。这里统一归一成空集合。
 	if errors == nil {
 		errors = []string{}
 	}
-	if engineStats == nil {
-		engineStats = map[string]int{}
+	if sources == nil {
+		sources = map[string]executor.EngineResultStats{}
+	}
+	// engine_stats 是既有契约（逐引擎条数），sources 是新增的逐引擎完整度
+	// 证据。两者同源，保留前者只为不破坏已有调用方。
+	engineStats := make(map[string]int, len(sources))
+	for name, source := range sources {
+		engineStats[name] = source.TotalAssets
 	}
 	return map[string]interface{}{
 		"assets":       assets,
 		"total":        len(s.toAssetList(assets)),
 		"engine_stats": engineStats,
 		"errors":       errors,
+		"sources":      sources,
 	}
 }
 
@@ -219,9 +231,23 @@ func (s *QuerySkill) GetSchema() SkillSchema {
 			{
 				Name:        "max_assets",
 				Type:        "integer",
-				Description: "Maximum number of assets requested per engine",
+				Description: "Budget for how many assets the whole query should return per engine. This used to double as the upstream page size; it no longer does — set page_size to control the upstream request width, and keep max_assets for the result budget",
 				Required:    false,
 				Default:     1000,
+			},
+			{
+				Name:        "page_size",
+				Type:        "integer",
+				Description: "Upstream page width requested from every engine, clamped to each engine's own limit and to max_assets. Only one page is fetched per call: this is not auto-pagination. Default 50",
+				Required:    false,
+				Default:     50,
+			},
+			{
+				Name:        "page",
+				Type:        "integer",
+				Description: "1-based upstream page (continuation) to fetch from every engine. Default 1. The response's sources[].pagination reports which page was fetched and whether more matches exist",
+				Required:    false,
+				Default:     1,
 			},
 			{
 				Name:        "mode",
@@ -247,13 +273,14 @@ func (s *QuerySkill) GetSchema() SkillSchema {
 		},
 		Returns: ReturnSchema{
 			Type:        "object",
-			Description: "Successful calls return processed assets plus per-engine counts and in-band per-engine errors. Zero matches is success with an empty assets array and total 0 — not an error. One engine failing shows up in errors and leaves the other engines' assets intact; the call only fails as a whole when the request is invalid, no requested engine is enabled, the quota check fails, or every engine is unreachable.",
-			Required:    []string{"assets", "total", "engine_stats", "errors"},
+			Description: "Successful calls return processed assets plus per-engine counts and in-band per-engine errors. Zero matches is success with an empty assets array and total 0 — not an error. One engine failing shows up in errors and leaves the other engines' assets intact; the call only fails as a whole when the request is invalid, no requested engine is enabled, the quota check fails, or every engine is unreachable. Only one upstream page is fetched per engine: read sources[].pagination to see whether the match set was exhausted, and page/page_size to fetch more.",
+			Required:    []string{"assets", "total", "engine_stats", "errors", "sources"},
 			Properties: map[string]interface{}{
 				"assets":       arrayProp("Deduplicated assets ordered by reliability (3 = strongest evidence). Fields the pipeline could not fill are omitted", assetSchema()),
 				"total":        scalarProp("integer", "Number of assets in this response"),
 				"engine_stats": mapProp("Assets contributed by each queried engine", scalarProp("integer", "")),
 				"errors":       stringListProp("Per-engine failures as \"engine: reason\"; empty when every engine answered"),
+				"sources":      mapProp("Per-engine completeness evidence keyed by engine name; engine_stats is the same data reduced to asset counts. pagination.has_more_known=false means completeness is unknown, not that the result is complete", engineSourceSchema()),
 			},
 		},
 		RequiredAlternatives: []SchemaAlternative{

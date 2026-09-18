@@ -43,6 +43,41 @@ curl -X POST http://localhost:8449/api/v2/query \
   -d '{"queries":{"fofa":"title=\"login\"","shodan":"http.title:login"},"page_size":50}'
 ```
 
+查询参数与分页：
+
+| 参数 | 含义 |
+|---|---|
+| `page_size` | 上游页宽（各引擎的 `size`/`pagesize`/`limit`），按引擎自身上限截断；默认 50 |
+| `page` | 1 基的上游页码（续页位置），默认 1；同一次请求里的所有引擎都取这一页 |
+| `max_assets` | 本次结果预算：既限制一页最多抓多少，也限制最终返回多少资产 |
+| `mode` / `verify_alive` / `min_reliability` | 与 `/api/v2/search` 相同的工作流选项 |
+
+一次调用对每台引擎只取一页，**不会自动翻页**；要下一页就显式传 `page`。响应里每台引擎
+都带分页证据（`/api/v2/search` 在 `engine_stats` 的 `pagination` 里，`/api/v2/query` 另在
+`sources` 里给出同一份）：
+
+| 字段 | 含义 |
+|---|---|
+| `page` / `page_size` | 本次实际请求的页号与页宽 |
+| `returned_count` | 这一页返回了多少条 |
+| `upstream_total` / `upstream_total_known` | 上游报的匹配总数；`known` 为 false 时那个 0 是“未知”，不是“没有匹配” |
+| `has_more` / `has_more_known` | 是否还有下一页；`known` 为 false 时完整度未知，不能说“已经查完” |
+| `truncated` | 确实还有匹配没取回；完整度未知时它是 false，判断以 `stop_reason` 为准 |
+| `stop_reason` | `complete`（这一页就是全部）/ `page_limit`（还有下一页，本次只取了一页）/ `unknown`（上游没给总数） |
+
+消耗证据在每台引擎的 `sources[].cost` 里（`/api/v2/search` 给同一份，在 `engine_stats` 的
+`cost` 里）：
+
+| 字段 | 含义 |
+|---|---|
+| `known` | 上游是否真的在这次响应里给了消耗计数。`false` 是“未知”，不是“免费”，也不是 0 |
+| `upstream_report` | 上游自己的计数字段照抄，键名与上游一致、数值不换算（目前只有 Hunter 在搜索响应里给 `consume_quota` / `rest_quota`） |
+| `source` | 这些计数来自哪个响应，便于核对；`known` 为 false 时为空 |
+
+响应里没有“本次扣费”这类字段：五家引擎里只有 Hunter 在搜索响应里回自己的计数，其余四家
+不返回任何账单数据，服务因此既不编造金额，也不把 `len(assets) × 配置单价` 当成已扣费。
+`/api/v2/capabilities` 的 `cost_model` 是配置的价目表，不是账单。
+
 资产验证示例：
 
 ```json
@@ -229,6 +264,11 @@ MCP 说另一套的情况。没有 `Returns` 定义的技能不发 `outputSchema
 | `check_quota` | — | 某个引擎查不到配额不影响其它引擎：它仍带 `balance_known: false` 和 `error` 留在 `status` 里 | 指定引擎取配额报错 |
 | `get_engine_info` | 没有启用任何引擎时 `info` 为空对象 | — | 指定了不存在的引擎 |
 | `query_icp` | 某类型 `results: []` 且无 `error`，表示该类型确无匹配 | 某类型失败只写进该组的 `error`，其余类型照常返回 | 关键词非法、上游不可达或未配置 |
+
+`query_assets` 另外返回 `sources`：逐引擎的 `total_assets`、`duration_ms`、`error` 与同一份
+`pagination` 证据（`engine_stats` 是它的条数视图，保留是为了兼容既有调用方）。只有一页
+被取回时，`pagination.stop_reason` 会如实写成 `page_limit` 或 `unknown`，调用方不该把
+`has_more_known: false` 读成“已经查完”。
 
 `query_icp` 的字段按实测证据标注：`web` 返回 `domain`；`app`/`mapp`/`kapp` 返回
 `serviceName` + `serviceType` 且没有 `domain`，所以拿域名去查 APP 备案必然查不到。违法违规

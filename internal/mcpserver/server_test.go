@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/ElaineRosa6/unimap-v2/internal/executor"
 	"github.com/ElaineRosa6/unimap-v2/internal/mcpserver"
 	"github.com/ElaineRosa6/unimap-v2/internal/skill"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -19,14 +20,17 @@ type queryServiceSpy struct {
 	gotContext    bool
 }
 
-func (s *queryServiceSpy) ExecuteNativeQuery(ctx context.Context, opts skill.QueryOptions) (interface{}, []string, map[string]int, error) {
+func (s *queryServiceSpy) ExecuteNativeQuery(ctx context.Context, opts skill.QueryOptions) (interface{}, []string, map[string]executor.EngineResultStats, error) {
 	s.gotContext = ctx != nil
 	s.nativeOpts = opts
 	s.nativeQueries = make(map[string]string, len(opts.Queries))
 	for name, query := range opts.Queries {
 		s.nativeQueries[name] = query
 	}
-	return []interface{}{"native"}, nil, map[string]int{"fofa": 1, "hunter": 1}, nil
+	return []interface{}{"native"}, nil, map[string]executor.EngineResultStats{
+		"fofa":   {Engine: "fofa", TotalAssets: 1},
+		"hunter": {Engine: "hunter", TotalAssets: 1},
+	}, nil
 }
 
 func (s *queryServiceSpy) ResolveEngines(engines []string) []string { return engines }
@@ -115,7 +119,9 @@ func TestStreamableHTTPInitializesListsAndCallsSkills(t *testing.T) {
 			"hunter": "web.title=TARGET",
 		},
 		Mode:           "aggressive",
-		PageSize:       25,
+		PageSize:       50,
+		MaxAssets:      25,
+		Page:           1,
 		VerifyAlive:    true,
 		MinReliability: 2,
 	}, queryService.nativeOpts, "execution options must survive the MCP transport")

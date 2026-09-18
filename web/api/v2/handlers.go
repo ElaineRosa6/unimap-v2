@@ -139,10 +139,12 @@ func (h *Handler) RegisterRoutes(r *mux.Router, apiAuth *auth.AuthMiddleware) {
 
 func (h *Handler) handleQuery(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Query    string            `json:"query"`
-		Queries  map[string]string `json:"queries,omitempty"`
-		Engines  []string          `json:"engines,omitempty"`
-		PageSize int               `json:"page_size,omitempty"`
+		Query     string            `json:"query"`
+		Queries   map[string]string `json:"queries,omitempty"`
+		Engines   []string          `json:"engines,omitempty"`
+		PageSize  int               `json:"page_size,omitempty"`
+		MaxAssets int               `json:"max_assets,omitempty"`
+		Page      int               `json:"page,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body", nil)
@@ -165,7 +167,13 @@ func (h *Handler) handleQuery(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	response, err := h.v2QueryService.ExecuteNativeQuery(ctx, req.Queries, req.PageSize)
+	response, err := h.v2QueryService.Execute(ctx, service.QueryRequest{
+		Queries:   req.Queries,
+		PageSize:  req.PageSize,
+		MaxAssets: req.MaxAssets,
+		Page:      req.Page,
+		Mode:      executor.ModePassive,
+	})
 	if err != nil {
 		h.writeError(w, http.StatusInternalServerError, "query_failed", "query execution failed", nil)
 		return
@@ -208,6 +216,7 @@ func (h *Handler) handleQuery(w http.ResponseWriter, r *http.Request) {
 		Assets:      assets,
 		TotalCount:  response.TotalCount,
 		EngineStats: response.EngineStats,
+		SourceStats: response.DetailedEngineStats,
 		Errors:      response.Errors,
 	}
 
@@ -226,6 +235,7 @@ func (h *Handler) handleRoutePreview(w http.ResponseWriter, r *http.Request) {
 		Mode        string            `json:"mode"`
 		PageSize    int               `json:"page_size"`
 		MaxAssets   int               `json:"max_assets"`
+		Page        int               `json:"page"`
 		VerifyAlive bool              `json:"verify_alive"`
 	}
 	if r.Method == http.MethodPost {
@@ -255,7 +265,7 @@ func (h *Handler) handleRoutePreview(w http.ResponseWriter, r *http.Request) {
 	}
 	plan := h.v2QueryService.Preview(service.QueryRequest{
 		Queries: req.Queries, Mode: executor.QueryMode(req.Mode), PageSize: req.PageSize,
-		MaxAssets: req.MaxAssets, VerifyAlive: req.VerifyAlive,
+		MaxAssets: req.MaxAssets, Page: req.Page, VerifyAlive: req.VerifyAlive,
 	})
 	h.writeSuccess(w, plan)
 }
@@ -651,7 +661,9 @@ func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Queries        []SearchQueryRequest `json:"queries"`
 		Mode           string               `json:"mode,omitempty"`
+		PageSize       int                  `json:"page_size,omitempty"`
 		MaxAssets      int                  `json:"max_assets,omitempty"`
+		Page           int                  `json:"page,omitempty"`
 		VerifyAlive    bool                 `json:"verify_alive,omitempty"`
 		MinReliability int                  `json:"min_reliability,omitempty"`
 	}
@@ -683,8 +695,9 @@ func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request) {
 	execReq := service.QueryRequest{
 		Queries:        queries,
 		Mode:           mode,
-		PageSize:       req.MaxAssets,
+		PageSize:       req.PageSize,
 		MaxAssets:      req.MaxAssets,
+		Page:           req.Page,
 		VerifyAlive:    req.VerifyAlive,
 		MinReliability: minReliability,
 	}

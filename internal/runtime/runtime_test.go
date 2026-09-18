@@ -59,6 +59,7 @@ type queryRecordingAdapter struct {
 	name   string
 	mu     sync.Mutex
 	query  string
+	opts   engine.SearchOptions
 	assets []*model.Asset
 }
 
@@ -72,9 +73,10 @@ func (a *queryRecordingAdapter) Capabilities() engine.EngineCapabilities {
 
 func (a *queryRecordingAdapter) Authenticate(context.Context) error { return nil }
 
-func (a *queryRecordingAdapter) Search(_ context.Context, query string, _ engine.SearchOptions) (*engine.SearchResult, error) {
+func (a *queryRecordingAdapter) Search(_ context.Context, query string, opts engine.SearchOptions) (*engine.SearchResult, error) {
 	a.mu.Lock()
 	a.query = query
+	a.opts = opts
 	a.mu.Unlock()
 	return &engine.SearchResult{Assets: a.assets}, nil
 }
@@ -90,6 +92,22 @@ func (a *queryRecordingAdapter) recordedQuery() string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.query
+}
+
+func (a *queryRecordingAdapter) recordedOptions() engine.SearchOptions {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.opts
+}
+
+// totals reduces the per-engine evidence to the counts the older assertions
+// talked about, so those assertions keep checking the same thing.
+func totals(stats map[string]executor.EngineResultStats) map[string]int {
+	out := make(map[string]int, len(stats))
+	for name, source := range stats {
+		out[name] = source.TotalAssets
+	}
+	return out
 }
 
 func TestQueryServiceAdapterPreservesNativeQueryMap(t *testing.T) {
@@ -109,9 +127,10 @@ func TestQueryServiceAdapterPreservesNativeQueryMap(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Empty(t, errors)
-	assert.Equal(t, map[string]int{"fofa": 0, "hunter": 0}, stats)
+	assert.Equal(t, map[string]int{"fofa": 0, "hunter": 0}, totals(stats))
 	assert.Equal(t, "title=TARGET && port=443", fofa.recordedQuery())
 	assert.Equal(t, "web.title=TARGET", hunter.recordedQuery())
+	assert.Equal(t, engine.SearchOptions{Page: 1, PageSize: 20}, fofa.recordedOptions(), "page_size must reach the adapter untouched")
 }
 
 // TestQueryServiceAdapterReturnsProcessedAssets pins the reason the adapter
@@ -132,7 +151,7 @@ func TestQueryServiceAdapterReturnsProcessedAssets(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Empty(t, errors)
-	assert.Equal(t, map[string]int{"fofa": 1, "hunter": 1}, stats)
+	assert.Equal(t, map[string]int{"fofa": 1, "hunter": 1}, totals(stats))
 
 	assets, ok := result.([]*processor.ProcessedAsset)
 	require.True(t, ok, "the Skill must receive processed assets, not raw engine output")

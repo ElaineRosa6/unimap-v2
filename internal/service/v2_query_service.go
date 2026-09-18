@@ -36,8 +36,10 @@ type QueryResponse struct {
 
 // QueryRequest is the application-layer contract shared by API, Skill and CLI.
 type QueryRequest struct {
-	Queries        map[string]string
-	PageSize       int
+	Queries  map[string]string
+	PageSize int
+	// Page is the upstream page to fetch for every engine; zero means page 1.
+	Page           int
 	Mode           executor.QueryMode
 	MaxAssets      int
 	VerifyAlive    bool
@@ -48,6 +50,7 @@ type QueryRequest struct {
 type RoutePlan struct {
 	Mode        executor.QueryMode `json:"mode"`
 	PageSize    int                `json:"page_size"`
+	Page        int                `json:"page"`
 	MaxAssets   int                `json:"max_assets"`
 	VerifyAlive bool               `json:"verify_alive"`
 	Engines     []EnginePlan       `json:"engines"`
@@ -108,12 +111,13 @@ func (s *V2QueryService) SetCacheTTL(ttl time.Duration) {
 	s.cacheTTL = ttl
 }
 
-// cacheKey builds a deterministic cache key from the query map.
-func cacheKey(queries map[string]string, pageSize int) string {
-	return queryCacheKey(QueryRequest{Queries: queries, PageSize: pageSize, Mode: executor.ModePassive})
-}
-
-func queryCacheKey(req QueryRequest) string {
+// queryCacheKey builds a deterministic cache key from everything that changes
+// what a query returns: the engine-native queries, the paging request, the
+// execution options, and the registry version. The version is in the key
+// because registering an adapter is how credentials and the auth channel
+// change — a cached result fetched under one credential set must never be
+// served after the credentials or their data permissions changed.
+func (s *V2QueryService) queryCacheKey(req QueryRequest) string {
 	keys := make([]string, 0, len(req.Queries))
 	for k := range req.Queries {
 		keys = append(keys, k)
@@ -123,7 +127,7 @@ func queryCacheKey(req QueryRequest) string {
 	for _, k := range keys {
 		fmt.Fprintf(h, "%s=%s;", k, req.Queries[k])
 	}
-	fmt.Fprintf(h, "ps=%d;mode=%s;max=%d;verify=%t;reliability=%d", req.PageSize, req.Mode, req.MaxAssets, req.VerifyAlive, req.MinReliability)
+	fmt.Fprintf(h, "ps=%d;page=%d;mode=%s;max=%d;verify=%t;reliability=%d;ns=%d", req.PageSize, req.Page, req.Mode, req.MaxAssets, req.VerifyAlive, req.MinReliability, s.engineRegistry.Version())
 	return fmt.Sprintf("%x", h.Sum(nil))[:16]
 }
 
@@ -246,8 +250,11 @@ func (s *V2QueryService) Execute(ctx context.Context, req QueryRequest) (*QueryR
 	if req.Mode == "" {
 		req.Mode = executor.ModePassive
 	}
+	if req.Page <= 0 {
+		req.Page = 1
+	}
 
-	key := queryCacheKey(req)
+	key := s.queryCacheKey(req)
 	if cached, ok := s.getCached(key); ok {
 		return cached, nil
 	}
@@ -263,7 +270,7 @@ func (s *V2QueryService) Execute(ctx context.Context, req QueryRequest) (*QueryR
 	}
 
 	execResp, err := s.executor.Execute(ctx, &executor.ExecuteRequest{
-		Queries: queries, Mode: req.Mode, PageSize: req.PageSize, MaxAssets: req.MaxAssets,
+		Queries: queries, Mode: req.Mode, PageSize: req.PageSize, MaxAssets: req.MaxAssets, Page: req.Page,
 		VerifyAlive: req.VerifyAlive, MinReliability: req.MinReliability,
 	})
 	if err != nil {
@@ -288,7 +295,7 @@ func (s *V2QueryService) Execute(ctx context.Context, req QueryRequest) (*QueryR
 		for name, query := range req.Queries {
 			queriesCopy[name] = query
 		}
-		if err := s.resultStore.Save(ctx, &PersistedQuery{CreatedAt: time.Now().UTC(), Queries: queriesCopy, PageSize: req.PageSize, Response: resp}); err != nil {
+		if err := s.resultStore.Save(ctx, &PersistedQuery{CreatedAt: time.Now().UTC(), Queries: queriesCopy, PageSize: req.PageSize, Page: req.Page, Response: resp}); err != nil {
 			resp.Errors = append(resp.Errors, fmt.Sprintf("result persistence failed: %v", err))
 		}
 	}
@@ -312,6 +319,9 @@ func (s *V2QueryService) Preview(req QueryRequest) RoutePlan {
 	if req.Mode == "" {
 		req.Mode = executor.ModePassive
 	}
+	if req.Page <= 0 {
+		req.Page = 1
+	}
 	names := make([]string, 0, len(req.Queries))
 	for name := range req.Queries {
 		names = append(names, name)
@@ -320,7 +330,7 @@ func (s *V2QueryService) Preview(req QueryRequest) RoutePlan {
 	if req.Mode == executor.ModeStealth && len(names) > 1 {
 		names = names[:1]
 	}
-	plan := RoutePlan{Mode: req.Mode, PageSize: req.PageSize, MaxAssets: req.MaxAssets, VerifyAlive: req.VerifyAlive}
+	plan := RoutePlan{Mode: req.Mode, PageSize: req.PageSize, Page: req.Page, MaxAssets: req.MaxAssets, VerifyAlive: req.VerifyAlive}
 	for _, name := range names {
 		item := EnginePlan{Engine: name, Query: req.Queries[name], Reason: "engine-native query selected by caller"}
 		if adapter, err := s.engineRegistry.GetAdapter(name); err == nil {

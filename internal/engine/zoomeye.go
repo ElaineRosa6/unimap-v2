@@ -162,13 +162,10 @@ func (z *ZoomEyeAdapter) Search(ctx context.Context, query string, opts SearchOp
 
 // searchWithAPIKey 使用 API Key 查询
 func (z *ZoomEyeAdapter) searchWithAPIKey(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
-	maxAssets := opts.MaxAssets
-	if maxAssets <= 0 {
-		maxAssets = 100
-	}
-	if maxAssets > 10000 {
-		maxAssets = 10000
-	}
+	// pagesize 是上游页宽，只能来自 PageSize；过去这里用 MaxAssets，导致
+	// 同一个请求在 ZoomEye 与 FOFA/Hunter 上抓的条数不同。
+	page := opts.EffectivePage()
+	pageSize := opts.EffectivePageSize(50, 10000)
 
 	var resp struct {
 		Code    int             `json:"code"`
@@ -183,8 +180,8 @@ func (z *ZoomEyeAdapter) searchWithAPIKey(ctx context.Context, query string, opt
 		SetHeader("Content-Type", "application/json").
 		SetBody(map[string]any{
 			"qbase64":  base64.RawURLEncoding.EncodeToString([]byte(query)),
-			"page":     opts.Page,
-			"pagesize": maxAssets,
+			"page":     page,
+			"pagesize": pageSize,
 		}).
 		SetResult(&resp)
 
@@ -202,18 +199,22 @@ func (z *ZoomEyeAdapter) searchWithAPIKey(ctx context.Context, query string, opt
 
 	assets := parseZoomEyeV2Results(resp.Data)
 
-	return &SearchResult{
+	result := &SearchResult{
 		Assets: assets,
-		Total:  resp.Total,
+		Pagination: Pagination{
+			Page:               page,
+			PageSize:           pageSize,
+			UpstreamTotal:      resp.Total,
+			UpstreamTotalKnown: true,
+		},
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"zoomeye"},
 			Channel:       "api",
 			ExecutionTime: httpResp.Time(),
 		},
-		QuotaUsed: map[string]float64{
-			"zoomeye": float64(len(assets)) * z.meta.CostModel.CostPerAsset,
-		},
-	}, nil
+	}
+	result.FinishPagination()
+	return result, nil
 }
 
 func parseZoomEyeV2Results(items []zoomEyeV2Item) []*model.Asset {
@@ -309,6 +310,9 @@ func firstNonEmpty(values ...string) string {
 
 // searchWithCookie 使用 Cookie 查询（网页版 API）
 func (z *ZoomEyeAdapter) searchWithCookie(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
+	page := opts.EffectivePage()
+	pageSize := opts.EffectivePageSize(50, 10000)
+
 	var resp struct {
 		Total   int `json:"total"`
 		Matches []struct {
@@ -341,8 +345,8 @@ func (z *ZoomEyeAdapter) searchWithCookie(ctx context.Context, query string, opt
 	httpReq := z.client.R().
 		SetContext(ctx).
 		SetQueryParam("query", query).
-		SetQueryParam("page", fmt.Sprintf("%d", opts.Page)).
-		SetQueryParam("page_size", fmt.Sprintf("%d", opts.PageSize)).
+		SetQueryParam("page", fmt.Sprintf("%d", page)).
+		SetQueryParam("page_size", fmt.Sprintf("%d", pageSize)).
 		SetQueryParam("type", "host").
 		SetResult(&resp)
 
@@ -358,18 +362,23 @@ func (z *ZoomEyeAdapter) searchWithCookie(ctx context.Context, query string, opt
 
 	assets := z.parseResults(resp.Matches)
 
-	return &SearchResult{
+	result := &SearchResult{
 		Assets: assets,
-		Total:  resp.Total,
+		Pagination: Pagination{
+			Page:               page,
+			PageSize:           pageSize,
+			UpstreamTotal:      resp.Total,
+			UpstreamTotalKnown: true,
+		},
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"zoomeye"},
 			Channel:       "cookie",
 			ExecutionTime: httpResp.Time(),
 		},
-		QuotaUsed: map[string]float64{
-			"zoomeye": 0, // Cookie 模式不消耗配额
-		},
-	}, nil
+		// Cookie 通道不经过 API 计费，因此没有可标的估算值。
+	}
+	result.FinishPagination()
+	return result, nil
 }
 
 // parseResults 解析结果

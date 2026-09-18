@@ -70,7 +70,10 @@ type QueryResponse struct {
 	Assets      []AssetResponse `json:"assets"`
 	TotalCount  int             `json:"total_count"`
 	EngineStats map[string]int  `json:"engine_stats"`
-	Errors      []string        `json:"errors,omitempty"`
+	// SourceStats carries the per-engine pagination evidence (page, upstream
+	// total, has_more, stop reason) that engine_stats reduces to a count.
+	SourceStats map[string]*executor.EngineResultStats `json:"sources,omitempty"`
+	Errors      []string                               `json:"errors,omitempty"`
 }
 
 type AssetResponse struct {

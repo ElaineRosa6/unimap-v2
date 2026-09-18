@@ -192,13 +192,10 @@ func (f *FofaAdapter) Search(ctx context.Context, query string, opts SearchOptio
 func (f *FofaAdapter) searchWithAPIKey(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
 	queryBase64 := base64.StdEncoding.EncodeToString([]byte(query))
 
-	maxAssets := opts.MaxAssets
-	if maxAssets <= 0 {
-		maxAssets = 100
-	}
-	if maxAssets > 10000 {
-		maxAssets = 10000
-	}
+	// size 是上游页宽，只能来自 PageSize；MaxAssets 是调用方的总量预算，
+	// 只在这里约束一页抓多少，不能替换 PageSize。
+	page := opts.EffectivePage()
+	pageSize := opts.EffectivePageSize(50, 10000)
 
 	var resp struct {
 		Error   bool       `json:"error"`
@@ -211,8 +208,8 @@ func (f *FofaAdapter) searchWithAPIKey(ctx context.Context, query string, opts S
 		SetContext(ctx).
 		SetQueryParam("qbase64", queryBase64).
 		SetQueryParam("key", f.apiKey).
-		SetQueryParam("page", fmt.Sprintf("%d", opts.Page)).
-		SetQueryParam("size", fmt.Sprintf("%d", opts.PageSize)).
+		SetQueryParam("page", fmt.Sprintf("%d", page)).
+		SetQueryParam("size", fmt.Sprintf("%d", pageSize)).
 		SetQueryParam("fields", "ip,port,protocol,host,title,server,header,country_name,region,city").
 		SetResult(&resp)
 	if f.email != "" {
@@ -234,28 +231,30 @@ func (f *FofaAdapter) searchWithAPIKey(ctx context.Context, query string, opts S
 
 	assets := f.parseResults(resp.Results)
 
-	return &SearchResult{
+	result := &SearchResult{
 		Assets: assets,
-		Total:  resp.Size,
+		Pagination: Pagination{
+			Page:               page,
+			PageSize:           pageSize,
+			UpstreamTotal:      resp.Size,
+			UpstreamTotalKnown: true,
+		},
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"fofa"},
 			Channel:       "api",
 			ExecutionTime: httpResp.Time(),
 		},
-		QuotaUsed: map[string]float64{
-			"fofa": float64(len(assets)) * f.meta.CostModel.CostPerAsset,
-		},
-	}, nil
+	}
+	result.FinishPagination()
+	return result, nil
 }
 
 // searchWithCookie 使用 Cookie 查询（网页版 API）
 func (f *FofaAdapter) searchWithCookie(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
 	queryBase64 := base64.StdEncoding.EncodeToString([]byte(query))
 
-	maxAssets := opts.MaxAssets
-	if maxAssets <= 0 {
-		maxAssets = 100
-	}
+	page := opts.EffectivePage()
+	pageSize := opts.EffectivePageSize(50, 10000)
 
 	// 使用网页版 API（不需要 API Key）
 	var resp struct {
@@ -268,8 +267,8 @@ func (f *FofaAdapter) searchWithCookie(ctx context.Context, query string, opts S
 	httpReq := f.client.R().
 		SetContext(ctx).
 		SetQueryParam("qbase64", queryBase64).
-		SetQueryParam("page", fmt.Sprintf("%d", opts.Page)).
-		SetQueryParam("size", fmt.Sprintf("%d", opts.PageSize)).
+		SetQueryParam("page", fmt.Sprintf("%d", page)).
+		SetQueryParam("size", fmt.Sprintf("%d", pageSize)).
 		SetQueryParam("fields", "ip,port,protocol,host,title,server,header,country_name,region,city").
 		SetResult(&resp)
 
@@ -289,18 +288,23 @@ func (f *FofaAdapter) searchWithCookie(ctx context.Context, query string, opts S
 
 	assets := f.parseResults(resp.Results)
 
-	return &SearchResult{
+	result := &SearchResult{
 		Assets: assets,
-		Total:  resp.Size,
+		Pagination: Pagination{
+			Page:               page,
+			PageSize:           pageSize,
+			UpstreamTotal:      resp.Size,
+			UpstreamTotalKnown: true,
+		},
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"fofa"},
 			Channel:       "cookie",
 			ExecutionTime: httpResp.Time(),
 		},
-		QuotaUsed: map[string]float64{
-			"fofa": 0, // Cookie 模式不消耗配额
-		},
-	}, nil
+		// Cookie 通道不经过 API 计费，因此没有可标的估算值。
+	}
+	result.FinishPagination()
+	return result, nil
 }
 
 // parseResults 解析结果

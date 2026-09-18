@@ -20,6 +20,7 @@ type PersistedQuery struct {
 	CreatedAt time.Time         `json:"created_at"`
 	Queries   map[string]string `json:"queries"`
 	PageSize  int               `json:"page_size"`
+	Page      int               `json:"page"`
 	Response  *QueryResponse    `json:"response"`
 }
 

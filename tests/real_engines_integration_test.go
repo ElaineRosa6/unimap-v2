@@ -64,7 +64,7 @@ func TestRealEngineAPIIntegrations(t *testing.T) {
 			if err != nil {
 				t.Fatalf("get quota: %v", err)
 			}
-			t.Logf("verified engine=%s total=%d assets=%d quota_balance=%.0f", tc.name, result.Total, len(result.Assets), quota.APIKeyBalance)
+			t.Logf("verified engine=%s total=%d (known=%t) assets=%d quota_balance=%.0f", tc.name, result.Pagination.UpstreamTotal, result.Pagination.UpstreamTotalKnown, len(result.Assets), quota.APIKeyBalance)
 		})
 	}
 }

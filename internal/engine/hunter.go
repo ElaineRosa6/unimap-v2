@@ -137,13 +137,10 @@ func (h *HunterAdapter) Search(ctx context.Context, query string, opts SearchOpt
 func (h *HunterAdapter) searchWithAPIKey(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
 	queryBase64 := base64.StdEncoding.EncodeToString([]byte(query))
 
-	maxAssets := opts.MaxAssets
-	if maxAssets <= 0 {
-		maxAssets = 100
-	}
-	if maxAssets > 10000 {
-		maxAssets = 10000
-	}
+	// page_size 是上游页宽，只能来自 PageSize；MaxAssets 是调用方的总量
+	// 预算，只约束一页抓多少，不替换 PageSize。
+	page := opts.EffectivePage()
+	pageSize := opts.EffectivePageSize(50, 10000)
 
 	var resp struct {
 		Code    int    `json:"code"`
@@ -180,8 +177,8 @@ func (h *HunterAdapter) searchWithAPIKey(ctx context.Context, query string, opts
 		SetContext(ctx).
 		SetQueryParam("search", queryBase64).
 		SetQueryParam("api-key", h.apiKey).
-		SetQueryParam("page", fmt.Sprintf("%d", opts.Page)).
-		SetQueryParam("page_size", fmt.Sprintf("%d", opts.PageSize)).
+		SetQueryParam("page", fmt.Sprintf("%d", page)).
+		SetQueryParam("page_size", fmt.Sprintf("%d", pageSize)).
 		SetQueryParam("is_web", "3").
 		SetResult(&resp)
 
@@ -200,23 +197,33 @@ func (h *HunterAdapter) searchWithAPIKey(ctx context.Context, query string, opts
 
 	assets := h.parseResults(resp.Data.Arr)
 
-	return &SearchResult{
+	result := &SearchResult{
 		Assets: assets,
-		Total:  resp.Data.Total,
+		Pagination: Pagination{
+			Page:               page,
+			PageSize:           pageSize,
+			UpstreamTotal:      resp.Data.Total,
+			UpstreamTotalKnown: true,
+		},
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"hunter"},
 			Channel:       "api",
 			ExecutionTime: httpResp.Time(),
 		},
-		QuotaUsed: map[string]float64{
-			"hunter": float64(len(assets)) * h.meta.CostModel.CostPerAsset,
-		},
-	}, nil
+		// Hunter 在搜索响应里直接回了自己口径的消耗计数，照原样记录；没有
+		// 解析出任何计数时留作显式未知，不从配置单价推算。
+		Cost: hunterCost(resp.Data.ConsumeQuota, resp.Data.RestQuota),
+	}
+	result.FinishPagination()
+	return result, nil
 }
 
 // searchWithCookie 使用 Cookie 查询（网页版 API）
 func (h *HunterAdapter) searchWithCookie(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
 	queryBase64 := base64.StdEncoding.EncodeToString([]byte(query))
+
+	page := opts.EffectivePage()
+	pageSize := opts.EffectivePageSize(50, 10000)
 
 	var resp struct {
 		Code    int    `json:"code"`
@@ -252,8 +259,8 @@ func (h *HunterAdapter) searchWithCookie(ctx context.Context, query string, opts
 	httpReq := h.client.R().
 		SetContext(ctx).
 		SetQueryParam("search", queryBase64).
-		SetQueryParam("page", fmt.Sprintf("%d", opts.Page)).
-		SetQueryParam("page_size", fmt.Sprintf("%d", opts.PageSize)).
+		SetQueryParam("page", fmt.Sprintf("%d", page)).
+		SetQueryParam("page_size", fmt.Sprintf("%d", pageSize)).
 		SetQueryParam("is_web", "3").
 		SetResult(&resp)
 
@@ -273,18 +280,23 @@ func (h *HunterAdapter) searchWithCookie(ctx context.Context, query string, opts
 
 	assets := h.parseResults(resp.Data.Arr)
 
-	return &SearchResult{
+	result := &SearchResult{
 		Assets: assets,
-		Total:  resp.Data.Total,
+		Pagination: Pagination{
+			Page:               page,
+			PageSize:           pageSize,
+			UpstreamTotal:      resp.Data.Total,
+			UpstreamTotalKnown: true,
+		},
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"hunter"},
 			Channel:       "cookie",
 			ExecutionTime: httpResp.Time(),
 		},
-		QuotaUsed: map[string]float64{
-			"hunter": 0, // Cookie 模式不消耗配额
-		},
-	}, nil
+		Cost: hunterCost(resp.Data.ConsumeQuota, resp.Data.RestQuota),
+	}
+	result.FinishPagination()
+	return result, nil
 }
 
 // parseResults 解析结果
@@ -333,6 +345,24 @@ func (h *HunterAdapter) parseResults(arr []struct {
 		assets = append(assets, asset)
 	}
 	return assets
+}
+
+// hunterCost records the consumption counters Hunter itself put in the search
+// response. Only the counters that actually parsed are reported; when the
+// response carried none, the result is the explicit unknown rather than an
+// empty-but-known value.
+func hunterCost(consume, rest json.RawMessage) SearchCost {
+	report := map[string]float64{}
+	if value, ok := parseUpstreamNumber(consume); ok {
+		report["consume_quota"] = value
+	}
+	if value, ok := parseUpstreamNumber(rest); ok {
+		report["rest_quota"] = value
+	}
+	if len(report) == 0 {
+		return SearchCost{}
+	}
+	return SearchCost{Known: true, UpstreamReport: report, Source: "hunter search response"}
 }
 
 func (h *HunterAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {

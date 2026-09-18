@@ -102,18 +102,8 @@ func (s *ShodanAdapter) Search(ctx context.Context, query string, opts SearchOpt
 		return nil, ErrAuthenticationFailed
 	}
 
-	pageSize := opts.PageSize
-	if pageSize <= 0 {
-		pageSize = 100
-	}
-	if pageSize > 1000 {
-		pageSize = 1000
-	}
-
-	page := opts.Page
-	if page <= 0 {
-		page = 1
-	}
+	page := opts.EffectivePage()
+	pageSize := opts.EffectivePageSize(50, 1000)
 
 	var resp struct {
 		Matches []struct {
@@ -244,18 +234,22 @@ func (s *ShodanAdapter) Search(ctx context.Context, query string, opts SearchOpt
 		assets = append(assets, asset)
 	}
 
-	return &SearchResult{
+	result := &SearchResult{
 		Assets: assets,
-		Total:  resp.Total,
+		Pagination: Pagination{
+			Page:               page,
+			PageSize:           pageSize,
+			UpstreamTotal:      resp.Total,
+			UpstreamTotalKnown: true,
+		},
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"shodan"},
 			Channel:       "api",
 			ExecutionTime: httpResp.Time(),
 		},
-		QuotaUsed: map[string]float64{
-			"shodan": s.meta.CostModel.CostPerQuery + float64(len(assets))*s.meta.CostModel.CostPerAsset,
-		},
-	}, nil
+	}
+	result.FinishPagination()
+	return result, nil
 }
 
 func (s *ShodanAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {

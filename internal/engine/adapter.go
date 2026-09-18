@@ -2,8 +2,11 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -84,20 +87,174 @@ type EngineAdapter interface {
 	SetProxy(proxyURL string)
 }
 
-// SearchOptions contains search execution options
+// SearchOptions contains search execution options. Two limits that look alike
+// are kept apart on purpose:
+//
+//   - PageSize is the upstream page width: the size/pagesize/limit parameter
+//     sent to the engine. Adapters must use it (clamped to the engine's own
+//     limit) and must not substitute MaxAssets for it.
+//   - MaxAssets is the caller's budget for the whole logical query. A call
+//     never fetches more than one page, so the effective page width is
+//     min(PageSize, MaxAssets) when MaxAssets is positive: paying the upstream
+//     for assets the caller will discard helps nobody. The budget also caps the
+//     final merged asset list.
+//
+// Page is the 1-based upstream page. Every engine in this repository exposes
+// continuation as a page number, and no path silently walks past the page it
+// was asked for.
 type SearchOptions struct {
 	MaxAssets int
 	Page      int
 	PageSize  int
 }
 
+// EffectivePage returns the 1-based upstream page to request. An unset value
+// means the first page, never a zero offset.
+func (o SearchOptions) EffectivePage() int {
+	if o.Page <= 0 {
+		return 1
+	}
+	return o.Page
+}
+
+// EffectivePageSize returns the upstream page width to request. fallback is
+// used when the caller asked for none and limit is the engine's own maximum.
+// MaxAssets, when positive, bounds the width so one page never fetches more
+// than the caller is willing to keep.
+func (o SearchOptions) EffectivePageSize(fallback, limit int) int {
+	size := o.PageSize
+	if size <= 0 {
+		size = fallback
+	}
+	if o.MaxAssets > 0 && size > o.MaxAssets {
+		size = o.MaxAssets
+	}
+	if limit > 0 && size > limit {
+		size = limit
+	}
+	if size < 1 {
+		size = 1
+	}
+	return size
+}
+
+// Stop reason values for Pagination.StopReason.
+const (
+	// StopReasonComplete means the upstream match set ended inside this page.
+	StopReasonComplete = "complete"
+	// StopReasonPageLimit means more matches exist and this call fetched only
+	// the page it was asked for: the default on every query path, none of which
+	// auto-paginates.
+	StopReasonPageLimit = "page_limit"
+	// StopReasonUnknown means the upstream reported no total, so whether
+	// anything was left behind is unknown rather than known-complete.
+	StopReasonUnknown = "unknown"
+)
+
+// Pagination records how much of the upstream result set one search call saw.
+// "Zero" and "unknown" are different claims: a total of 0 means "no matches"
+// only when UpstreamTotalKnown is true, and completeness is decidable only when
+// HasMoreKnown is true. Truncated is left false while completeness is unknown
+// rather than claiming the result set was complete.
+type Pagination struct {
+	Page               int    `json:"page"`
+	PageSize           int    `json:"page_size"`
+	ReturnedCount      int    `json:"returned_count"`
+	UpstreamTotal      int    `json:"upstream_total"`
+	UpstreamTotalKnown bool   `json:"upstream_total_known"`
+	HasMore            bool   `json:"has_more"`
+	HasMoreKnown       bool   `json:"has_more_known"`
+	Truncated          bool   `json:"truncated"`
+	StopReason         string `json:"stop_reason"`
+}
+
 // SearchResult is the unified search result structure
 type SearchResult struct {
-	Assets    []*model.Asset
-	Total     int
-	Stats     *SearchStats
-	QuotaUsed map[string]float64
-	Error     string
+	Assets     []*model.Asset
+	Pagination Pagination
+	Stats      *SearchStats
+	Cost       SearchCost
+	Error      string
+}
+
+// SearchCost is what this repository knows about what one search call
+// consumed. The zero value is the default and it means "unknown", not
+// "free": four of the five engines say nothing about consumption on the
+// search response, and the configured CostModel is a price table for display
+// (see get_engine_info), so a number computed from it would be a local guess
+// dressed up as a receipt. Known is set only when an adapter parsed counters
+// the upstream itself sent.
+type SearchCost struct {
+	Known bool `json:"known"`
+	// UpstreamReport copies the upstream's own counters verbatim, keyed by the
+	// upstream's field names (Hunter sends consume_quota / rest_quota). What they
+	// mean is whatever the upstream means by them: this code neither reinterprets
+	// them as money nor presents them as a bill.
+	UpstreamReport map[string]float64 `json:"upstream_report,omitempty"`
+	// Source names the response the counters came from, so a reader can audit
+	// them. Empty while Known is false.
+	Source string `json:"source,omitempty"`
+}
+
+// parseUpstreamNumber accepts the two shapes these engines use for the counters
+// they report: a JSON number and a decimal string. Hunter's consume_quota /
+// rest_quota are documented as accepting both (see
+// docs/REAL_ENGINE_VERIFICATION_20260801.md). Anything else — including the
+// nested objects this repository has no verified sample of — reports "not
+// understood" instead of a guessed number.
+func parseUpstreamNumber(raw json.RawMessage) (float64, bool) {
+	text := strings.TrimSpace(string(raw))
+	if text == "" || text == "null" {
+		return 0, false
+	}
+	var number float64
+	if err := json.Unmarshal([]byte(text), &number); err == nil {
+		return number, true
+	}
+	var quoted string
+	if err := json.Unmarshal([]byte(text), &quoted); err != nil {
+		return 0, false
+	}
+	value, err := strconv.ParseFloat(strings.TrimSpace(quoted), 64)
+	if err != nil {
+		return 0, false
+	}
+	return value, true
+}
+
+// FinishPagination derives ReturnedCount, HasMore, Truncated and StopReason
+// from the page the adapter actually requested and the upstream total it
+// actually saw. Adapters call it so all five engines report completeness the
+// same way instead of each inventing its own claim.
+func (r *SearchResult) FinishPagination() {
+	if r == nil {
+		return
+	}
+	p := &r.Pagination
+	if p.Page < 1 {
+		p.Page = 1
+	}
+	if p.PageSize < 1 {
+		p.PageSize = 1
+	}
+	p.ReturnedCount = len(r.Assets)
+	if !p.UpstreamTotalKnown {
+		// No total means "do not know", not "nothing left".
+		p.HasMore = false
+		p.HasMoreKnown = false
+		p.Truncated = false
+		p.StopReason = StopReasonUnknown
+		return
+	}
+	p.HasMoreKnown = true
+	seen := (p.Page-1)*p.PageSize + p.ReturnedCount
+	p.HasMore = seen < p.UpstreamTotal
+	p.Truncated = p.HasMore
+	if p.HasMore {
+		p.StopReason = StopReasonPageLimit
+		return
+	}
+	p.StopReason = StopReasonComplete
 }
 
 // SearchStats contains search execution statistics
@@ -154,6 +311,11 @@ type EngineRegistry struct {
 	mu       sync.RWMutex
 	adapters map[string]EngineAdapter
 	plugins  map[string]*PluginConfig
+	// version counts adapter (re)registrations. Replacing an adapter is how
+	// credentials and the auth channel change, so callers that cache results
+	// keyed by data permissions fold this in: a result produced under one
+	// credential set must not be served after that set changed.
+	version uint64
 }
 
 // PluginConfig contains dynamic plugin configuration
@@ -176,6 +338,16 @@ func (r *EngineRegistry) Register(name string, adapter EngineAdapter) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.adapters[name] = adapter
+	r.version++
+}
+
+// Version returns the current adapter generation. It changes whenever an
+// adapter is registered or replaced, which is the moment credentials, their
+// permissions, or the auth channel may have changed.
+func (r *EngineRegistry) Version() uint64 {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.version
 }
 
 // LoadPlugin loads a plugin from configuration

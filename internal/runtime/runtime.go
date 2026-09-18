@@ -157,13 +157,15 @@ func NewQueryServiceAdapter(svc *service.V2QueryService) *QueryServiceAdapter {
 // ExecuteNativeQuery forwards one execution request to the shared facade
 // without rewriting any query values. Processed assets are returned so callers
 // receive the reliability, verification and annotations computed server-side.
-func (a *QueryServiceAdapter) ExecuteNativeQuery(ctx context.Context, opts skill.QueryOptions) (interface{}, []string, map[string]int, error) {
+func (a *QueryServiceAdapter) ExecuteNativeQuery(ctx context.Context, opts skill.QueryOptions) (interface{}, []string, map[string]executor.EngineResultStats, error) {
 	if a.svc == nil {
 		return nil, nil, nil, fmt.Errorf("query service is not configured")
 	}
 	resp, err := a.svc.Execute(ctx, service.QueryRequest{
 		Queries:        opts.Queries,
 		PageSize:       opts.PageSize,
+		MaxAssets:      opts.MaxAssets,
+		Page:           opts.Page,
 		Mode:           executor.QueryMode(opts.Mode),
 		VerifyAlive:    opts.VerifyAlive,
 		MinReliability: processor.ReliabilityLevel(opts.MinReliability),
@@ -171,7 +173,13 @@ func (a *QueryServiceAdapter) ExecuteNativeQuery(ctx context.Context, opts skill
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	return resp.ProcessedAssets, resp.Errors, resp.EngineStats, nil
+	sources := make(map[string]executor.EngineResultStats, len(resp.DetailedEngineStats))
+	for name, stats := range resp.DetailedEngineStats {
+		if stats != nil {
+			sources[name] = *stats
+		}
+	}
+	return resp.ProcessedAssets, resp.Errors, sources, nil
 }
 
 func (a *QueryServiceAdapter) ResolveEngines(engines []string) []string {

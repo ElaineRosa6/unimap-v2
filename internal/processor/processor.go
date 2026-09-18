@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
 )
 
@@ -69,6 +70,14 @@ type EngineRawResult struct {
 	Assets   []model.UnifiedAsset
 	Error    error
 	Duration int64
+	// Pagination records how much of the upstream match set this engine
+	// actually delivered, so a caller can tell "the engine only has 3 matches"
+	// apart from "we asked for page 1 of 12,000".
+	Pagination engine.Pagination
+	// Cost carries the consumption evidence this engine's response actually
+	// contained. Its zero value is "unknown", which is what four of the five
+	// engines report; nothing here is derived from configured pricing.
+	Cost engine.SearchCost
 }
 
 // assetEntry tracks an asset across multiple sources

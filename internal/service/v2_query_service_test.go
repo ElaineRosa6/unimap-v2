@@ -60,10 +60,15 @@ func (m *mockAdapter) Search(ctx context.Context, query string, opts engine.Sear
 			return nil, ctx.Err()
 		}
 	}
-	return &engine.SearchResult{
+	result := &engine.SearchResult{
 		Assets: m.assets,
-		Total:  len(m.assets),
-	}, nil
+		Pagination: engine.Pagination{
+			UpstreamTotal:      len(m.assets),
+			UpstreamTotalKnown: true,
+		},
+	}
+	result.FinishPagination()
+	return result, nil
 }
 
 func (m *mockAdapter) GetQuota(ctx context.Context) (*engine.QuotaStatus, error) {

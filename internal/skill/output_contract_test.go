@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/executor"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
 	"github.com/ElaineRosa6/unimap-v2/internal/processor"
 	"github.com/ElaineRosa6/unimap-v2/internal/skill"
@@ -18,8 +19,8 @@ import (
 // 的占位字符串只能验证顶层键，验证不了字段类型。
 type realisticQueryServiceSpy struct{}
 
-func (realisticQueryServiceSpy) ExecuteNativeQuery(context.Context, skill.QueryOptions) (interface{}, []string, map[string]int, error) {
-	return []*processor.ProcessedAsset{{
+func (realisticQueryServiceSpy) ExecuteNativeQuery(context.Context, skill.QueryOptions) (interface{}, []string, map[string]executor.EngineResultStats, error) {
+	assets := []*processor.ProcessedAsset{{
 		// Headers/Extra 非 nil：转换层总是给出 map，哪怕为空。
 		UnifiedAsset: &model.UnifiedAsset{
 			IP: "192.0.2.1", Port: 443, Protocol: "https", Host: "example.com", Source: "fofa",
@@ -29,7 +30,19 @@ func (realisticQueryServiceSpy) ExecuteNativeQuery(context.Context, skill.QueryO
 		SourceCount: 2,
 		Sources:     []string{"fofa", "hunter"},
 		Verified:    true,
-	}}, []string{"hunter: upstream 503"}, map[string]int{"fofa": 1, "hunter": 0}, nil
+	}}
+	// hunter 那一条走失败形态：既验证 errors，也验证 sources 里的错误分支。
+	fofa := &engine.SearchResult{
+		Assets:     []*model.Asset{{IP: "192.0.2.1", Port: 443}},
+		Pagination: engine.Pagination{PageSize: 50, UpstreamTotal: 120, UpstreamTotalKnown: true},
+	}
+	fofa.FinishPagination()
+	hunter := &engine.SearchResult{Pagination: engine.Pagination{PageSize: 50}}
+	hunter.FinishPagination()
+	return assets, []string{"hunter: upstream 503"}, map[string]executor.EngineResultStats{
+		"fofa":   {Engine: "fofa", TotalAssets: 1, Duration: 12, Pagination: fofa.Pagination},
+		"hunter": {Engine: "hunter", TotalAssets: 0, Duration: 8, Error: "upstream 503", Pagination: hunter.Pagination},
+	}, nil
 }
 
 func (realisticQueryServiceSpy) ResolveEngines(engines []string) []string {
@@ -43,7 +56,7 @@ func (realisticQueryServiceSpy) ResolveEngines(engines []string) []string {
 // engine_stats 都是 nil。契约把它们声明成 array/object，序列化后不能是 null。
 type emptyResultQueryServiceSpy struct{}
 
-func (emptyResultQueryServiceSpy) ExecuteNativeQuery(context.Context, skill.QueryOptions) (interface{}, []string, map[string]int, error) {
+func (emptyResultQueryServiceSpy) ExecuteNativeQuery(context.Context, skill.QueryOptions) (interface{}, []string, map[string]executor.EngineResultStats, error) {
 	return []*processor.ProcessedAsset{}, nil, nil, nil
 }
 
@@ -95,7 +108,7 @@ func TestDeclaredOutputContractMatchesExecutionResult(t *testing.T) {
 			name:     "query_assets",
 			target:   skill.NewQuerySkill(&queryServiceSpy{}, &quotaSpy{}),
 			params:   map[string]interface{}{"queries": map[string]interface{}{"fofa": "title=login"}},
-			wantKeys: []string{"assets", "total", "engine_stats", "errors"},
+			wantKeys: []string{"assets", "total", "engine_stats", "errors", "sources"},
 		},
 		{
 			name:     "check_quota single engine",

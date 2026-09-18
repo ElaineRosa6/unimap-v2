@@ -45,6 +45,28 @@
 - Executor 只有在 `balance_known` 且余额 `<= 0` 时才短路“额度耗尽”。REST `/api/v2/quota`、
   Skill `check_quota` 与 schema 同步透出 `balance_known`/`error`。
 
+**B2 测绘查询的分页与完整度证据**
+
+- `engine.SearchResult` 用 `Pagination` 取代裸 `Total`：`page`/`page_size`/`returned_count`/
+  `upstream_total`(加 `_known`)/`has_more`(加 `_known`)/`truncated`/`stop_reason`。没有上游总数
+  时是 `unknown`——未知不等于“已查完”，未知也不谎称被截断。
+- 页宽统一由 `PageSize` 决定：Quake/ZoomEye 过去用 `MaxAssets`（默认 100）生成 `size`/`pagesize`，
+  而 FOFA/Hunter 用 `PageSize`，同一个请求在不同引擎上抓的条数并不一样。现在五家都只认
+  `PageSize`（按各引擎上限截断，默认 50），`MaxAssets` 退回“总量预算”，同时约束一页抓多少。
+- Executor 真正把 `Page`/`MaxAssets` 下发给适配器（过去固定 `Page: 1` 且丢掉 `MaxAssets`），
+  并把上游总数与完整度证据经 `EngineResultStats.pagination` 原样带出去：REST 在 `sources` 与
+  `engine_stats` 里，Skill `query_assets` 新增 `sources`。
+- 查询路径新增可选 `page`（`/api/v2/query`、`/api/v2/search`、Skill `page`），默认 1，一次调用
+  只取一页、不自动翻页；Skill 新增 `page_size`（上游页宽，默认 50），`max_assets` 保持“每引擎
+  结果预算”的原义，说明里写明它不再兼职页宽。
+- 缓存键纳入 `page`、`page_size`、`max_assets`，并加入引擎注册版本：换凭据或换认证通道即换
+  命名空间，避免换账号后继续复用旧权限下取到的结果。
+- 去掉伪造的消费数字：`SearchResult.QuotaUsed`（`len(assets) × 硬编码 CostModel`）整个删掉，
+  换成显式的消耗证据 `Cost`（`known` / `upstream_report` / `source`）。Hunter 在搜索响应里
+  直接回 `consume_quota`/`rest_quota`（字符串和数字都认），就照上游字段名原样记录；其余四家
+  不回计数，`known=false` 是“未知”，不是“免费”。配置单价仍只在 `get_engine_info` 的
+  `cost_model` 里当价目表展示，不参与本次消耗计算，查询响应里没有任何声称“已扣费”的字段。
+
 ## [2026-09-17] ICP 备案查询接入
 
 - v2 原本的 `internal/icp` 说的是一套不存在的协议：`{api_url}?domain=` 加 `Authorization: Bearer`，对不上任何真实上游，也从没跑通过。本轮按 v1 的实协议重写，并把它接到技能面上。

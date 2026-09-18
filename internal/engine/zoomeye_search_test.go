@@ -37,7 +37,7 @@ func TestZoomEyeSearchUsesV2Endpoint(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
-	if result == nil || result.Total != 1 || len(result.Assets) != 1 || result.Assets[0].Port != 443 {
+	if result == nil || !result.Pagination.UpstreamTotalKnown || result.Pagination.UpstreamTotal != 1 || len(result.Assets) != 1 || result.Assets[0].Port != 443 {
 		t.Fatalf("unexpected result: %+v", result)
 	}
 }

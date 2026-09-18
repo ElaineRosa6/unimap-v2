@@ -152,13 +152,10 @@ func (q *QuakeAdapter) Search(ctx context.Context, query string, opts SearchOpti
 
 // searchWithAPIKey 使用 API Key 查询
 func (q *QuakeAdapter) searchWithAPIKey(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
-	maxAssets := opts.MaxAssets
-	if maxAssets <= 0 {
-		maxAssets = 100
-	}
-	if maxAssets > 10000 {
-		maxAssets = 10000
-	}
+	// start/size 描述的是上游翻页位置与页宽。过去这里用 MaxAssets 当 size，
+	// 而 FOFA/Hunter 用 PageSize，同一个请求在不同引擎上抓的条数不一样。
+	page := opts.EffectivePage()
+	pageSize := opts.EffectivePageSize(50, 10000)
 
 	var resp struct {
 		Code    any    `json:"code"`
@@ -191,8 +188,8 @@ func (q *QuakeAdapter) searchWithAPIKey(ctx context.Context, query string, opts 
 
 	searchReq := map[string]interface{}{
 		"query":        query,
-		"start":        (opts.Page - 1) * opts.PageSize,
-		"size":         maxAssets,
+		"start":        (page - 1) * pageSize,
+		"size":         pageSize,
 		"ignore_cache": false,
 		"include":      []string{"service.http.title", "service.http.server", "service.http.host", "hostname", "location"},
 	}
@@ -217,26 +214,28 @@ func (q *QuakeAdapter) searchWithAPIKey(ctx context.Context, query string, opts 
 
 	assets := q.parseResults(resp.Data)
 
-	return &SearchResult{
+	result := &SearchResult{
 		Assets: assets,
-		Total:  resp.Meta.Pagination.Total,
+		Pagination: Pagination{
+			Page:               page,
+			PageSize:           pageSize,
+			UpstreamTotal:      resp.Meta.Pagination.Total,
+			UpstreamTotalKnown: true,
+		},
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"quake"},
 			Channel:       "api",
 			ExecutionTime: httpResp.Time(),
 		},
-		QuotaUsed: map[string]float64{
-			"quake": float64(len(assets)) * q.meta.CostModel.CostPerAsset,
-		},
-	}, nil
+	}
+	result.FinishPagination()
+	return result, nil
 }
 
 // searchWithCookie 使用 Cookie 查询（网页版 API）
 func (q *QuakeAdapter) searchWithCookie(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
-	maxAssets := opts.MaxAssets
-	if maxAssets <= 0 {
-		maxAssets = 100
-	}
+	page := opts.EffectivePage()
+	pageSize := opts.EffectivePageSize(50, 10000)
 
 	var resp struct {
 		Code    any    `json:"code"`
@@ -266,8 +265,8 @@ func (q *QuakeAdapter) searchWithCookie(ctx context.Context, query string, opts 
 
 	searchReq := map[string]interface{}{
 		"query":        query,
-		"start":        (opts.Page - 1) * opts.PageSize,
-		"size":         maxAssets,
+		"start":        (page - 1) * pageSize,
+		"size":         pageSize,
 		"ignore_cache": false,
 		"include":      []string{"service.http.title", "service.http.server", "service.http.host", "hostname", "location"},
 	}
@@ -292,18 +291,23 @@ func (q *QuakeAdapter) searchWithCookie(ctx context.Context, query string, opts 
 
 	assets := q.parseResults(resp.Data)
 
-	return &SearchResult{
+	result := &SearchResult{
 		Assets: assets,
-		Total:  resp.Meta.Pagination.Total,
+		Pagination: Pagination{
+			Page:               page,
+			PageSize:           pageSize,
+			UpstreamTotal:      resp.Meta.Pagination.Total,
+			UpstreamTotalKnown: true,
+		},
 		Stats: &SearchStats{
 			EnginesUsed:   []string{"quake"},
 			Channel:       "cookie",
 			ExecutionTime: httpResp.Time(),
 		},
-		QuotaUsed: map[string]float64{
-			"quake": 0, // Cookie 模式不消耗配额
-		},
-	}, nil
+		// Cookie 通道不经过 API 计费，因此没有可标的估算值。
+	}
+	result.FinishPagination()
+	return result, nil
 }
 
 // parseResults 解析结果

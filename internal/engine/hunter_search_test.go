@@ -30,7 +30,7 @@ func TestHunterSearchUsesCurrentCredentialParameterAndFlexibleQuotaFields(t *tes
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
-	if result == nil || result.Total != 0 {
+	if result == nil || !result.Pagination.UpstreamTotalKnown || result.Pagination.UpstreamTotal != 0 {
 		t.Fatalf("unexpected result: %+v", result)
 	}
 }

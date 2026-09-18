@@ -42,6 +42,54 @@ func stringListProp(description string) map[string]interface{} {
 	return arrayProp(description, scalarProp("string", ""))
 }
 
+// paginationSchema 描述逐引擎的分页与完整度证据。没有这一块，调用方无法区分
+// "这个引擎只有 3 条"和"我们只取了 12,000 条里的第一页"。
+func paginationSchema() map[string]interface{} {
+	return objectProp(
+		"Which upstream page this call fetched and whether more matches exist. Read stop_reason: has_more and truncated are only meaningful when has_more_known is true",
+		[]string{"page", "page_size", "returned_count", "upstream_total", "upstream_total_known", "has_more", "has_more_known", "truncated", "stop_reason"},
+		map[string]interface{}{
+			"page":                 scalarProp("integer", "1-based upstream page requested"),
+			"page_size":            scalarProp("integer", "Effective upstream page width requested"),
+			"returned_count":       scalarProp("integer", "Assets this page returned"),
+			"upstream_total":       scalarProp("integer", "Upstream match count for the whole query; only meaningful when upstream_total_known is true"),
+			"upstream_total_known": scalarProp("boolean", "False means the engine reported no total: the zero value is unknown, not zero matches"),
+			"has_more":             scalarProp("boolean", "True when the match set extends beyond this page; only meaningful when has_more_known is true"),
+			"has_more_known":       scalarProp("boolean", "False means completeness is unknown, not that the result is complete"),
+			"truncated":            scalarProp("boolean", "True when more matches exist beyond this page"),
+			"stop_reason":          scalarProp("string", "complete (the match set ended inside this page), page_limit (more matches exist and only one page was fetched), or unknown (the engine reported no total)"),
+		})
+}
+
+// costSchema 描述本次调用的消耗证据。五家引擎里只有 Hunter 在搜索响应里直接回
+// 消耗计数，因此 known=false 是常态：那是"未知"，不是"免费"。配置单价（见
+// get_engine_info 的 cost_model）是价目表，不是本次账单。
+func costSchema() map[string]interface{} {
+	return objectProp(
+		"Consumption evidence for this call. known=false is the explicit unknown, not zero cost: only Hunter reports counters on the search response, and configured pricing is not a receipt",
+		[]string{"known"},
+		map[string]interface{}{
+			"known":           scalarProp("boolean", "True only when the upstream response itself carried consumption counters"),
+			"upstream_report": mapProp("The upstream's own counters copied verbatim under the upstream's field names (Hunter: consume_quota, rest_quota); their meaning is the upstream's, not this service's", scalarProp("number", "")),
+			"source":          scalarProp("string", "Which response the counters came from; empty while known is false"),
+		})
+}
+
+// engineSourceSchema 描述逐引擎的贡献与完整度：条数、耗时、失败原因、分页证据与消耗证据。
+func engineSourceSchema() map[string]interface{} {
+	return objectProp(
+		"One engine's contribution to this response and how complete it is",
+		[]string{"engine", "total_assets", "duration_ms", "pagination", "cost"},
+		map[string]interface{}{
+			"engine":       scalarProp("string", "Engine name"),
+			"total_assets": scalarProp("integer", "Assets this engine contributed to the response"),
+			"duration_ms":  scalarProp("integer", "Wall-clock time spent on this engine"),
+			"error":        scalarProp("string", "Why this engine contributed nothing; absent when it succeeded"),
+			"pagination":   paginationSchema(),
+			"cost":         costSchema(),
+		})
+}
+
 // assetSchema 描述处理后资产的字段。query_assets 的输出契约和调用方对
 // reliability / verification / annotations 的理解都引用这一份定义。
 func assetSchema() map[string]interface{} {
