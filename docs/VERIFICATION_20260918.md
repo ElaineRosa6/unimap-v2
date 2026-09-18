@@ -115,8 +115,21 @@ ICP 字段证据来自对真实 ICP_Query 服务（本地实例）的只读探�
 | 权限拒绝 | `TestV2RoutesRejectReadOnlyKeyForExecuteEndpoints`、`TestV2RoutesRejectExecuteKeyForWriteEndpoints` |
 | 部分失败 | `TestSearchIsolatesPerTypeFailures`、`TestStatusReportsPartialWhenOnlySomeToolsAreReady`、`TestHealthReportsPDToolsMissingDependencyAsPartialAvailability` |
 
-最终提交上的干净检出验收命令与结果见本文件"一、保全与基线"表格；结论一致：
-构建、vet、测试全通过，二进制提交号与源码一致，服务可用 `config.clean.yaml` 启动。
+最终提交上重新做了一次干净检出验收（检出到系统临时目录，不在工作区、也不在任何
+git 仓库范围内）：
+
+| 命令 | 结果 |
+|---|---|
+| `git clone --branch stabilize/20260918 --single-branch <repo> <tmp>` | HEAD = 本分支最终提交 |
+| `go build ./...` | exit=0 |
+| `go vet ./...` | exit=0 |
+| `go test ./...` | 全部 `ok`（25 个包，未使用缓存） |
+| `dist/unimap-web.exe -version` | `2.0.0 (commit=<最终提交>, modified=false)` |
+| 以 `configs/config.clean.yaml` 启动并探测 | `/health` 200（`components` 两个组件均 `disabled`、`status=ok`）；`/openapi.yaml` 200（13402 字节）；`/skill/v1/tools` 无 Key 401 |
+| `build.bat` 重建发布产物 | `dist/` 两个二进制提交号与源码一致，`modified=false` |
+
+`modified=false` 也是本轮清理带来的变化：此前未跟踪的 `pyghidra_mcp_projects/`
+会让每次构建都被标记为"工作区已修改"。
 
 ## 未验证项
 
