@@ -66,6 +66,22 @@ curl -X POST http://localhost:8449/api/v2/query \
 | GET | `/api/v2/quota/{engine}` | `api:read` |
 | GET | `/api/v2/health` | `api:read` |
 
+配额响应：`GET /api/v2/quota` 返回 `{quotas: [...], total: N}`，`GET /api/v2/quota/{engine}`
+返回单个条目。字段含义：
+
+| 字段 | 含义 |
+|---|---|
+| `engine` | 引擎名 |
+| `has_api_key` | 是否配置了 API Key |
+| `api_key_balance` | 上游报出的余额；只有 `balance_known` 为 `true` 时才有意义 |
+| `balance_known` | 上游是否真的报了余额。`false` 表示余额未知（本次查询失败或从未查询），此时 `api_key_balance` 只是零值，**不得读成“额度耗尽”** |
+| `is_browser_logged` | 是否使用 Cookie 认证 |
+| `last_check_time` / `expires_at` | 上次检查时间、凭据过期时间（Unix 秒） |
+| `error` | 仅在余额未知时出现，说明本次为什么没查到 |
+
+聚合查询里某台引擎查不到配额不会让整个请求失败：它仍出现在 `quotas` 里，带
+`balance_known: false` 与 `error`，不会被静默丢弃。`check_quota` 技能是同一语义。
+
 ### 健康与可选组件状态
 
 `GET /health`（公开）与 `GET /api/v2/health`（`api:read`）都只做本地检查：不访问
@@ -210,7 +226,7 @@ MCP 说另一套的情况。没有 `Returns` 定义的技能不发 `outputSchema
 | 技能 | 空结果 | 部分成功 | 整次失败 |
 |---|---|---|---|
 | `query_assets` | `assets: []` 且 `total: 0` 仍是成功 | 单个引擎失败进 `errors`，其余引擎的资产照常返回 | 请求非法、请求的引擎一个都没启用、配额短路或全部引擎不可达 |
-| `check_quota` | — | 某个引擎取不到配额就不进 `status` 映射，不影响其它引擎 | 指定引擎取配额报错 |
+| `check_quota` | — | 某个引擎查不到配额不影响其它引擎：它仍带 `balance_known: false` 和 `error` 留在 `status` 里 | 指定引擎取配额报错 |
 | `get_engine_info` | 没有启用任何引擎时 `info` 为空对象 | — | 指定了不存在的引擎 |
 | `query_icp` | 某类型 `results: []` 且无 `error`，表示该类型确无匹配 | 某类型失败只写进该组的 `error`，其余类型照常返回 | 关键词非法、上游不可达或未配置 |
 

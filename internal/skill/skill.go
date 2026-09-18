@@ -422,9 +422,18 @@ func (s *QuotaSkill) Execute(ctx context.Context, params map[string]interface{})
 	statusMap := make(map[string]interface{})
 
 	for _, e := range engines {
-		if status, err := s.quotaManager.GetQuotaStatus(e); err == nil {
-			statusMap[e] = status
+		status, err := s.quotaManager.GetQuotaStatus(e)
+		if err != nil {
+			// 查不到就如实说查不到：把整台引擎从结果里删掉，会让调用方把
+			// "没数据"读成"没问题"。
+			statusMap[e] = map[string]interface{}{
+				"engine":        e,
+				"balance_known": false,
+				"error":         err.Error(),
+			}
+			continue
 		}
+		statusMap[e] = status
 	}
 
 	return map[string]interface{}{
@@ -447,7 +456,7 @@ func (s *QuotaSkill) GetSchema() SkillSchema {
 		},
 		Returns: ReturnSchema{
 			Type:        "object",
-			Description: "With engine given the response is {engine, status} for that engine; without it, {engines, status} where status is keyed by engine name. An engine whose quota lookup fails is left out of the map instead of failing the whole call. A missing or zero api_key_balance means the engine reported no balance, not that the quota is exhausted.",
+			Description: "With engine given the response is {engine, status} for that engine; without it, {engines, status} where status is keyed by engine name. A lookup that fails for one engine never fails the whole call: in the all-engines form that engine still appears, with balance_known=false and the reason in error, rather than being dropped. api_key_balance is only meaningful when balance_known is true; a zero balance with balance_known=false is unknown, not an exhausted quota.",
 			Required:    []string{"status"},
 			Properties: map[string]interface{}{
 				"engine":  scalarProp("string", "Echo of the requested engine; absent when all engines were requested"),

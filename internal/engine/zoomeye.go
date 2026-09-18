@@ -467,6 +467,7 @@ func (z *ZoomEyeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 		Engine:          "zoomeye",
 		HasAPIKey:       true,
 		APIKeyBalance:   balance,
+		BalanceKnown:    true,
 		IsBrowserLogged: false,
 		LastCheckTime:   time.Now(),
 	}, nil

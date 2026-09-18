@@ -410,6 +410,7 @@ func (q *QuakeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 		Engine:          "quake",
 		HasAPIKey:       true,
 		APIKeyBalance:   float64(resp.Data.Quota.Remain),
+		BalanceKnown:    true,
 		IsBrowserLogged: false,
 		LastCheckTime:   time.Now(),
 	}, nil

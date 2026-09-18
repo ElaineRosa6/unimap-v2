@@ -329,9 +329,11 @@ func (h *Handler) handleQuota(w http.ResponseWriter, r *http.Request) {
 			Engine:          q.Engine,
 			HasAPIKey:       q.HasAPIKey,
 			APIKeyBalance:   q.APIKeyBalance,
+			BalanceKnown:    q.BalanceKnown,
 			IsBrowserLogged: q.IsBrowserLogged,
 			LastCheckTime:   q.LastCheckTime.Unix(),
 			ExpiresAt:       q.ExpiresAt.Unix(),
+			Error:           q.Error,
 		})
 	}
 
@@ -359,6 +361,7 @@ func (h *Handler) handleQuotaEngine(w http.ResponseWriter, r *http.Request) {
 		Engine:          q.Engine,
 		HasAPIKey:       q.HasAPIKey,
 		APIKeyBalance:   q.APIKeyBalance,
+		BalanceKnown:    q.BalanceKnown,
 		IsBrowserLogged: q.IsBrowserLogged,
 		LastCheckTime:   q.LastCheckTime.Unix(),
 		ExpiresAt:       q.ExpiresAt.Unix(),

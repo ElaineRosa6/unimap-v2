@@ -286,17 +286,16 @@ func (s *ShodanAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	}
 
 	if httpResp.StatusCode() != http.StatusOK {
-		return &QuotaStatus{
-			Engine:          "shodan",
-			HasAPIKey:       true,
-			IsBrowserLogged: false,
-		}, nil
+		// 过去这里返回零余额且不带 error，调用方会把"配额接口挂了"读成
+		// "余额为 0 已耗尽"。查不到就是查不到，直接用 error 表示未知。
+		return nil, fmt.Errorf("shodan quota api returned status %d", httpResp.StatusCode())
 	}
 
 	return &QuotaStatus{
 		Engine:          "shodan",
 		HasAPIKey:       true,
 		APIKeyBalance:   float64(resp.Credits),
+		BalanceKnown:    true,
 		IsBrowserLogged: false,
 		LastCheckTime:   time.Now(),
 	}, nil

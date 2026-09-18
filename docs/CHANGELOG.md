@@ -6,6 +6,45 @@
 
 ---
 
+## [2026-09-18] 可信查询底座（决议 A/B 阶段，分支 `fix/20260918-trustworthy-query`）
+
+按 `UNIMAP_V2_FINAL_DECISION_f81ed37_20260918.md` 执行，基线 `f81ed37`。本轮只做 A→B→C 三段，
+这里记录 A、B1 与 F4。真实上游、Docker 与 GitHub Actions 均未验证。
+
+**A 验证门禁**
+
+- F1：ICP 测试记录器从无锁切片改为带锁 `requestRecorder`，`go test -race ./...` 不再在
+  `TestSearchDeduplicatesTypesPreservingOrder` 上失败。
+- F2：删除 CI 里引用已删 `extension-scripts` 的 job；coverage artifact 按 `coverage-<os>` 唯一
+  命名；镜像发布改为显式 `workflow_dispatch` 加 `publish_latest` 开关，并依赖 `build`/`test`/
+  `lint`/`security` 全部通过。
+- 修正 5 个既有文件的 gofmt 偏差（`internal/config/config_test.go`、`internal/model/v2_asset.go`、
+  `internal/runtime/runtime_test.go`、`internal/skill/schemahelpers.go`、`internal/skill/skill.go`），
+  此前干净检出上 gofmt 门禁一直是红的。
+
+**B1 ICP 可信语义**
+
+- 分组结果新增 `outcome` 六态：`ok` / `empty_unverified` / `rate_limited` / `timeout` / `canceled` /
+  `upstream_error`；200 空列表是 `empty_unverified`，不再当作“确无记录”。
+- 适配器上限 100 → 40，沿用 `normalizePaging` 的 clamp：超出只是截断，仍返回合法结果；新增
+  `requested_page_size` 与 `page_size_note`，并把有效 page_size 下发给所有类型，同一次调用
+  翻页时所有类型共用同一页宽。
+- 关键词证据补全为单位名/根域名/主备案号形态，删除“腾讯”这类反面示例；`outcome` 与
+  `requested_page_size` 进入输出 schema。
+- 顺带修掉 schema 校验暴露的真实契约偏差：`reliability` 声明由 integer 改为 string enum
+  （实际输出 `L0`–`L3`）；`query_assets` 空的 `errors`/`engine_stats` 归一成空集合（原来序列化
+  成 `null`）；`check_quota.status` 的 `oneOf` 改 `anyOf`（两分支本就重叠，合法返回被判非法）。
+  新增 `TestDeclaredOutputSchemaValidatesRealResults`，对 8 种真实返回形态做 JSON Schema 校验。
+
+**B F4 余额未知不等于额度耗尽**
+
+- `QuotaStatus` 新增 `balance_known` 与 `error`；聚合查询保留取配额失败的引擎（`balance_known=false`
+  加原因），不再静默丢弃。
+- FOFA `GetQuota` 检查 HTTP 状态：503 不再被解析成 `fcoin=0`；Shodan 非 200 由“零余额无错误”
+  改为返回 error。五个引擎成功路径都置 `balance_known=true`。
+- Executor 只有在 `balance_known` 且余额 `<= 0` 时才短路“额度耗尽”。REST `/api/v2/quota`、
+  Skill `check_quota` 与 schema 同步透出 `balance_known`/`error`。
+
 ## [2026-09-17] ICP 备案查询接入
 
 - v2 原本的 `internal/icp` 说的是一套不存在的协议：`{api_url}?domain=` 加 `Authorization: Bearer`，对不上任何真实上游，也从没跑通过。本轮按 v1 的实协议重写，并把它接到技能面上。

@@ -377,10 +377,16 @@ func (f *FofaAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	if f.email != "" {
 		httpReq.SetQueryParam("email", f.email)
 	}
-	_, err := httpReq.Get(f.baseURL + "/v1/info/my")
+	httpResp, err := httpReq.Get(f.baseURL + "/v1/info/my")
 
 	if err != nil {
 		return nil, RedactedRequestError("fofa quota request failed", err)
+	}
+
+	// 非 200 时响应体不会给出余额，此时返回错误表示"未知"：过去这里不检查
+	// 状态码，503 会被解析成 fcoin=0，再被上层短路成"额度耗尽"。
+	if httpResp.StatusCode() != http.StatusOK {
+		return nil, fmt.Errorf("fofa quota api returned status %d", httpResp.StatusCode())
 	}
 
 	if resp.Error {
@@ -391,6 +397,7 @@ func (f *FofaAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 		Engine:          "fofa",
 		HasAPIKey:       true,
 		APIKeyBalance:   float64(resp.Fcoin),
+		BalanceKnown:    true,
 		IsBrowserLogged: false,
 		LastCheckTime:   time.Now(),
 	}, nil

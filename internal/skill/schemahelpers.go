@@ -136,10 +136,12 @@ func quotaSchema() map[string]interface{} {
 		map[string]interface{}{
 			"engine":            scalarProp("string", "Engine name"),
 			"has_api_key":       scalarProp("boolean", "Whether an API key is configured"),
-			"api_key_balance":   scalarProp("number", "Balance reported by the engine; 0 can mean 'not reported'"),
+			"api_key_balance":   scalarProp("number", "Balance, meaningful only when balance_known is true; otherwise it is just the zero value"),
+			"balance_known":     scalarProp("boolean", "True only when the engine actually reported a balance. False means the balance is unknown (the lookup failed or was never made) — never read it as 'exhausted'"),
 			"is_browser_logged": scalarProp("boolean", "Whether cookie authentication is active"),
 			"last_check_time":   scalarProp("string", "Last quota check (RFC3339)"),
 			"expires_at":        scalarProp("string", "Credential expiry (RFC3339); zero time when there is none"),
+			"error":             scalarProp("string", "Why this engine's balance is unknown; present only on the unknown form"),
 		})
 }
 

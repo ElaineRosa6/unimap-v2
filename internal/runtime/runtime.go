@@ -224,9 +224,11 @@ func (a *QuotaManagerAdapter) GetQuotaStatus(engineName string) (map[string]inte
 		"engine":            quota.Engine,
 		"has_api_key":       quota.HasAPIKey,
 		"api_key_balance":   quota.APIKeyBalance,
+		"balance_known":     quota.BalanceKnown,
 		"is_browser_logged": quota.IsBrowserLogged,
 		"last_check_time":   quota.LastCheckTime,
 		"expires_at":        quota.ExpiresAt,
+		"error":             quota.Error,
 	}, nil
 }
 

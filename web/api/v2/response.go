@@ -97,12 +97,16 @@ type AssetResponse struct {
 }
 
 type QuotaResponse struct {
-	Engine          string  `json:"engine"`
-	HasAPIKey       bool    `json:"has_api_key"`
-	APIKeyBalance   float64 `json:"api_key_balance,omitempty"`
-	IsBrowserLogged bool    `json:"is_browser_logged"`
-	LastCheckTime   int64   `json:"last_check_time,omitempty"`
-	ExpiresAt       int64   `json:"expires_at,omitempty"`
+	Engine        string  `json:"engine"`
+	HasAPIKey     bool    `json:"has_api_key"`
+	APIKeyBalance float64 `json:"api_key_balance,omitempty"`
+	// BalanceKnown 为 false 时 api_key_balance 只是零值，不代表额度耗尽；
+	// 此时 error 说明这次为什么没查到。
+	BalanceKnown    bool   `json:"balance_known"`
+	IsBrowserLogged bool   `json:"is_browser_logged"`
+	LastCheckTime   int64  `json:"last_check_time,omitempty"`
+	ExpiresAt       int64  `json:"expires_at,omitempty"`
+	Error           string `json:"error,omitempty"`
 }
 
 type HealthResponse struct {

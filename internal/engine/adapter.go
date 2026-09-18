@@ -133,12 +133,20 @@ type QuerySyntaxInfo struct {
 
 // QuotaStatus contains quota/balance information
 type QuotaStatus struct {
-	Engine          string    `json:"engine"`
-	HasAPIKey       bool      `json:"has_api_key"`
-	APIKeyBalance   float64   `json:"api_key_balance"`
+	Engine    string `json:"engine"`
+	HasAPIKey bool   `json:"has_api_key"`
+	// APIKeyBalance 只有在 BalanceKnown 为 true 时才是一个已确认的数字。
+	APIKeyBalance float64 `json:"api_key_balance"`
+	// BalanceKnown 区分"余额已确认为 N"与"余额未知"。上游查询失败、返回非
+	// 200 或没走到余额解析时它是 false，此时 APIKeyBalance 的零值只代表零值，
+	// 不代表额度耗尽——把它当成耗尽会把上游故障放大成错误的换 Key 轮换。
+	BalanceKnown    bool      `json:"balance_known"`
 	IsBrowserLogged bool      `json:"is_browser_logged"`
 	LastCheckTime   time.Time `json:"last_check_time"`
 	ExpiresAt       time.Time `json:"expires_at"`
+	// Error 只出现在聚合查询里：这台引擎本次没查到配额，原因是这里写的内容。
+	// 单引擎查询仍然直接返回 error，不用这个字段掩饰失败。
+	Error string `json:"error,omitempty"`
 }
 
 // EngineRegistry manages engine adapter registration
@@ -236,14 +244,25 @@ func (r *EngineRegistry) GetCapabilities() map[string]EngineCapabilities {
 
 // GetQuotaStatus returns quota status for all registered adapters. Adapters
 // without credentials return their local unauthenticated status without a
-// remote request.
+// remote request. An adapter whose remote lookup fails is still reported, with
+// BalanceKnown=false and the reason in Error: dropping it silently would make
+// "查不到" look like "没问题" in the aggregate response.
 func (r *EngineRegistry) GetQuotaStatus(ctx context.Context) map[string]*QuotaStatus {
 	status := make(map[string]*QuotaStatus)
 	for _, name := range r.ListAdapters() {
 		quota, err := r.GetQuotaStatusFor(ctx, name)
-		if err == nil {
-			status[name] = quota
+		if err != nil {
+			if errors.Is(err, ErrAdapterNotFound) {
+				continue
+			}
+			status[name] = &QuotaStatus{
+				Engine:        name,
+				LastCheckTime: time.Now(),
+				Error:         err.Error(),
+			}
+			continue
 		}
+		status[name] = quota
 	}
 	return status
 }

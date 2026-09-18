@@ -211,8 +211,13 @@ func (e *Executor) executeSingle(ctx context.Context, query EngineQuery, pageSiz
 		}
 	}
 
-	// Short-circuit known exhausted API quotas before issuing a search request.
-	if quota, quotaErr := adapter.GetQuota(ctx); quotaErr == nil && quota != nil && quota.HasAPIKey && quota.APIKeyBalance <= 0 && !quota.IsBrowserLogged {
+	// Short-circuit a *confirmed* exhausted quota before issuing a search request.
+	// A failed quota lookup or an adapter that never reported a balance is
+	// unknown, not exhausted: treating it as exhausted turns an upstream outage
+	// into a wrong "quota exhausted" verdict. Only BalanceKnown == true with a
+	// non-positive balance may short-circuit.
+	if quota, quotaErr := adapter.GetQuota(ctx); quotaErr == nil && quota != nil &&
+		quota.HasAPIKey && quota.BalanceKnown && quota.APIKeyBalance <= 0 && !quota.IsBrowserLogged {
 		return &processor.EngineRawResult{
 			Engine: query.Engine, Error: fmt.Errorf("engine %s quota exhausted", query.Engine),
 			Duration: time.Since(start).Milliseconds(),

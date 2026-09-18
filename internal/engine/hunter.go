@@ -384,6 +384,7 @@ func (h *HunterAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 		Engine:          "hunter",
 		HasAPIKey:       true,
 		APIKeyBalance:   float64(resp.Data.RestFreePoint + resp.Data.RestEquityPoint),
+		BalanceKnown:    true,
 		IsBrowserLogged: false,
 		LastCheckTime:   time.Now(),
 	}, nil
