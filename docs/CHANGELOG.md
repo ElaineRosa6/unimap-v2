@@ -4,7 +4,7 @@
 
 **基线**：本地与远端 `main` 都停在 `a6355d59806e4566e2ad34083112c422d99d665e`（2026-09-03）。2026-09-18 起的
 A/B/C 改动提交在分支 `fix/20260918-trustworthy-query` 上（基于 `stabilize/20260918` 的 `f81ed37`），
-尚未合并进 `main`。
+尚未合并进 `main`；该分支已于 2026-09-19 推送为 PR #6。
 
 ---
 
@@ -54,6 +54,25 @@ A/B/C 改动提交在分支 `fix/20260918-trustworthy-query` 上（基于 `stabi
   `stabilize/20260918` 与 `fix/20260918-trustworthy-query` 两条分支，并把 A/B/C 的落地状态指向决议文档；
   `README.md` 能力表里的两行 Docker 由 ✅ 改为"未验证/脚本已提供"，Docker 验收段落写明本机没有 Docker CLI、
   最近一次通过的实跑记录是 2026-08-02 的旧修订。
+- 推送与 CI 实跑：分支推送为 [PR #6](https://github.com/ElaineRosa6/unimap-v2/pull/6)（对 `main`），
+  尚未合并。GitHub Actions 在提交 `86cf3b7` 上实跑（run 35374022096）：
+  Build / Lint / Test 的 ubuntu-latest 与 macos-latest 六个 job
+  以及 Security Scan 全部通过；Docker Build & Push 按发布门禁跳过（只在显式 `workflow_dispatch` +
+  `publish_latest` 时触发）。这是本项目第一次拿到该分支的远端 CI 结果。
+- 遗留问题与未验证项（截至 2026-09-19，均为待办，不在本分支内解决）：
+  - 真实上游：五家测绘引擎与 ICP 都没有用真实账号跑过，失败分类与轮换结论目前只基于本机 HTTP 上游的
+    真实报文形状。
+  - Docker：本机没有 Docker CLI，本分支的镜像构建与容器运行都没有实跑过；仓库里最近一次通过的实跑记录是
+    2026-08-02 的旧修订（[VERIFICATION_20260802.md](VERIFICATION_20260802.md)）。
+  - 非 Windows 运行：CI 已在 ubuntu-latest 与 macos-latest 上跑通构建、vet、gofmt 与 `-race` 测试，
+    但没有在这两个系统上以二进制或容器形式启动过服务；本机只做了交叉编译。
+  - `golangci-lint`：28 条命中未清理（CI 里是 `continue-on-error`）。26 条在既有文件里，2 条是本分支
+    新增的 `internal/credentials/store_test.go:105` 与 `:124` 的 `govet` shadow；另有 3 条 `gofmt` 命中
+    是 Windows 工作区 CRLF 造成的误报（干净 LF 检出上 `gofmt -l .` 输出为空）。本机版本 v1.64.8，CI 用
+    latest，清单仅供参照。
+  - 验证深度：`mode` 的 quick/full/deep 与验证深度仍然无关，本分支只删掉了一个无人读取的字段；做成真实的
+    分级验证是一次行为变更（active 模式会失去 `service`/`version`/`banner`），需要单独一轮。`CrossVerify`
+    同样没有消费者，本分支未处理。
 
 ## [2026-09-18] 可信查询底座（决议 A/B/C 阶段，分支 `fix/20260918-trustworthy-query`）
 

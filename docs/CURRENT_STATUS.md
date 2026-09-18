@@ -18,7 +18,9 @@
 - 2026-09-14 与 2026-09-17 两轮改动，连同 2026-09-18 的稳定化交付，已全部提交在分支
   `stabilize/20260918` 上（`a6355d5 → c2038c7 → ed8b6ab → 48ffcac → 1af6f3e → f81ed37`）。
 - 2026-09-18/19 的可信查询交付（决议 A/B/C，含 Go 工具链与依赖安全升级）提交在以上分支之上新建的
-  `fix/20260918-trustworthy-query`（`f81ed37` + 11 个提交）。两个分支都未合并到 `main`，是否合并由使用者决定。
+  `fix/20260918-trustworthy-query`（`f81ed37` 之上，逐条改动见 CHANGELOG）。该分支已在 2026-09-19 推送为
+  [PR #6](https://github.com/ElaineRosa6/unimap-v2/pull/6)（对 `main`）且 CI 全绿；两个分支都未合并到
+  `main`，是否合并由使用者决定。
 - 2026-09-18 稳定化交付后的规模统计（该轮口径，未在新分支上重算）：生产 Go 代码 12379 行、测试 6318 行，`internal` 顶层包 20 个，直接依赖 7 个，`go.sum` 107 行，`^func Test` 计 287 个。
 - 统一 Runtime、Skill 多引擎原生查询和标准 MCP Streamable HTTP `/mcp` 已合入。
 - 2026-09-17 最小化削减后：生产 Go 23176 → 13620 行，全部 Go 37915 → 20693 行；`internal` 顶层包 24 → 19；直接依赖 13 → 9，间接依赖 30 → 23，`go.sum` 152 → 126 行。
@@ -36,6 +38,32 @@
 - `Dockerfile` 保持浮动的 `golang:1.25-alpine`：镜像内的 Go 若低于 `go.mod` 声明，`GOTOOLCHAIN=auto`
   会在构建阶段自行取用 1.25.13，浮动在 1.25 线上也能持续拿到安全补丁。本机没有 Docker，镜像构建与
   容器运行仍未实跑，Docker 状态仍按未验证处理。CI 用 `go-version-file: go.mod`，随 `go.mod` 自动切换。
+
+## 2026-09-19 验证范围与遗留问题
+
+已验证（2026-09-19，提交 `86cf3b7`）：
+
+- 本机（Windows，go1.25.13）：`go build ./...`、`go vet ./...`、`CGO_ENABLED=1 go test -count=1 ./...`、
+  `CGO_ENABLED=1 go test -race -count=1 ./...`、`go test -coverprofile=... -covermode=atomic ./...`
+  （语句覆盖率 60.5%）全部通过；干净 LF 检出上 `gofmt -l .` 输出为空、
+  `GOOS=linux/darwin go build ./...`（CGO_ENABLED=0）通过；`govulncheck ./...` 报 0 个可达漏洞。
+- GitHub Actions（PR #6，提交 `86cf3b7`，run 35374022096）：Build / Lint / Test 的 ubuntu-latest 与
+  macos-latest 六个 job 以及 Security Scan 全部通过；Docker Build & Push 按发布门禁跳过。
+
+未验证与遗留问题（未解决前，相关结论一律按未验证处理）：
+
+- 真实上游：五家测绘引擎与 ICP 都没有用真实账号跑过，失败分类与轮换结论目前只基于本机 HTTP 上游的真实
+  报文形状。
+- Docker：本机没有 Docker CLI，本分支的镜像构建与容器运行都没有实跑过；仓库里最近一次通过的实跑记录是
+  2026-08-02 的旧修订（[VERIFICATION_20260802.md](VERIFICATION_20260802.md)）。
+- 非 Windows 运行：CI 已在 ubuntu-latest 与 macos-latest 上跑通构建、vet、gofmt 与 `-race` 测试，但没有
+  在这两个系统上以二进制或容器形式启动过服务；本机只做了交叉编译。
+- `golangci-lint`：28 条命中未清理（CI 里是 `continue-on-error`）。26 条在既有文件里，2 条是本分支新增的
+  `internal/credentials/store_test.go:105` 与 `:124` 的 `govet` shadow；另有 3 条 `gofmt` 命中是 Windows
+  工作区 CRLF 造成的误报（干净 LF 检出上 `gofmt -l .` 为空）。本机版本 v1.64.8，CI 用 latest。
+- 验证深度：`mode` 的 quick/full/deep 与验证深度仍然无关，本分支只删掉了一个无人读取的字段；做成真实的
+  分级验证是一次行为变更（active 模式会失去 `service`/`version`/`banner`），需要单独一轮。`CrossVerify`
+  同样没有消费者，本分支未处理。
 
 ## 2026-09-18 稳定化交付
 
@@ -217,4 +245,4 @@ pwsh -File .\scripts\start.ps1
 
 2026-09-14 这轮的逐项命令和结果保存在本机 `.local/maintenance/20260914/verification.json`。
 
-本机没有 Docker CLI，容器部署未验收；跨平台发布矩阵也不等同于在各目标操作系统实际运行。真实引擎账号本轮未调用。历史证据见带日期的验收文档。
+本机没有 Docker CLI，容器部署未验收；跨平台发布矩阵也不等同于在各目标操作系统实际运行。真实引擎账号本轮未调用。历史证据见带日期的验收文档。2026-09-19 的可核对结果与仍未验证的部分见本文件「2026-09-19 验证范围与遗留问题」一节。
