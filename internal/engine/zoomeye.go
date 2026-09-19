@@ -22,6 +22,7 @@ type ZoomEyeAdapter struct {
 	authed   bool
 	authMode AuthMode
 	cookies  []CookieConfig
+	session  sessionState
 }
 
 type zoomEyeV2Item struct {
@@ -113,7 +114,8 @@ func (z *ZoomEyeAdapter) Meta() EngineMeta {
 // 《ZoomEye查询语法及API文档》写成；官方平台语法会变，改这里之前先复核该文档。
 func (z *ZoomEyeAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
-		Name: "ZoomEye",
+		Name:           "ZoomEye",
+		PrecisionTiers: precisionTiers("zoomeye"),
 		QuerySyntax: QuerySyntaxInfo{
 			Operators:       `= (包含)  == (精确且区分大小写)  != (排除)  && (AND)  || (OR)  () (分组)  * (通配)`,
 			FieldFormat:     `field="value"`,
@@ -309,8 +311,27 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-// searchWithCookie 使用 Cookie 查询（网页版 API）
+// searchWithCookie 在网页版接口外面记一层登录态证据：上游接受这份 Cookie 就
+// 清掉过期标记，明确拒绝就留下证据。空结果不能证明登录态有效，所以只有明确
+// 拒绝才会标记过期。
 func (z *ZoomEyeAdapter) searchWithCookie(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
+	result, err := z.searchWithCookieRequest(ctx, query, opts)
+	if err != nil {
+		z.session.markFailure(err, time.Now())
+		return nil, err
+	}
+	z.session.markSuccess(time.Now())
+	return result, nil
+}
+
+// Channels 报浏览器登录态通道的状态，供健康检查区分"没配 Cookie"和"登录态已
+// 失效"。
+func (z *ZoomEyeAdapter) Channels() []ChannelStatus {
+	return cookieChannelStatus(len(z.cookies) > 0, &z.session)
+}
+
+// searchWithCookieRequest 使用 Cookie 查询（网页版 API）
+func (z *ZoomEyeAdapter) searchWithCookieRequest(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
 	page := opts.EffectivePage()
 	pageSize := opts.EffectivePageSize(50, 10000)
 

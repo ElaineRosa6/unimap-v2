@@ -64,6 +64,28 @@
 - 验证深度：`mode` 的 quick/full/deep 与验证深度仍然无关，本分支只删掉了一个无人读取的字段；做成真实的
   分级验证是一次行为变更（active 模式会失去 `service`/`version`/`banner`），需要单独一轮。`CrossVerify`
   同样没有消费者，本分支未处理。
+- 会话回退与备用凭据槽位同样没有真实上游验证：换通道矩阵、会话失效标记都在假上游（httptest）上覆盖，
+  参考包里的 FOFA 明文日卡已经过期，“备用 Key 被真正选中”没有被真实引擎确认过。
+
+## 2026-09-19 备用凭据、查询精度分级与浏览器会话回退
+
+这一轮处理参考包（`自动化信息收集Skills/`，未入库）里可吸收的部分，并补上 API 通道的回退。
+逐项改动见 [CHANGELOG.md](CHANGELOG.md) 的同日条目，可落地的作业约定见
+[RECON_PLAYBOOK_20260919.md](RECON_PLAYBOOK_20260919.md)。
+
+- **备用凭据**：`configs/config.yaml.example` 的 `fofa.credentials` 里现在有一条备用槽位
+  （`id: fofa#legacy-daycard`），内容是参考包里那张 2026-07-19 到期的 FOFA 日卡。它排在 legacy 槽位
+  之后，只有主凭据出现凭据级失败才会轮到；参考包的 Quake/Hunter 没有 Key，示例给的是只配 `cookies`
+  的写法。生产仍推荐加密存储（`./data/engine_credentials.enc`）。
+- **查询精度分级**：`/api/v2/capabilities` 与 `/api/v2/capabilities/{engine}` 新增
+  `precision_tiers`，五家引擎各给出 high/medium/low 三档与依据。语法说“怎么写”，分级说“写对之后
+  值不值得信”。
+- **模糊查询置信度**：`/api/v2/query` 与 `/api/v2/search` 对正文/裸词这类模糊查询逐引擎输出
+  `keyword_confidence`（唯一 IP 数 + 标题命中比例）。字段缺席表示“这次没有模糊查询”。
+- **浏览器会话回退**：同时配了 `api_key` 与 `cookies` 的引擎注册成回退组合；只有凭据级失败才换通道，
+  结果带 `source`（api/browser）、`degraded`、`degraded_reason`。上游明确拒绝 Cookie 后通道状态报
+  `session_expired`，把“没配 Cookie”和“登录态失效”分开；这份通道状态从 `GET /api/v2/auth/status`
+  的 `channels` 数组读出（只走一条通道的引擎不带该字段）。
 
 ## 2026-09-18 稳定化交付
 

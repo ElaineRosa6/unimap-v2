@@ -40,3 +40,17 @@ func TestShippedConfigsExpressOptionalComponents(t *testing.T) {
 	assert.True(t, exampleCfg.PDTools.Subfinder.Enabled)
 	assert.NotEmpty(t, exampleCfg.PDTools.Subfinder.BinaryPath)
 }
+
+// 参考包里的明文凭据要作为备用槽位留在样例配置里：它排在 api_key 之后，只有
+// 主凭据出现凭据级失败才会被用到；槽位 id 固定，池子的冷却记忆跨重启认得出它。
+func TestExampleConfigCarriesTheLegacyFOFADayCardAsBackupSlot(t *testing.T) {
+	example := NewManager(filepath.Join("..", "..", "configs", "config.yaml.example"))
+	require.NoError(t, example.Load())
+
+	credentials := example.GetConfig().Engines.Fofa.Credentials
+	require.NotEmpty(t, credentials, "样例配置要能表达备用凭据槽位")
+	assert.Equal(t, "fofa#legacy-daycard", credentials[0].ID)
+	assert.Equal(t, "58780859c1e960bfa102fffc4c2b3894", credentials[0].APIKey)
+	assert.NotEmpty(t, credentials[0].Account, "备用槽位要写清这张卡是谁的、什么时候过期")
+	assert.NotEmpty(t, credentials[0].QuotaGroup, "日卡的额度与主凭据不同源，要单独成组")
+}

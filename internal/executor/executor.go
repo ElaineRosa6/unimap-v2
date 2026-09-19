@@ -41,6 +41,10 @@ type ExecuteResponse struct {
 	Stats       *processor.ExecuteStats
 	EngineStats map[string]*EngineResultStats
 	Errors      []string
+	// KeywordConfidence 给每条模糊关键词查询（正文/裸词）挂一份置信度判定，按
+	// 引擎分别计算。带字段的查询不在这里：它们的精度由能力表的精度分级描述，
+	// 不需要靠结果形状反推。nil 表示这次没有模糊查询，不是"判定为低置信度"。
+	KeywordConfidence map[string]*processor.KeywordConfidence
 	// Outcome is the run-level classification every transport reports. It is
 	// not the Go error: a per-engine failure keeps the call successful, and a
 	// successful empty result stays successful.
@@ -62,6 +66,16 @@ type EngineResultStats struct {
 	// CredentialID names the credential slot behind the engine when it runs as a
 	// pool (config credentials or the legacy slot). Empty for a single adapter.
 	CredentialID string `json:"credential_id,omitempty"`
+	// Source names the channel class that answered this call: engine.SourceAPI or
+	// engine.SourceBrowser. Empty means the adapter did not say, which is not the
+	// same as "api".
+	Source string `json:"source,omitempty"`
+	// Degraded is set when the answer came from the fallback channel because the
+	// primary channel failed for a credential-level reason.
+	Degraded bool `json:"degraded,omitempty"`
+	// DegradedReason keeps that primary failure verbatim, so "why is this from
+	// the browser session" is auditable instead of a bare boolean.
+	DegradedReason string `json:"degraded_reason,omitempty"`
 }
 
 // Executor executes queries across multiple engines
@@ -151,14 +165,44 @@ func (e *Executor) Execute(ctx context.Context, req *ExecuteRequest) (*ExecuteRe
 	stats := e.processor.GetStats(processed)
 	engineStats := e.buildEngineStats(rawResults)
 	errors := e.collectErrors(rawResults)
+	keywordConfidence := assessKeywordConfidence(queries, rawResults)
 
 	return &ExecuteResponse{
-		Assets:      processed,
-		Stats:       stats,
-		EngineStats: engineStats,
-		Errors:      errors,
-		Outcome:     DeriveOutcome(ctx, engineStats),
+		Assets:            processed,
+		Stats:             stats,
+		EngineStats:       engineStats,
+		Errors:            errors,
+		KeywordConfidence: keywordConfidence,
+		Outcome:           DeriveOutcome(ctx, engineStats),
 	}, nil
+}
+
+// assessKeywordConfidence 逐引擎评估模糊关键词查询的结果可信度。
+//
+// 逐引擎算而不是把结果合起来算：同一句话在不同引擎上返回的东西质量不一样，
+// 合并后再算一个比例会把引擎之间的差异抹平，而"这次是 FOFA 的裸词搜索命中"
+// 恰恰是调用方要判断的东西。
+func assessKeywordConfidence(queries []EngineQuery, results []*processor.EngineRawResult) map[string]*processor.KeywordConfidence {
+	if len(queries) == 0 || len(results) == 0 {
+		return nil
+	}
+	queryByEngine := make(map[string]string, len(queries))
+	for _, query := range queries {
+		queryByEngine[query.Engine] = query.Query
+	}
+	confidence := make(map[string]*processor.KeywordConfidence)
+	for _, result := range results {
+		query, ok := queryByEngine[result.Engine]
+		if !ok || !processor.IsFuzzyKeywordQuery(query) {
+			continue
+		}
+		assessment := processor.AssessKeywordConfidence(query, result.Assets)
+		confidence[result.Engine] = &assessment
+	}
+	if len(confidence) == 0 {
+		return nil
+	}
+	return confidence
 }
 
 // resolveQueries resolves the actual queries based on mode
@@ -269,12 +313,15 @@ func (e *Executor) executeSingle(ctx context.Context, query EngineQuery, pageSiz
 	assets := e.convertAssets(result.Assets, query.Engine)
 
 	return &processor.EngineRawResult{
-		Engine:       query.Engine,
-		Assets:       assets,
-		Duration:     time.Since(start).Milliseconds(),
-		Pagination:   result.Pagination,
-		Cost:         result.Cost,
-		CredentialID: result.CredentialID,
+		Engine:         query.Engine,
+		Assets:         assets,
+		Duration:       time.Since(start).Milliseconds(),
+		Pagination:     result.Pagination,
+		Cost:           result.Cost,
+		CredentialID:   result.CredentialID,
+		Source:         result.ResolveSource(),
+		Degraded:       result.Degraded,
+		DegradedReason: result.DegradedReason,
 	}
 }
 
@@ -396,12 +443,15 @@ func (e *Executor) buildEngineStats(results []*processor.EngineRawResult) map[st
 	stats := make(map[string]*EngineResultStats)
 	for _, r := range results {
 		s := &EngineResultStats{
-			Engine:       r.Engine,
-			TotalAssets:  len(r.Assets),
-			Duration:     r.Duration,
-			Pagination:   r.Pagination,
-			Cost:         r.Cost,
-			CredentialID: r.CredentialID,
+			Engine:         r.Engine,
+			TotalAssets:    len(r.Assets),
+			Duration:       r.Duration,
+			Pagination:     r.Pagination,
+			Cost:           r.Cost,
+			CredentialID:   r.CredentialID,
+			Source:         r.Source,
+			Degraded:       r.Degraded,
+			DegradedReason: r.DegradedReason,
 		}
 		if r.Error != nil {
 			s.Error = r.Error.Error()

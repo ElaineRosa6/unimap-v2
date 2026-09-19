@@ -100,6 +100,12 @@ type Config struct {
 		APIKey      string `yaml:"api_key"`      // 上游 auth.enable=true 时使用
 		Timeout     int    `yaml:"timeout"`      // 秒
 		DefaultType string `yaml:"default_type"` // 未指定类型时使用，默认 web
+		// MaxConcurrent 是同时发往 ICP 上游的请求数；0 表示用内置默认值（1）。
+		// 上游限流表现为无法与"确实没有备案"区分的空结果，所以默认串行。
+		MaxConcurrent int `yaml:"max_concurrent"`
+		// MinIntervalMS 是两次上游请求之间的最小间隔（毫秒），按客户端共享；
+		// 0 表示用内置默认值（1000）。
+		MinIntervalMS int `yaml:"min_interval_ms"`
 	} `yaml:"icp"`
 
 	// ProjectDiscovery 工具配置

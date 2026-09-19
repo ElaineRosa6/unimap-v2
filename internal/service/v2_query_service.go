@@ -30,6 +30,10 @@ type QueryResponse struct {
 	DetailedEngineStats map[string]*executor.EngineResultStats `json:"detailed_engine_stats,omitempty"`
 	Stats               *processor.ExecuteStats                `json:"stats,omitempty"`
 	Errors              []string                               `json:"errors,omitempty"`
+	// KeywordConfidence 只对模糊关键词查询（正文/裸词）给出，按引擎分别计算：
+	// 这类查询的误报率实测 70%–99%，把结果直接当资产用是错的。nil 表示这次没有
+	// 模糊查询，不是"判定为低置信度"。
+	KeywordConfidence map[string]*processor.KeywordConfidence `json:"keyword_confidence,omitempty"`
 	// Outcome is how the run ended: succeeded (including zero matches),
 	// partial (some engines answered, some did not), failed (none answered),
 	// canceled or timed_out. REST, Skill, MCP and the task manager report this
@@ -178,6 +182,17 @@ func cloneQueryResponse(source *QueryResponse) *QueryResponse {
 		clone.Assets[i] = cloneUnifiedAsset(source.Assets[i])
 	}
 	clone.Errors = append([]string(nil), source.Errors...)
+	if source.KeywordConfidence != nil {
+		clone.KeywordConfidence = make(map[string]*processor.KeywordConfidence, len(source.KeywordConfidence))
+		for name, assessment := range source.KeywordConfidence {
+			if assessment == nil {
+				clone.KeywordConfidence[name] = nil
+				continue
+			}
+			copied := *assessment
+			clone.KeywordConfidence[name] = &copied
+		}
+	}
 	clone.ProcessedAssets = make([]*processor.ProcessedAsset, len(source.ProcessedAssets))
 	for i, asset := range source.ProcessedAssets {
 		clone.ProcessedAssets[i] = cloneProcessedAsset(asset)
@@ -296,7 +311,8 @@ func (s *V2QueryService) Execute(ctx context.Context, req QueryRequest) (*QueryR
 		Assets: assets, TotalCount: len(assets), EngineStats: engineStats,
 		DetailedEngineStats: execResp.EngineStats, Stats: execResp.Stats,
 		Errors: execResp.Errors, ProcessedAssets: execResp.Assets,
-		Outcome: execResp.Outcome,
+		KeywordConfidence: execResp.KeywordConfidence,
+		Outcome:           execResp.Outcome,
 	}
 	if s.resultStore != nil {
 		queriesCopy := make(map[string]string, len(req.Queries))

@@ -89,6 +89,13 @@ type EngineRawResult struct {
 	// engine runs behind a pool. Consumption and errors belong to that slot, so
 	// a key switch does not silently re-attribute them to another key.
 	CredentialID string
+	// Source names the channel class that answered this call: "api" or
+	// "browser". Degraded marks the case where the browser session answered only
+	// because the API channel failed for a credential-level reason, and
+	// DegradedReason keeps that failure verbatim.
+	Source         string
+	Degraded       bool
+	DegradedReason string
 }
 
 // assetEntry tracks an asset across multiple sources

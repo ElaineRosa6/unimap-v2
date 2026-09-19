@@ -65,6 +65,13 @@ func SlotCredentialID(engineName string, index int) string {
 	return fmt.Sprintf("%s#%d", normalizeEngine(engineName), index)
 }
 
+// SessionCredentialID 是浏览器登录态回退通道的槽位 id。它与 legacy 槽位分开
+// 命名：同一个引擎可以同时持有一把 API Key 和一份导出的会话，两者是不同的
+// 凭据来源，不该互相覆盖，也不该在状态里被当成同一条通道。
+func SessionCredentialID(engineName string) string {
+	return normalizeEngine(engineName) + "#session"
+}
+
 // storedFile 是 v2 落盘结构。version 让格式判断不依赖字段猜测。
 type storedFile struct {
 	Version int                 `json:"version"`

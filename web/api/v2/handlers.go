@@ -739,11 +739,12 @@ func (h *Handler) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.writeSuccess(w, SearchResponse{
-		Assets:      assets,
-		Stats:       resp.Stats,
-		EngineStats: resp.DetailedEngineStats,
-		Outcome:     string(resp.Outcome),
-		Errors:      resp.Errors,
+		Assets:            assets,
+		KeywordConfidence: resp.KeywordConfidence,
+		Stats:             resp.Stats,
+		EngineStats:       resp.DetailedEngineStats,
+		Outcome:           string(resp.Outcome),
+		Errors:            resp.Errors,
 	})
 }
 
@@ -759,6 +760,7 @@ func (h *Handler) handleCapabilities(w http.ResponseWriter, r *http.Request) {
 	for name, cap := range capabilities {
 		engines = append(engines, EngineCapabilityResponse{
 			Name:            name,
+			PrecisionTiers:  cap.PrecisionTiers,
 			QuerySyntax:     cap.QuerySyntax,
 			SupportedFields: cap.SupportedFields,
 			Strengths:       cap.Strengths,
@@ -792,6 +794,7 @@ func (h *Handler) handleCapabilitiesEngine(w http.ResponseWriter, r *http.Reques
 
 	h.writeSuccess(w, EngineCapabilityResponse{
 		Name:            engineName,
+		PrecisionTiers:  cap.PrecisionTiers,
 		QuerySyntax:     cap.QuerySyntax,
 		SupportedFields: cap.SupportedFields,
 		Strengths:       cap.Strengths,
@@ -871,10 +874,16 @@ func (h *Handler) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
-		statuses = append(statuses, AuthStatusResponse{
+		status := AuthStatusResponse{
 			Engine:        name,
 			Authenticated: adapter.IsAuthenticated(),
-		})
+		}
+		// 同时持有 API 与浏览器两条通道的引擎会额外报通道级状态：只靠
+		// authenticated 布尔值，"没配登录态"和"登录态已失效"长得一模一样。
+		if reporter, ok := adapter.(engine.ChannelReporter); ok {
+			status.Channels = reporter.Channels()
+		}
+		statuses = append(statuses, status)
 	}
 
 	h.writeSuccess(w, map[string]interface{}{

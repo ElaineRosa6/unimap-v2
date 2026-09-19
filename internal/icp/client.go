@@ -249,6 +249,12 @@ type Config struct {
 	APIKey      string // 上游 auth.enable=true 时使用；默认关闭，可留空
 	Timeout     int    // 秒
 	DefaultType string // 未指定类型时使用
+	// MaxConcurrent 是同时发往上游的请求数，<=0 时用 DefaultMaxConcurrent。
+	// 默认串行：并发请求正是上游限流的诱因，而限流表现为无法区分的空结果。
+	MaxConcurrent int
+	// MinIntervalMS 是两次上游请求之间的最小间隔（毫秒），<=0 时用
+	// DefaultMinInterval。它按客户端共享，不是每个请求各自计时。
+	MinIntervalMS int
 }
 
 // Client 是 ICP_Query 服务的客户端。
@@ -257,6 +263,7 @@ type Client struct {
 	baseURL    string
 	defaultTyp QueryType
 	httpClient *http.Client
+	limiter    *limiter
 }
 
 // NewClient 创建 ICP 查询客户端。上游没配置时客户端仍然可用，只是
@@ -277,6 +284,7 @@ func NewClient(config Config) *Client {
 		baseURL:    strings.TrimRight(strings.TrimSpace(config.BaseURL), "/"),
 		defaultTyp: defaultType,
 		httpClient: &http.Client{Timeout: timeout},
+		limiter:    newLimiter(config.MaxConcurrent, time.Duration(config.MinIntervalMS)*time.Millisecond),
 	}
 }
 
@@ -480,6 +488,15 @@ func normalizePaging(page, pageSize int) (pageOut, pageSizeOut, requested int) {
 }
 
 func (c *Client) searchOne(ctx context.Context, keyword string, queryType QueryType, page, pageSize int) ([]Record, int, error) {
+	// 每一次上游请求都先过客户端共享的限流器：并发上限 + 最小间隔。等待期间
+	// 调用方取消或超时立即返回，不占用并发槽位。
+	release, err := c.limiter.begin(ctx)
+	if err != nil {
+		return nil, 0, wrapUpstreamError(classifyTransportError(ctx, err), err,
+			"ICP %s query did not start while waiting for the shared upstream limiter: %v", queryType, err)
+	}
+	defer release()
+
 	endpoint, err := url.Parse(fmt.Sprintf("%s/query/%s", c.baseURL, queryType))
 	if err != nil {
 		return nil, 0, wrapUpstreamError(OutcomeUpstreamError, err, "invalid ICP base_url %q: %v", c.baseURL, err)
@@ -510,7 +527,9 @@ func (c *Client) searchOne(ctx context.Context, keyword string, queryType QueryT
 	}
 	if response.StatusCode != http.StatusOK {
 		text := errorSnippet(string(body))
-		return nil, 0, newUpstreamError(classifyUpstreamFailure(response.StatusCode, text), "ICP API returned HTTP %d: %s", response.StatusCode, text)
+		outcome := classifyUpstreamFailure(response.StatusCode, text)
+		c.observeUpstream(outcome)
+		return nil, 0, newUpstreamError(outcome, "ICP API returned HTTP %d: %s", response.StatusCode, text)
 	}
 
 	var payload searchResponse
@@ -519,8 +538,12 @@ func (c *Client) searchOne(ctx context.Context, keyword string, queryType QueryT
 	}
 	if payload.Code != http.StatusOK {
 		text := payload.errorText(string(body))
-		return nil, 0, newUpstreamError(classifyUpstreamFailure(http.StatusOK, text), "ICP API error (code %d): %s", payload.Code, errorSnippet(text))
+		outcome := classifyUpstreamFailure(http.StatusOK, text)
+		c.observeUpstream(outcome)
+		return nil, 0, newUpstreamError(outcome, "ICP API error (code %d): %s", payload.Code, errorSnippet(text))
 	}
+
+	c.observeUpstream(OutcomeOK)
 
 	// 上游当前返回 {"code":200,"params":{"list":[...],"total":N}}；早期版本把
 	// list/total 放在顶层，仍然接受。

@@ -21,6 +21,7 @@ type HunterAdapter struct {
 	authed   bool
 	authMode AuthMode
 	cookies  []CookieConfig
+	session  sessionState
 }
 
 // NewHunterAdapter creates a new Hunter adapter
@@ -86,7 +87,8 @@ func (h *HunterAdapter) Meta() EngineMeta {
 // 《Hunter查询语法及API文档》写成；官方平台语法会变，改这里之前先复核该文档。
 func (h *HunterAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
-		Name: "Hunter",
+		Name:           "Hunter",
+		PrecisionTiers: precisionTiers("hunter"),
 		QuerySyntax: QuerySyntaxInfo{
 			Operators:       `= (模糊匹配)  == (精确)  != (排除)  && (AND)  || (OR)  () (分组)  > < (仅数值字段，如 ip.port_count>"2")`,
 			FieldFormat:     `field="value"`,
@@ -218,8 +220,27 @@ func (h *HunterAdapter) searchWithAPIKey(ctx context.Context, query string, opts
 	return result, nil
 }
 
-// searchWithCookie 使用 Cookie 查询（网页版 API）
+// searchWithCookie 在网页版接口外面记一层登录态证据：上游接受这份 Cookie 就
+// 清掉过期标记，明确拒绝就留下证据。空结果不能证明登录态有效，所以只有明确
+// 拒绝才会标记过期。
 func (h *HunterAdapter) searchWithCookie(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
+	result, err := h.searchWithCookieRequest(ctx, query, opts)
+	if err != nil {
+		h.session.markFailure(err, time.Now())
+		return nil, err
+	}
+	h.session.markSuccess(time.Now())
+	return result, nil
+}
+
+// Channels 报浏览器登录态通道的状态，供健康检查区分"没配 Cookie"和"登录态已
+// 失效"。
+func (h *HunterAdapter) Channels() []ChannelStatus {
+	return cookieChannelStatus(len(h.cookies) > 0, &h.session)
+}
+
+// searchWithCookieRequest 使用 Cookie 查询（网页版 API）
+func (h *HunterAdapter) searchWithCookieRequest(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
 	queryBase64 := base64.StdEncoding.EncodeToString([]byte(query))
 
 	page := opts.EffectivePage()

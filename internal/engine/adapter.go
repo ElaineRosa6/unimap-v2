@@ -42,6 +42,18 @@ const (
 	AuthMethodNone   AuthMethod = "none"
 )
 
+// SearchSource 命名一次查询实际走的是哪一类通道，与 AuthMethod 分成两个词是
+// 有意的：AuthMethod 说的是"这条通道怎么认证"，Source 说的是"结果是从哪条路
+// 回来的"。同一把 API Key 的池子轮换不改变 Source，而 API 通道整体失败后改用
+// 浏览器登录态，Source 会从 api 变成 browser——这正是调用方需要看到的那件事。
+const (
+	// SourceAPI 是引擎的官方 API 通道（api_key 认证）。
+	SourceAPI = "api"
+	// SourceBrowser 是已登录的浏览器会话（Cookie 认证），既可以作为唯一配置的
+	// 通道，也可以作为 API 通道出现凭据级失败后的回退通道。
+	SourceBrowser = "browser"
+)
+
 // RateLimitConfig contains rate limiting configuration
 type RateLimitConfig struct {
 	QPS               int `yaml:"qps"`
@@ -175,11 +187,43 @@ type SearchResult struct {
 	Stats      *SearchStats
 	Cost       SearchCost
 	Error      string
+	// Source 是这条结果实际来自哪类通道：SourceAPI 或 SourceBrowser。适配器
+	// 不必逐个返回点去填它——它由 Stats.Channel 解析而来（见 ResolveSource），
+	// 通道名只有一处来源。空值表示"不知道"，不等于 "api"。
+	Source string `json:"source,omitempty"`
+	// Degraded 表示这条结果来自回退通道：主通道出现了凭据级失败，浏览器会话
+	// 顶上了。它和"一开始就只有浏览器会话"是两件事，调用方不该混在一起看。
+	Degraded bool `json:"degraded,omitempty"`
+	// DegradedReason 原样保留主通道那次失败，让"为什么这条结果走的是浏览器
+	// 会话"可复核，而不是只留一个布尔标记。
+	DegradedReason string `json:"degraded_reason,omitempty"`
 	// CredentialID names the pool slot that actually served this call. It is
 	// empty when the adapter is used directly (no pool). A caller that records
 	// consumption or errors must attribute them to this id: after a key switch,
 	// "which key paid for this" is not the same question as "which engine ran".
 	CredentialID string
+}
+
+// ResolveSource 返回这条结果来自哪类通道。显式设过 Source 就照它报，否则按
+// 适配器写下的 Stats.Channel 换算：cookie 是机制名，对外统一报 browser。
+func (r *SearchResult) ResolveSource() string {
+	if r == nil {
+		return ""
+	}
+	if r.Source != "" {
+		return r.Source
+	}
+	if r.Stats == nil {
+		return ""
+	}
+	switch r.Stats.Channel {
+	case "api":
+		return SourceAPI
+	case "cookie", "browser":
+		return SourceBrowser
+	default:
+		return ""
+	}
 }
 
 // SearchCost is what this repository knows about what one search call
@@ -277,6 +321,20 @@ type EngineCapabilities struct {
 	Strengths       []string        `json:"strengths"`
 	RateLimit       RateLimitConfig `json:"rate_limit"`
 	CostModel       CostModel       `json:"cost_model"`
+	// PrecisionTiers 回答"语法写对之后，结果还有多少噪声"。语法说明告诉你
+	// 怎么写，分级说明这种写法值不值得信：同一个引擎里 domain: 和裸词搜索的
+	// 误报率能差两个数量级，把两者当成同等证据会直接产出错误结论。
+	PrecisionTiers []PrecisionTier `json:"precision_tiers,omitempty"`
+}
+
+// PrecisionTier 是"一种查询写法返回的结果有多可信"的分级。
+type PrecisionTier struct {
+	// Tier 是 high / medium / low 三档之一。
+	Tier string `json:"tier"`
+	// Fields 是落在这一档的字段或写法，用引擎自己的名字。
+	Fields []string `json:"fields"`
+	// Note 说明这一档的证据来源和已知会失效的场景。
+	Note string `json:"note"`
 }
 
 // QuerySyntaxInfo is the per-engine cheat sheet handed to callers (including

@@ -140,6 +140,10 @@ type SearchResponse struct {
 	Assets      []ProcessedAssetResponse               `json:"assets"`
 	Stats       *processor.ExecuteStats                `json:"stats"`
 	EngineStats map[string]*executor.EngineResultStats `json:"engine_stats"`
+	// KeywordConfidence carries the per-engine verdict for fuzzy keyword queries
+	// (body/bare word). Its absence means "no fuzzy query ran", not "low
+	// confidence"; field queries are covered by precision_tiers instead.
+	KeywordConfidence map[string]*processor.KeywordConfidence `json:"keyword_confidence,omitempty"`
 	// Outcome uses the same vocabulary as /api/v2/query so one run cannot look
 	// successful here and failed there.
 	Outcome string   `json:"outcome"`
@@ -181,6 +185,9 @@ type EngineCapabilityResponse struct {
 	Strengths       []string               `json:"strengths"`
 	RateLimit       engine.RateLimitConfig `json:"rate_limit"`
 	CostModel       engine.CostModel       `json:"cost_model"`
+	// PrecisionTiers says how trustworthy a query shape is, which is a different
+	// question from how to write it.
+	PrecisionTiers []engine.PrecisionTier `json:"precision_tiers,omitempty"`
 }
 
 // VerifyAssetRequest represents an asset to verify
@@ -206,4 +213,9 @@ type VerifyResultResponse struct {
 type AuthStatusResponse struct {
 	Engine        string `json:"engine"`
 	Authenticated bool   `json:"authenticated"`
+	// Channels 逐条列出这台引擎的认证通道（api / browser）。只有同时持有两种
+	// 通道的引擎才有内容：它要回答 IsAuthenticated 回答不了的问题——"没配这条
+	// 通道"、"配了且能用"、"配了但登录态已失效"是三种不同的处境，而失效的
+	// 浏览器登录态不会报错，只会持续返回空结果。
+	Channels []engine.ChannelStatus `json:"channels,omitempty"`
 }

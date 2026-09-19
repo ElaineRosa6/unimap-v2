@@ -86,3 +86,30 @@ func TestEngineFieldFormatsSplitOnEqualsVersusColon(t *testing.T) {
 			"%s 的字段写法里要出现 %q", name, separator)
 	}
 }
+
+// 只有语法速查表不够：同一个引擎里 domain: 和裸词搜索的误报率能差两个数量级。
+// 每台引擎都要公布三档精度分级，并且低精度档必须写清"为什么不可信"。
+func TestEveryEnginePublishesQueryPrecisionTiers(t *testing.T) {
+	capabilities := buildAllEngines().GetCapabilities()
+
+	for name, capability := range capabilities {
+		t.Run(name, func(t *testing.T) {
+			require.Len(t, capability.PrecisionTiers, 3, "精度分级要覆盖 high/medium/low 三档")
+			seen := map[string]engine.PrecisionTier{}
+			for _, tier := range capability.PrecisionTiers {
+				assert.NotEmpty(t, tier.Fields, "%s 档缺少字段清单", tier.Tier)
+				assert.NotEmpty(t, tier.Note, "%s 档缺少说明", tier.Tier)
+				seen[tier.Tier] = tier
+			}
+			high, ok := seen[engine.PrecisionHigh]
+			require.True(t, ok, "缺少高精度档")
+			assert.Contains(t, high.Fields, "ip", "高精度档至少要有 IP 这类结构化字段")
+
+			low, ok := seen[engine.PrecisionLow]
+			require.True(t, ok, "缺少低精度档")
+			assert.Contains(t, low.Note, "误报", "低精度档要直说误报风险")
+			assert.Contains(t, low.Note, "AssessKeywordConfidence",
+				"低精度档要指向置信度评估，而不是只说\"小心\"")
+		})
+	}
+}

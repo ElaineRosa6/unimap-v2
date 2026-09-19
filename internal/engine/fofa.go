@@ -24,6 +24,7 @@ type FofaAdapter struct {
 	authed   bool
 	authMode AuthMode
 	cookies  []CookieConfig
+	session  sessionState
 }
 
 // CookieConfig Cookie 配置
@@ -136,6 +137,9 @@ func (f *FofaAdapter) Meta() EngineMeta {
 func (f *FofaAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
 		Name: "FOFA",
+		// PrecisionTiers 把"哪种写法值得信"和"语法怎么写"分开摆出来：同一个引擎
+		// 里 domain: 和裸词搜索的误报率能差两个数量级。
+		PrecisionTiers: precisionTiers("fofa"),
 		QuerySyntax: QuerySyntaxInfo{
 			Operators:       `= (匹配)  == (精确)  != (排除)  && (AND)  || (OR)  () (分组)  after= before= (时间)`,
 			FieldFormat:     `field="value"`,
@@ -249,8 +253,27 @@ func (f *FofaAdapter) searchWithAPIKey(ctx context.Context, query string, opts S
 	return result, nil
 }
 
-// searchWithCookie 使用 Cookie 查询（网页版 API）
+// searchWithCookie 在网页版接口外面记一层登录态证据：上游接受这份 Cookie 就
+// 清掉过期标记，明确拒绝就留下证据。空结果不能证明登录态有效，所以只有明确
+// 拒绝才会标记过期。
 func (f *FofaAdapter) searchWithCookie(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
+	result, err := f.searchWithCookieRequest(ctx, query, opts)
+	if err != nil {
+		f.session.markFailure(err, time.Now())
+		return nil, err
+	}
+	f.session.markSuccess(time.Now())
+	return result, nil
+}
+
+// Channels 报浏览器登录态通道的状态，供健康检查区分"没配 Cookie"和"登录态已
+// 失效"。
+func (f *FofaAdapter) Channels() []ChannelStatus {
+	return cookieChannelStatus(len(f.cookies) > 0, &f.session)
+}
+
+// searchWithCookieRequest 使用 Cookie 查询（网页版 API）
+func (f *FofaAdapter) searchWithCookieRequest(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
 	queryBase64 := base64.StdEncoding.EncodeToString([]byte(query))
 
 	page := opts.EffectivePage()

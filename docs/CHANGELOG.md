@@ -8,6 +8,48 @@ A/B/C 改动提交在分支 `fix/20260918-trustworthy-query` 上（基于 `stabi
 
 ---
 
+## [2026-09-19] 备用凭据槽位、查询精度分级与浏览器会话回退（分支 `fix/20260918-trustworthy-query`）
+
+- **备用 Key 进配置**：参考包里唯一的明文凭据是 FOFA 日卡 `58780859c1e960bfa102fffc4c2b3894`
+  （2026-07-18 开通、2026-07-19 到期的 24 小时高级会员卡）。它现在作为 `credentials` 备用槽位写进
+  `configs/config.yaml.example`（`id: fofa#legacy-daycard`，带 `account` 与独立 `quota_group`），
+  只有主凭据出现凭据级失败才会被选中；配置校验与官方 API 的 `email` 要求照旧。参考包的 Quake 与
+  Hunter 没有 Key、只有登录态，示例里给的是“只配 `cookies`”的写法。
+- **查询精度分级**（`internal/engine/precision.go`）：`EngineCapabilities` 新增 `precision_tiers`，
+  五家引擎各按自己的字段名给出 high/medium/low 三档，回答“这种写法值不值得信”。依据是参考包实测：
+  `domain:` 这类字段查询误报接近 0，正文/裸词查询误报 70%–99%（一次 `body:` 查询的 424 个 IP
+  全部误报）。`/api/v2/capabilities` 的两个端点同步输出该字段（`web/api/v2/response.go`）。
+- **模糊查询置信度**（`internal/processor/confidence.go`）：新增 `AssessKeywordConfidence`
+  （唯一 IP 数 + 标题命中比例 → high/medium/low）与 `IsFuzzyKeywordQuery`；
+  `/api/v2/query` 与 `/api/v2/search` 对模糊查询逐引擎输出 `keyword_confidence`。
+  字段缺席表示“这次没有模糊查询”，不是“判定为低置信度”。
+- **浏览器登录态回退**（`internal/engine/fallback.go`）：一台引擎同时配了 API Key 与 `cookies` 时
+  注册成 `FallbackAdapter`——先走 API 通道，只有凭据级失败（Key 无效、被限流、额度耗尽、
+  403 计划限制、池里全部冷却）才改用会话；上游 5xx、网络错误、取消/超时不触发。结果带
+  `source`（api/browser）、`degraded` 与 `degraded_reason`，`/api/v2/query` 的 `sources` 与
+  `/api/v2/search` 的 `engine_stats` 都能看到。只配 `cookies` 时它就是主通道（`degraded` 为
+  false），这也是 Quake/Hunter 在没有 API Key 时的可用形态。
+- **会话失效可观测**：四个有网页版的适配器（fofa/hunter/quake/zoomeye）新增 `sessionState`：
+  上游明确拒绝这份 Cookie（401 或“登录失效/请重新登录”）后报 `session_expired: true` 与
+  `last_error`；返回空结果**不会**被当成失效。池子的 `exhaustedError` 现在用 `%w` 包住最后一次
+  失败，`ErrNoUsableCredential` 上移到 `engine` 包（`pool.ErrNoUsableCredential` 仍是同一个值），
+  回退因此能识别“池子全在冷却”这个本地状态。
+  这份状态经由 `GET /api/v2/auth/status` 的 `channels` 数组输出（`web/api/v2/response.go` 的
+  `AuthStatusResponse.Channels`）：只走一条通道的引擎不带这个字段，两条通道的引擎逐条报
+  `configured` / `authenticated` / `session_expired` / `last_error` 与回退计数。
+- **参考包吸收的文档部分**：新增 [RECON_PLAYBOOK_20260919.md](RECON_PLAYBOOK_20260919.md)，记录
+  上限的细分拼凑策略（按子域 / 按 C 段）、同域名多端口的站点呈现规则（443 > 80 > 其他，仅呈现层）、
+  五表 + 股权树的产出模型、省配额的执行顺序，以及不能照抄的结论（crt.sh 国内很弱、参考包的 Google
+  部分只给 dork 语法、Quake 上限口径自相矛盾、Hunter 是唯一带 ICP 字段的引擎）。
+- 测试：`internal/engine/fallback_test.go`（换通道矩阵、两条通道都失败、会话失效标记）、
+  `internal/engine/capabilities_test.go`（三档精度分级齐备）、
+  `internal/executor/source_confidence_test.go`（来源与置信度穿透）、
+  `internal/processor/confidence_test.go`（档位与阈值）、
+  `internal/runtime/credentials_test.go`（回退装配与“同一条通道不重复包装”）、
+  `internal/config/shipped_configs_test.go`（样例配置带备用槽位）。
+- 说明：本轮没有真实凭据，引擎侧全部在假上游（httptest）上验证；参考包的明文日卡已经过期，
+  所以“备用 Key 被真正选中”这件事没有被真实上游验证过。
+
 ## [2026-09-19] 修掉查询路径的并发写竞态（分支 `fix/20260918-trustworthy-query`）
 
 - `Executor.Execute` 每次验证都在共享的 `PortVerifier` 上写 `Mode`（`internal/executor/executor.go:125`），

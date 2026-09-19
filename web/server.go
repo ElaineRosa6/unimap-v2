@@ -58,11 +58,13 @@ func NewServer(port int, cfg *config.Config) (*Server, error) {
 
 	// 初始化 ICP 查询客户端
 	icpClient := icp.NewClient(icp.Config{
-		Enabled:     cfg.ICP.Enabled,
-		BaseURL:     cfg.ICP.BaseURL,
-		APIKey:      cfg.ICP.APIKey,
-		Timeout:     cfg.ICP.Timeout,
-		DefaultType: cfg.ICP.DefaultType,
+		Enabled:       cfg.ICP.Enabled,
+		BaseURL:       cfg.ICP.BaseURL,
+		APIKey:        cfg.ICP.APIKey,
+		Timeout:       cfg.ICP.Timeout,
+		DefaultType:   cfg.ICP.DefaultType,
+		MaxConcurrent: cfg.ICP.MaxConcurrent,
+		MinIntervalMS: cfg.ICP.MinIntervalMS,
 	})
 
 	pdTools := buildPDToolsManager(cfg)

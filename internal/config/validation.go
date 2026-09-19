@@ -101,6 +101,16 @@ func (m *Manager) validate(config *Config) error {
 	if err := validateCredentialLists(config); err != nil {
 		return err
 	}
+	if config.ICP.Enabled {
+		// 限流参数只有非负值有意义。负数在这里被拒绝，而不是让 limiter 静默
+		// 换成默认值：配置写错了就该在启动时看到，而不是以为改的生效了。
+		if config.ICP.MaxConcurrent < 0 {
+			return fmt.Errorf("icp.max_concurrent must not be negative")
+		}
+		if config.ICP.MinIntervalMS < 0 {
+			return fmt.Errorf("icp.min_interval_ms must not be negative")
+		}
+	}
 
 	return nil
 }

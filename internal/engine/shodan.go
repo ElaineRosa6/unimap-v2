@@ -51,7 +51,8 @@ func (s *ShodanAdapter) Meta() EngineMeta {
 // 《Shodan查询语法及API文档》写成；官方平台语法会变，改这里之前先复核该文档。
 func (s *ShodanAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
-		Name: "Shodan",
+		Name:           "Shodan",
+		PrecisionTiers: precisionTiers("shodan"),
 		QuerySyntax: QuerySyntaxInfo{
 			Operators:       `: (过滤器)  空格 (AND)  同字段逗号 (OR：port:80,443)  -filter:value (NOT)`,
 			FieldFormat:     `filter:value`,

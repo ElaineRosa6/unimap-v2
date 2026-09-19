@@ -21,6 +21,7 @@ type QuakeAdapter struct {
 	authed   bool
 	authMode AuthMode
 	cookies  []CookieConfig
+	session  sessionState
 }
 
 func quakeSuccessCode(code any) bool {
@@ -124,7 +125,8 @@ func (q *QuakeAdapter) Meta() EngineMeta {
 // 《Quake查询语法及API文档》写成；官方平台语法会变，改这里之前先复核该文档。
 func (q *QuakeAdapter) Capabilities() EngineCapabilities {
 	return EngineCapabilities{
-		Name: "360 Quake",
+		Name:           "360 Quake",
+		PrecisionTiers: precisionTiers("quake"),
 		QuerySyntax: QuerySyntaxInfo{
 			Operators:       `: (匹配)  AND / OR / NOT (也接受小写 and / or / not)  () (分组)  [N TO M] (区间)`,
 			FieldFormat:     `field:value`,
@@ -253,8 +255,27 @@ func (q *QuakeAdapter) searchWithAPIKey(ctx context.Context, query string, opts 
 	return result, nil
 }
 
-// searchWithCookie 使用 Cookie 查询（网页版 API）
+// searchWithCookie 在网页版接口外面记一层登录态证据：上游接受这份 Cookie 就
+// 清掉过期标记，明确拒绝就留下证据。空结果不能证明登录态有效，所以只有明确
+// 拒绝才会标记过期。
 func (q *QuakeAdapter) searchWithCookie(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
+	result, err := q.searchWithCookieRequest(ctx, query, opts)
+	if err != nil {
+		q.session.markFailure(err, time.Now())
+		return nil, err
+	}
+	q.session.markSuccess(time.Now())
+	return result, nil
+}
+
+// Channels 报浏览器登录态通道的状态，供健康检查区分"没配 Cookie"和"登录态已
+// 失效"。
+func (q *QuakeAdapter) Channels() []ChannelStatus {
+	return cookieChannelStatus(len(q.cookies) > 0, &q.session)
+}
+
+// searchWithCookieRequest 使用 Cookie 查询（网页版 API）
+func (q *QuakeAdapter) searchWithCookieRequest(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
 	page := opts.EffectivePage()
 	pageSize := opts.EffectivePageSize(50, 10000)
 

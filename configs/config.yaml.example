@@ -14,13 +14,27 @@ engines:
         timeout: 30
         use_web_api: false # true 时改为调用网页接口，可省略 api_key
         # quota_group: "org-a" # 可选：api_key 所属的额度组，同组凭据共用一份额度，见下
-        # credentials: # 可选：api_key 之外的更多凭据，按书写顺序依次使用
-        #   - id: "fofa-backup" # 可选：稳定槽位标识，留空按 fofa#0、fofa#1 生成
-        #     api_key: "${FOFA_API_KEY_2}"
-        #     email: "ops@example.test"
-        #     account: "ops" # 可选，仅作说明
-        #     quota_group: "org-b" # 同组里有一个被限流或额度耗尽就整组跳过
-        # cookies: 仅当 api_key 为空时使用，来自已登录的浏览器会话
+        # credentials 是备用凭据槽位：按书写顺序排在 api_key 之后使用，只有前面的
+        # 凭据被上游拒绝（401/授权失败）、被限流或额度耗尽时才会轮到它们。上游故障、
+        # 网络错误和请求取消都不触发轮换，因为那几类失败说明不了凭据有没有问题。
+        #
+        # 下面这条是自动化信息收集参考包里的明文日卡（2026-07-18 开通的高级会员日卡，
+        # 24 小时，2026-07-19 到期）。它作为"备用槽位"的实例留在配置里：正常永远轮不到
+        # 它，因为主凭据不会失败；真要用请把 api_key/email 换成自己账号的值，或改用
+        # ./data/engine_credentials.enc 加密存储（见 docs/API.md 的凭据小节）。
+        credentials:
+            - id: "fofa#legacy-daycard" # 稳定槽位标识，池子的冷却记忆认它
+              api_key: "58780859c1e960bfa102fffc4c2b3894"
+              email: "${FOFA_EMAIL}" # 官方 API 要求每把 Key 都带账号邮箱
+              account: "参考包日卡：2026-07-18 开通，2026-07-19 到期"
+              quota_group: "fofa-legacy-daycard" # 同组里有一个额度耗尽就整组跳过
+        # cookies 是从已登录浏览器导出的会话，作为 API 通道的回退通道：只有在 API
+        # Key 出现凭据级失败（无效、被限流、额度耗尽、权限不足）时才会改用它。它和
+        # credentials 不是一回事：credentials 换的是"用哪把 Key 问"，cookies 换的是
+        # "用哪种方式问"。回退发生过的结果会带 source（api/browser）与 degraded 标记。
+        #
+        # Quake/Hunter 在参考包里没有 API Key，只有登录态，所以那两台引擎的可用做法
+        # 是只配 cookies（此时它就是主通道，不是回退）。
         # cookies:
         #   - name: "fofa_token"
         #     value: ""
@@ -31,6 +45,14 @@ engines:
         base_url: https://hunter.qianxin.com
         qps: 5
         timeout: 30
+        # 参考包里的 Hunter 只给了登录态（账号 183******96），没有 API Key：
+        # 把 api_key 留空、直接配 cookies，这台引擎就只走浏览器会话；两者都配时
+        # API Key 是主通道、会话是回退通道（规则见上面 fofa 段）。
+        # Hunter 也是五个引擎里唯一返回 ICP 备案字段（icp_name / icp_number）的。
+        # cookies:
+        #   - name: "sessionid"
+        #     value: ""
+        #     domain: ".qianxin.com"
     zoomeye:
         enabled: true
         api_key: "${ZOOMEYE_API_KEY}"
@@ -43,6 +65,12 @@ engines:
         base_url: https://quake.360.net/api
         qps: 5
         timeout: 30
+        # 参考包的 Quake 同样没有 API Key，全靠浏览器 Cookie（页面内 fetch 带
+        # credentials: 'include'）。留空 api_key、只配 cookies 即可只走会话通道。
+        # cookies:
+        #   - name: "session"
+        #     value: ""
+        #     domain: ".360.cn"
     shodan:
         enabled: false
         api_key: "${SHODAN_API_KEY}"
@@ -85,6 +113,10 @@ icp:
     api_key: "" # 仅当上游 auth.enable=true 时填写，此时作为 X-ICP-API-Key 发出
     timeout: 30 # 秒
     default_type: web # 未指定类型时查询哪一种：web/app/mapp/kapp/bweb/bapp/bmapp/bkapp
+    # 上游限流时表现为 200 空列表，与"确实没有备案"无法区分，所以默认串行 + 固定间隔。
+    # 调小 min_interval_ms 会更快，也更容易拿到无法解释的空结果，风险自担。
+    max_concurrent: 1
+    min_interval_ms: 1000
 
 # ==================== ProjectDiscovery 工具 ====================
 pdtools:
