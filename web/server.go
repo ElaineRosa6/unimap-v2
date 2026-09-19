@@ -14,6 +14,7 @@ import (
 	"github.com/ElaineRosa6/unimap-v2/internal/config"
 	"github.com/ElaineRosa6/unimap-v2/internal/credentials"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
+	"github.com/ElaineRosa6/unimap-v2/internal/fengniao"
 	"github.com/ElaineRosa6/unimap-v2/internal/icp"
 	"github.com/ElaineRosa6/unimap-v2/internal/logger"
 	"github.com/ElaineRosa6/unimap-v2/internal/mcpserver"
@@ -35,6 +36,7 @@ type Server struct {
 	mcpHandler        http.Handler
 	pdTools           *pdtools.Manager
 	icpClient         *icp.Client
+	fengniaoClient    *fengniao.Client
 	engineRegistry    *engine.EngineRegistry
 	credentialManager *credentials.Manager
 	shutdownCtx       context.Context
@@ -68,6 +70,7 @@ func NewServer(port int, cfg *config.Config) (*Server, error) {
 	})
 
 	pdTools := buildPDToolsManager(cfg)
+	fengniaoClient := skillruntime.BuildFengniaoClient(cfg)
 	v2QueryService.SetPDTools(pdTools)
 
 	proxyURL := skillruntime.ConfiguredProxyURL(cfg)
@@ -90,7 +93,8 @@ func NewServer(port int, cfg *config.Config) (*Server, error) {
 	}
 
 	// 初始化 Skill API Server
-	skillRegistry := skillruntime.BuildSkillRegistry(v2QueryService, engineRegistry, icpClient)
+	skillRegistry := skillruntime.BuildSkillRegistry(v2QueryService, engineRegistry, icpClient, fengniaoClient, skillruntime.BuildBrowserCapturer(cfg))
+	// 与 ICP 同理：没配置就不注册这个工具，工具列表里不该出现必然报错的假选项。
 	skillAPI := skill.NewSkillAPIServer(skillRegistry)
 	skillAPI.RegisterRoutes()
 	mcpHandler := mcpserver.NewHandler(skillRegistry)
@@ -106,6 +110,7 @@ func NewServer(port int, cfg *config.Config) (*Server, error) {
 		mcpHandler:        mcpHandler,
 		pdTools:           pdTools,
 		icpClient:         icpClient,
+		fengniaoClient:    fengniaoClient,
 		engineRegistry:    engineRegistry,
 		credentialManager: credentialManager,
 		apiAuth:           auth.NewAuthMiddleware(apiKeyManager),
@@ -298,7 +303,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 	// 可选组件只做本地自检：ICP 看配置是否完整，PDTools 看二进制是否在 PATH。
 	// 两者都不发远端请求，因此这里不会消耗任何查询额度。
-	components := skillruntime.Components(s.icpClient, s.pdTools)
+	components := skillruntime.Components(s.icpClient, s.fengniaoClient, s.pdTools)
 
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		// status 只反映服务本身是否存活：可选组件没启用或缺依赖不改变它，

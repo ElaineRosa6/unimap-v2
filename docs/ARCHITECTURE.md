@@ -60,6 +60,8 @@ HTTP API / Standard MCP / Skill REST compatibility / CLI
 | `internal/pdtools/` | 外部 ProjectDiscovery CLI 检测、调用与工作流 |
 | `internal/browser/` | 用本机 Chrome/Edge 抓取渲染后 DOM（登录态在浏览器 profile 里，v2 不碰 Cookie） |
 | `internal/reachability/` | 域名可达性验证（Mode 9.3–9.5）：DNS、HTTP(S)、页面类型与重点标签，不需要凭据 |
+| `internal/fengniao/` | 企业工商与风险维度查询（风鸟/Riskbird）：模糊搜索定主体、逐维度取数、多 Key 槽位轮换、尽调方案 |
+| `internal/aiqicha/` | 解析爱企查公司详情页内嵌的 `window.pageData`：只读页面自带的公开字段，不发请求 |
 | `web/api/v2/` | REST DTO、权限分组、同步/异步查询、验证和管理端点 |
 | `cmd/unimap-web/` | 8449 Web 服务入口 |
 | `cmd/unimap-cli/` | 查询、引擎、配额、PDTools 与 API Key 引导工具 |

@@ -55,3 +55,12 @@ browser:
     virtual_time_budget_ms: 8000
     timeout: 60
     max_output_bytes: 33554432
+# ==================== 企业工商与风险查询（风鸟） ====================
+# 上游是风鸟（Riskbird）的 HTTP 接口。开启并提供凭据后 query_company 工具才会注册、
+# POST /api/v2/company/query 才会工作；默认关闭，避免容器里出现一个必然报错的工具。
+# 凭据走 URL 参数 apikey：如果经过反向代理或访问日志，注意别把带 apikey 的 URL 记下来。
+fengniao:
+    enabled: false
+    base_url: "https://m.riskbird.com/prod-qbb-api"
+    api_key: "${FENGNIAO_API_KEY}"
+    timeout: 30

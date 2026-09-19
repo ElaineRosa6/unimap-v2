@@ -3,8 +3,12 @@ package browser
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -12,17 +16,27 @@ import (
 
 // fakeRunner 记录命令行并回放固定输出，测试因此不依赖本机装没装浏览器。
 type fakeRunner struct {
-	calls  int
-	name   string
-	args   []string
-	stdout []byte
-	err    error
+	calls int
+	name  string
+	args  []string
+	// argsHistory 按调用顺序留下每次的命令行，用来断言"第一次带预算、第二次不带"。
+	argsHistory [][]string
+	stdout      []byte
+	err         error
+	// errs 按调用顺序返回失败，比 err 优先；用完后回落到 stdout。
+	errs []error
 }
 
 func (r *fakeRunner) Run(_ context.Context, name string, args []string) ([]byte, error) {
 	r.calls++
 	r.name = name
 	r.args = args
+	r.argsHistory = append(r.argsHistory, args)
+	if r.calls-1 < len(r.errs) {
+		if err := r.errs[r.calls-1]; err != nil {
+			return nil, err
+		}
+	}
 	if r.err != nil {
 		return nil, r.err
 	}
@@ -227,4 +241,117 @@ func TestResolveChromePathUsesConfiguredPathOnly(t *testing.T) {
 	if _, err := resolveChromePath(filepath.Join(t.TempDir(), "absent")); err == nil {
 		t.Fatalf("配置了不存在的路径应当报错，而不是悄悄换成别的浏览器")
 	}
+}
+
+// TestCaptureFallsBackWhenVirtualTimeStalls 复现实测场景：页面里挂着永不结束的
+// 请求时，带 --virtual-time-budget 的抓取一直不返回；这时要退回不带预算的第二次
+// 抓取，并标记 budget_skipped，而不是把"抓到了"报成"抓取失败"。
+func TestCaptureFallsBackWhenVirtualTimeStalls(t *testing.T) {
+	chrome := newTestChrome(t)
+	profileDir := t.TempDir()
+	runner := &fakeRunner{
+		stdout: []byte("<html>渲染后的内容</html>"),
+		errs:   []error{fmt.Errorf("浏览器在预算内没有返回：%w", context.DeadlineExceeded)},
+	}
+	capturer := NewCapturer(
+		Config{Enabled: true, ChromePath: chrome, ProfileDir: profileDir, VirtualTimeBudget: 5 * time.Second},
+		WithRunner(runner),
+	)
+
+	page, err := capturer.Capture(context.Background(), "https://aiqicha.baidu.com/company_detail_123")
+	if err != nil {
+		t.Fatalf("第一次卡住后应当退回无预算抓取并成功：%v", err)
+	}
+	if runner.calls != 2 {
+		t.Fatalf("应当恰好尝试两次，实际 %d 次", runner.calls)
+	}
+	if !strings.Contains(strings.Join(runner.argsHistory[0], " "), "--virtual-time-budget=5000") {
+		t.Fatalf("第一次应当带虚拟时间预算：%v", runner.argsHistory[0])
+	}
+	if strings.Contains(strings.Join(runner.argsHistory[1], " "), "--virtual-time-budget") {
+		t.Fatalf("第二次不应当带虚拟时间预算：%v", runner.argsHistory[1])
+	}
+	if !page.BudgetSkipped || page.VirtualTime != 0 {
+		t.Fatalf("退回抓取必须标记 budget_skipped 且不回显虚拟时间：%+v", page)
+	}
+	if !strings.Contains(page.HTML, "渲染后的内容") {
+		t.Fatalf("DOM 没有被带回来：%q", page.HTML)
+	}
+}
+
+// TestCaptureDoesNotRetryOccupiedProfile 说明哪些失败不该重试：实测退出码 21 是
+// profile 目录被另一个浏览器实例占用，再跑一次还是同一个结果，所以只跑一次并把
+// 这个码翻译成能照着做的说明。
+func TestCaptureDoesNotRetryOccupiedProfile(t *testing.T) {
+	runner := &fakeRunner{errs: []error{exitCodeError(t, 21)}}
+	capturer := NewCapturer(
+		Config{Enabled: true, ChromePath: newTestChrome(t), ProfileDir: t.TempDir()},
+		WithRunner(runner),
+	)
+
+	_, err := capturer.Capture(context.Background(), "https://aiqicha.baidu.com/company_detail_123")
+	if err == nil {
+		t.Fatalf("profile 被占用时应当报错")
+	}
+	if runner.calls != 1 {
+		t.Fatalf("这类失败重试也白搭，只该跑一次，实际 %d 次", runner.calls)
+	}
+	if !strings.Contains(err.Error(), "退出码 21") {
+		t.Fatalf("错误信息应当把退出码 21 翻译成可执行的说明：%v", err)
+	}
+}
+
+// exitCodeError 造一个带指定退出码的 *exec.ExitError，用真实进程而不是手搓
+// os.ProcessState（后者没有公开构造方式）。
+func exitCodeError(t *testing.T, code int) error {
+	t.Helper()
+	var command *exec.Cmd
+	if runtime.GOOS == "windows" {
+		command = exec.Command("cmd", "/c", "exit", strconv.Itoa(code))
+	} else {
+		command = exec.Command("sh", "-c", "exit "+strconv.Itoa(code))
+	}
+	err := command.Run()
+	if err == nil {
+		t.Fatalf("期望得到退出码 %d 的错误", code)
+	}
+	return err
+}
+
+// TestCaptureLeavesBudgetForTheFallback 说明两次尝试各自拿一份预算：带虚拟时间的那次
+// 如果把整条链路的时间吃光，页面一卡住就再也不会发生第二次抓取。
+func TestCaptureLeavesBudgetForTheFallback(t *testing.T) {
+	runner := &deadlineRunner{}
+	capturer := NewCapturer(
+		Config{
+			Enabled: true, ChromePath: newTestChrome(t), ProfileDir: t.TempDir(),
+			VirtualTimeBudget: 2 * time.Second, Timeout: 30 * time.Second,
+		},
+		WithRunner(runner),
+	)
+
+	if _, err := capturer.Capture(context.Background(), "https://aiqicha.baidu.com/company_detail_123"); err != nil {
+		t.Fatalf("第一次卡住后应当退回无预算抓取并成功：%v", err)
+	}
+	if len(runner.deadlines) != 2 {
+		t.Fatalf("应当尝试两次，实际 %d 次", len(runner.deadlines))
+	}
+	if !runner.deadlines[1].After(runner.deadlines[0]) {
+		t.Fatalf("第二次的预算必须比第一次宽：第一次 %s，第二次 %s", runner.deadlines[0], runner.deadlines[1])
+	}
+}
+
+// deadlineRunner 记下每次调用拿到的截止时间：预算怎么切分只有这里看得出来。
+type deadlineRunner struct{ deadlines []time.Time }
+
+func (r *deadlineRunner) Run(ctx context.Context, _ string, _ []string) ([]byte, error) {
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		return nil, errors.New("假执行器需要带截止时间的上下文")
+	}
+	r.deadlines = append(r.deadlines, deadline)
+	if len(r.deadlines) == 1 {
+		return nil, fmt.Errorf("浏览器在预算内没有返回：%w", context.DeadlineExceeded)
+	}
+	return []byte("<html>渲染后的内容</html>"), nil
 }

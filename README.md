@@ -114,8 +114,18 @@ Docker 启动另用 `pwsh -File scripts/start.ps1 -Mode Docker` 或 `bash script
 | `get_engine_info` | 引擎语法速查表：运算符、字段名、引号规则、组合示例 | 始终 |
 | `query_icp` | 工信部 ICP 备案查询，按域名/单位名/备案号查，八种类型分组返回 | 仅当配置了 `icp.enabled` 且有 `icp.base_url` |
 | `check_reachability` | 域名可达性验证（Mode 9.3–9.5）：DNS 解析、HTTP(S) 可达、页面类型与重点标签，不需要凭据、不消耗额度 | 始终 |
+| `query_company` | 企业工商与风险数据（风鸟/Riskbird）：基本信息、股东、主要人员、对外投资、工商变更，以及被执行/失信/限高/经营异常/严重违法/行政处罚；`dimension: due_diligence` 一次查完 11 个维度 | 仅当配置了 `fengniao.enabled` 且有 api key |
+| `fetch_company_page` | 爱企查公司详情页：用本机已登录的浏览器 profile 渲染页面，读回页面自带的公开工商字段 | 仅当配置了 `browser.enabled` 且 `browser.profile_dir` 可用 |
 
 `query_icp` 与引擎同理：上游没配置就不注册这个工具，工具列表里不会出现一个必然报错的名字。
+`query_company` 与 `fetch_company_page` 同理：没配凭据、没有可用的浏览器 profile 时都不注册。
+
+`query_company` 只认中文企业名，且同一个简称命中多家时不会替你猜是哪一家：它把候选
+（含 `entid` 与命中的字段）交回来，确认后再用 `entid` 重查。企业名称和统一社会信用代码都不能
+代替 `entid`，所有维度查询都走这一个标识。
+
+`fetch_company_page` 只接受 `https://aiqicha.baidu.com/company_detail_<pid>`：搜索页在 headless 下
+必然撞上百度安全验证。股东、主要人员、对外投资在页签后面，需要点击才加载，这个工具不返回它们。
 
 `check_reachability` 与它们相反：它不依赖任何凭据和引擎，任何时候都可用，也不消耗查询额度。
 
@@ -133,6 +143,23 @@ engines:
   hunter:
     enabled: true
     api_key: ""
+
+# 企业工商与风险查询（风鸟）。api_key 走 URL 参数 apikey，不是请求头；
+# 多把 Key 共用同一账号的每日额度，备用槽位只在主槽位被拒或额度耗尽时才被动用。
+fengniao:
+  enabled: true
+  base_url: "https://m.riskbird.com/prod-qbb-api"
+  api_key: "${FENGNIAO_API_KEY}"
+  timeout: 30
+
+# 浏览器抓取（爱企查公司详情页）。profile_dir 必须是一个已经登录过的用户数据目录：
+# 空的 profile 等于无凭据请求，抓取会直接拒绝。
+browser:
+  enabled: true
+  chrome_path: ""                       # 留空则按平台默认路径找 Chrome/Edge
+  profile_dir: "C:/unimap-chrome-profile"
+  virtual_time_budget_ms: 8000
+  timeout: 60
 
 # 代理配置（可选）
 proxy:
@@ -175,6 +202,11 @@ proxy:
 | API / Skill / CLI 统一 Executor 管线与等价契约测试 | ✅ |
 | 异步查询（任务状态、进度事件、取消、超时） | ✅ |
 | 无远端请求的路由预览 | ✅ |
+| ICP 备案查询（八种类型分组返回） | ✅ |
+| 域名可达性验证（Mode 9.3–9.5，不需要凭据与额度） | ✅ |
+| 企业工商与风险查询（风鸟，11 个维度 + 尽调方案，多 Key 槽位） | ✅ |
+| 浏览器抓取渲染后 DOM（登录态留在浏览器 profile，含虚拟时间卡住的回退） | ✅ |
+| 爱企查公司详情页解析（`fetch_company_page` / `unimap-cli company page`） | ✅ |
 | 标准 MCP Streamable HTTP（`/mcp`） | ✅ |
 | OpenAPI 3.1（`/openapi.yaml`） | ✅ |
 | Docker 非 root、只读根与重启恢复验收脚本（`scripts/verify-docker.ps1` / `.sh`） | ✅ 脚本已提供，本分支未执行 |

@@ -21,6 +21,7 @@ func TestOpenAPIArtifactParsesAndCoversPublicSurfaces(t *testing.T) {
 		"/api/v2/query", "/api/v2/query/async", "/api/v2/query/tasks/{id}",
 		"/api/v2/route/preview", "/api/v2/auth/{engine}/apikey",
 		"/api/v2/pdtools/workflow", "/api/v2/reachability/check",
+		"/api/v2/company/query",
 		"/skill/v1/execute", "/mcp/v1/execute",
 	} {
 		if _, ok := document.Paths[path]; !ok {

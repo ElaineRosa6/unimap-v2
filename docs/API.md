@@ -326,6 +326,59 @@ engines:
 
 成功空页同样落在 `empty_unverified`，不代表枚举结束；上游报告的总数保留在 `total`，不要当成 0 条。
 
+### 企业查询（风鸟）
+
+| 方法 | 路径 | 权限 |
+|---|---|---|
+| POST | `/api/v2/company/query` | `api:execute` |
+
+`/api/v2/company/query` 与 `query_company` 技能走同一个风鸟（Riskbird）客户端，请求体与返回结构
+一致，只是外层多一层 API 信封。`fengniao.enabled` 没打开、或没有可用的 api key 时返回 503
+`company_query_disabled`。
+
+```json
+{
+  "company": "腾讯云计算（北京）有限责任公司",
+  "dimension": "B2"
+}
+```
+
+`company` 是中文企业简称或全称，也可以换成 `entid`（上一次返回里的主体 id）。企业名称和统一社会
+信用代码都不被上游接受，所有维度查询都只认 `entid`。上游只索引中文名：英文关键词永远匹配不到。
+`dimension` 接受四种写法：
+
+- 版本号：`B1`/`B2`/`B3`/`B4`/`B5`（工商）、`C2`/`C3`/`C4`（法律诉讼）、`D1`/`D2`/`D11`（经营风险）
+- 上游工具 id：`biz_basic_info`、`risk_executed` 等
+- 中文名：`企业基本信息`、`被执行人` 等
+- 上游关键词表里的说法：`股东`、`股权结构`、`董监高`、`老赖`、`限高`、`工商变更`、`罚款` 等
+
+`dimension` 还可以写成 `due_diligence`（或 `尽调`）：那是一次定主体、按顺序查完 11 个维度，
+逐个结果放在 `dimensions` 数组里（工商 B1–B5 → 经营风险 D1/D2/D11 → 法律诉讼 C2/C3/C4），
+个别维度失败记在 `failures` 里，不丢其它维度的结果。整次只做一次主体消歧。
+
+返回里的 `outcome` 只表达"问过上游之后的结论"：
+
+| outcome | 含义 |
+|---|---|
+| `ok` | 上游返回了这个维度的记录（方案查询里表示至少一个维度成功） |
+| `empty` | 上游明确回了成功，但这个维度没有记录 |
+| `no_match` | 模糊搜索没有匹配到任何企业。上游用 `code=3000000`（暂时没有找到相关数据）表达这件事，它属于"问到了，没有"，不是故障 |
+| `ambiguous` | 模糊搜索命中多家，`candidates` 带 `entid`/`name`/`status`/`match_type`，调用方必须确认一家再用 `entid` 重查 |
+
+`ambiguous` 与 `no_match` 是**成功返回**：它们要求调用方选主体，不是服务端故障。凭据被上游拒绝
+（`auth_error`）、账号当日额度用尽（`quota_exhausted`）、上游故障则返回 502 `company_query_failed`，
+`details.outcome` 带机器可读判定——把额度问题读成"这家公司没有数据"是错的。多个 Key 共用同一账号的
+每日额度：只有凭据级失败（被拒或额度耗尽）才会换下一把，其余失败换 Key 只是把同一笔账再花一遍。
+
+`candidates[].match_type` 是上游命中的字段（`公司名称`/`股东`/`企业别名`/`统一社会信用代码`）：
+只有 `公司名称` 表示命中的就是这家企业本身。
+
+记录字段名沿用上游，逐维度不同。判断"有没有风险"看 `upstream_total`（上游的 `totalCount`），
+不要看记录条数：一个维度单次最多返回 5 条、分页参数无效，`upstream_total > record_count` 时
+`records_truncated` 为 `true`。逐维度的字段要点与怪癖（`execMoney` 单位是万元而 `penaltyAm`
+单位是元、D2 的数据在 `data.SERILLEGAL` 而不是 `data.apiData`、D1 的 `outState` 语义与字段名相反、
+B1 的 `apiData` 是对象且 `totalCount` 固定为 0）由 `unimap-cli company dimensions` 一并打印。
+
 ### 域名可达性验证
 
 | 方法 | 路径 | 权限 |
@@ -401,7 +454,9 @@ TLS 校验失败时仍会跳过校验把页面取回来，同时保留 `tls_veri
 
 ### 工具输出契约
 
-五个工具（`query_assets`、`check_quota`、`get_engine_info`、`query_icp`、`check_reachability`）共用同一份描述符：
+七个工具（`query_assets`、`check_quota`、`get_engine_info`、`query_icp`、`check_reachability`、
+`query_company`、`fetch_company_page`）共用同一份描述符——最后两个只在配好凭据（风鸟）或
+配好浏览器 profile（爱企查）时才注册：
 `GET /skill/v1/tools` 里的 `outputSchema`、标准 MCP `tools/list` 的 `outputSchema`、以及
 `tools/call` 的 `structuredContent`，都来自技能里那一处 `Returns` 定义，不存在 REST 说一套、
 MCP 说另一套的情况。没有 `Returns` 定义的技能不发 `outputSchema`，而不是发一个空壳。
@@ -415,6 +470,15 @@ MCP 说另一套的情况。没有 `Returns` 定义的技能不发 `outputSchema
 | `get_engine_info` | 没有启用任何引擎时 `info` 为空对象 | — | 指定了不存在的引擎 |
 | `query_icp` | 某类型 `results: []` 且无 `error`，表示该类型确无匹配 | 某类型失败只写进该组的 `error`，其余类型照常返回 | 关键词非法、上游不可达或未配置 |
 | `check_reachability` | 域名一个都没解析出来时 `counts.unresolved` 等于总数，`results` 仍与输入等长——这是"查不到"的证据，不是空结果 | 单个域名失败只影响它自己那条（`grade` 加 `error`），其余照常返回 | 输入为空、超过 200 个域名，或技能没有装配探测器 |
+| `query_company` | `outcome: empty` 是"上游答了这个维度没有记录"；`no_match` 是"没有一家企业匹配这个名字"；两者都不该读成故障 | 方案查询（`dimension: due_diligence`）里失败的维度逐条进 `failures`，其余维度照常返回 | 维度不合法、既没给 `company` 也没给 `entid`、凭据被拒、额度用尽、上游故障 |
+| `fetch_company_page` | 字段为空表示页面上没有这一项（页面用 `-` 占位），不代表现实里没有 | — | URL 不是公司详情页、浏览器 profile 没配或不可用、撞上百度安全验证、页面结构变了 |
+
+`fetch_company_page` 是唯一走登录态浏览器的工具：它用 `browser.profile_dir` 指向的已登录浏览器
+profile 渲染页面，再读页面自己内嵌的 `window.pageData.result`。因此它只接受
+`https://aiqicha.baidu.com/company_detail_<pid>`——搜索页 `/s?q=` 在 headless 下必然撞上百度
+安全验证。股东、主要人员、对外投资、变更记录都在页签后面，只有点击才发 XHR，这个工具不返回它们；
+契约里写明这点，否则调用方会把"没有这个字段"读成"这家公司没有股东"。详情页的这批字段是公开数据，
+匿名也能看到，所以返回里的 `logged_in` 只说明这次渲染带没带登录态，不是数据可用的前提。
 
 `query_assets` 另外返回 `sources`：逐引擎的 `total_assets`、`duration_ms`、`error` 与同一份
 `pagination` 证据（`engine_stats` 是它的条数视图，保留是为了兼容既有调用方）。只有一页

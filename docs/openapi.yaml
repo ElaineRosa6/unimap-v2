@@ -132,6 +132,34 @@ paths:
       responses: {'200': {description: Credential updated}, '400': {$ref: '#/components/responses/Error'}}
   /api/v2/icp/query:
     post: {$ref: '#/components/pathItems/ExecuteEndpoint'}
+  /api/v2/company/query:
+    post:
+      tags: [Query]
+      summary: Query one dimension of one Chinese company (Fengniao/Riskbird)
+      description: |-
+        Requires api:execute. Resolves a Chinese company name to a subject id first (the upstream
+        indexes Chinese names only) and only proceeds when the match is unambiguous; several
+        matches come back as outcome=ambiguous with a candidate list, and the caller must confirm
+        one company and re-query with its entid. dimension also accepts due_diligence to fetch all
+        eleven dimensions of one subject in a single call. Returns 503 when fengniao.enabled is
+        false or no api key is configured.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dimension]
+              properties:
+                company: {type: string, description: 'Chinese company name (short or full); required unless entid is given'}
+                entid: {type: string, description: 'Subject id from an earlier response; a company name or credit code is not accepted'}
+                dimension: {type: string, description: 'B1..B5, C2..C4, D1/D2/D11, a tool id like biz_basic_info, a Chinese name like 企业基本信息, a keyword alias like 股东/老赖/限高, or due_diligence (尽调) for all eleven dimensions at once'}
+      responses:
+        '200': {description: 'One dimension, or one plan in due_diligence mode, wrapped in the API envelope. outcome=ambiguous and outcome=no_match are successful answers that ask the caller to pick a subject'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v2/reachability/check:
     post:
       tags: [Tools]

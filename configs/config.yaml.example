@@ -129,6 +129,27 @@ browser:
     virtual_time_budget_ms: 8000           # dump DOM 前推进的虚拟时间，等异步渲染用
     timeout: 60                            # 单次抓取总预算（秒）
     max_output_bytes: 33554432             # 单页 DOM 上限，超过报错而不是截断
+
+# ==================== 可选组件：企业工商与风险查询（风鸟） ====================
+# 上游是风鸟（Riskbird）的企业数据接口，凭据走 URL 参数 apikey 而不是请求头。
+# 它只认中文企业名：先模糊搜索定主体，再按维度查；同一个简称命中多家时不会替你
+# 猜是哪一家，而是把候选交回来让你确认。
+# 命令：unimap-cli company dimensions
+#       unimap-cli company query --company 腾讯云计算（北京）有限责任公司 --dimension B2
+#       unimap-cli company query --dimension 尽调        # 一次查完 11 个维度
+# 接口：POST /api/v2/company/query；技能：query_company（配好凭据才会注册）。
+# 多把 Key 共用同一账号的每日额度，多配不会让额度变多：备用槽位只在主槽位被上游
+# 拒绝或额度耗尽时才被动用，其余失败换 Key 只是把同一笔账再花一遍。
+fengniao:
+    enabled: true
+    base_url: "https://m.riskbird.com/prod-qbb-api"
+    api_key: "${FENGNIAO_API_KEY}"         # 主槽位；完整 Key 只在风鸟 Web 端创建时展示一次
+    timeout: 30
+    credentials:                           # 备用槽位：id 固定，池子的冷却记忆跨重启认得出它
+        - id: "fengniao#backup"
+          api_key: "${FENGNIAO_BACKUP_API_KEY}"
+          account: "风鸟备用账号"
+
 # ==================== 出站代理 ====================
 proxy:
     enabled: false

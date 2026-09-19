@@ -8,6 +8,69 @@ A/B/C 改动提交在分支 `fix/20260918-trustworthy-query` 上（基于 `stabi
 
 ---
 
+## [2026-09-19] 企业查询（风鸟）与爱企查页面解析（分支 `fix/20260918-trustworthy-query`）
+
+两条新的数据通道：企业工商与风险数据走风鸟（Riskbird）的 HTTP 接口，爱企查公司详情页走
+已登录的浏览器。分工是明确写死的——空间搜索引擎只保留 API 通道，需要登录态的只做爱企查页面。
+
+### 企业查询：`internal/fengniao`
+
+- **协议按实测写死**：`GET {base}/skills/searchHint?apikey=<key>&key=<中文关键词>` 定主体，
+  `GET {base}/skills/dataDimension?apikey=<key>&entid=<id>&version=<维度>` 取数。凭据走 URL 参数
+  `apikey` 而不是请求头，所以请求 URL 绝不进错误信息或日志，只回显响应片段。
+- **主体消歧是结果而不是失败**：候选唯一、或与关键词完全同名时才自动定主体；命中多家返回
+  `outcome: ambiguous` 加候选列表（含 `match_type`，即上游命中的字段），由调用方确认后再用
+  `entid` 重查。按简称猜主体是这家上游最容易查错的地方。
+- **判定分级**：`ok`/`empty`/`no_match`/`ambiguous` 是"问到过上游"的结论；`auth_error`、
+  `quota_exhausted`、`rate_limited`、`timeout`、`canceled`、`upstream_error` 才是错误。
+  多把 Key 共用同一账号的每日额度，所以只有凭据级失败（被拒或额度用尽）才换下一把。
+- **融合了上游官方 skill 包**（`fengniao-search-skill`）：11 个维度的版本号、工具 id、中文名与
+  关键词收录进维度表，`dimension` 因此也能直接吃"股东""股权结构""董监高""老赖""限高""罚款"
+  这类说法；字段定义文档里的逐维度怪癖也一并落了进去（`execMoney` 单位万元而 `penaltyAm` 单位元、
+  D1 的 `outState` 语义与字段名相反、B5 的 `altAfClean` 只可用于展示、B4 的 `funderRatio` 与
+  B2 的 `fundedRatio` 拼写不同）。尽调报告指南的维度顺序落成 `QueryProfile`：一次定主体，按
+  工商 → 经营风险 → 法律诉讼的顺序查完 11 个维度，单个维度失败记进 `failures` 而不丢其它维度。
+- **上游文档写明、但容易被读错的三处结构**都在这一轮修掉了：`code=3000000`（暂时没有找到相关数据）
+  属于"上游说没有"而不是故障；D2（严重违法）的数据在 `data.SERILLEGAL` 而不是 `data.apiData`；
+  一个维度单次最多返回 5 条且分页参数无效，所以 `upstream_total > record_count` 时置
+  `records_truncated`——判断"有没有风险"看总数，不看记录条数。
+- **入口**：`unimap-cli company dimensions` 与 `unimap-cli company query --company|--entid --dimension`；
+  HTTP `POST /api/v2/company/query`；技能 `query_company`（只在配好凭据时注册）。
+  配置项 `fengniao.*` 进了三份随仓库发布的配置：样例里主槽位走 `${FENGNIAO_API_KEY}`、另给一个
+  备用槽位示例，备用槽位只在主槽位被拒或额度耗尽时才会被动用。
+- **真机验证**（本机配置 + 真实 Key，只记结构与判定）：11 个维度的尽调方案一次跑通，逐维度
+  `B1 ok/B2 ok/B3 5 条/B4 5 条（上游总数 36，标出截断）/B5 5 条（总数 34）/D1 D2 D11 C2 C3 C4 empty`；
+  简称"腾讯"命中 5 家时按预期返回 `ambiguous` 而不是随便挑一家。
+
+### 爱企查页面解析：`internal/aiqicha` + `fetch_company_page`
+
+- **只读页面自带的数据**：公司详情页把结构化字段内嵌在 `window.pageData.result` 里（企业全称、
+  统一社会信用代码、注册号、法定代表人、注册资本、成立日期、经营状态、注册地址、经营范围、
+  行业四级分类、电话邮箱官网、企业简介、疑似最终受益人、页面刷新时间）。解析用括号配平切 JSON，
+  不用正则截断——JSON 字符串里合法地出现 `}` 和 `{` 时截断会切出非法 JSON。
+- **只接受公司详情页**：`ValidateCompanyURL` 限定 `aiqicha.baidu.com` 的 `/company_detail_<pid>`。
+  实测搜索接口 `/s?q=` 在 headless 下必然触发百度安全验证（滑块），所以它不在支持范围内，
+  命中验证页时给出"改用详情页地址"的结论而不是一句"解析失败"。
+- **边界写进契约**：股东、主要人员、对外投资、变更记录在页签后面，只有点击才发 XHR，
+  `--dump-dom` 拿不到。技能描述与返回 schema 都写明这一点，否则模型会把"没有这个字段"读成
+  "这家公司没有股东"。详情页这批字段是公开数据（实测匿名 profile 也能取到，返回里的
+  `logged_in: false` 只是说明这次渲染没带登录态）。
+- **入口**：`unimap-cli company page --url <详情页>`；技能 `fetch_company_page`
+  （只在 `browser.enabled` 且 profile 目录可用时注册）。浏览器抓取因此从"通用 URL 取回器"
+  收窄成按用途暴露的入口。
+- **真机验证**：对真实详情页抓取并解析成功（305KB DOM，两次尝试共 36.5 秒，见下条），
+  取回的名称、信用代码、法定代表人、经营范围与页面一致。
+
+### 浏览器抓取的回退路径
+
+- 页面里挂着永不结束的请求时，`--virtual-time-budget` 会让 Chrome 停在原地等它——实测爱企查
+  公司详情页就是如此，带预算的那次永远不返回。现在第一次超时后自动退回**不带虚拟时间**的抓取
+  （load 之后直接输出 DOM，服务端已渲染的内容仍在里面），并用 `budget_skipped` 标出这次没等预算，
+  而不是把"页面里有长连接"报成"抓取失败"。
+- 两次尝试各自拿一份预算：带虚拟时间的那次是"虚拟时间 + 20 秒启停余量"，否则一次卡住就会吃光
+  整条链路的时间，退回的第二次永远没机会跑（开发中先踩到了这个，才有这条）。
+- 实测退出码 21 是 profile 目录被另一个浏览器实例占用，这类失败重试也白搭，所以只跑一次并把
+  这个码翻译成能照着做的说明。
 ## [2026-09-19] 浏览器抓取：渲染后 DOM（分支 `fix/20260918-trustworthy-query`）
 
 登录态驱动的那条通道在 v2 里落成 `internal/browser` 与 `unimap-cli browser`：把"数据在登录态

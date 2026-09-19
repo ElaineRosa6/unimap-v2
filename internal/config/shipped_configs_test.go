@@ -31,6 +31,7 @@ func TestShippedConfigsExpressOptionalComponents(t *testing.T) {
 	assert.False(t, cleanCfg.ICP.Enabled, "clean config must not enable ICP")
 	assert.Equal(t, "web", cleanCfg.ICP.DefaultType)
 	assert.False(t, cleanCfg.PDTools.Subfinder.Enabled, "clean config must not enable PD tools")
+	assert.False(t, cleanCfg.Fengniao.Enabled, "clean config must not enable company query")
 
 	example := NewManager(filepath.Join("..", "..", "configs", "config.yaml.example"))
 	require.NoError(t, example.Load())
@@ -39,6 +40,12 @@ func TestShippedConfigsExpressOptionalComponents(t *testing.T) {
 	assert.NotEmpty(t, exampleCfg.ICP.DefaultType)
 	assert.True(t, exampleCfg.PDTools.Subfinder.Enabled)
 	assert.NotEmpty(t, exampleCfg.PDTools.Subfinder.BinaryPath)
+	// 风鸟：样例要能直接表达"主槽位走环境变量、备用槽位可再加一把"，用户照样例
+	// 改就能开通企业查询，不必去翻源码找键名。
+	assert.True(t, exampleCfg.Fengniao.Enabled, "example config must show how to enable company query")
+	assert.NotEmpty(t, exampleCfg.Fengniao.BaseURL)
+	assert.NotEmpty(t, exampleCfg.Fengniao.APIKey)
+	assert.NotEmpty(t, exampleCfg.Fengniao.Credentials, "example config must show the backup credential slot")
 }
 
 // 参考包里的明文凭据要作为备用槽位留在样例配置里：它排在 api_key 之后，只有

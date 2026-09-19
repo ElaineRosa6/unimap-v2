@@ -12,6 +12,7 @@ import (
 	"github.com/ElaineRosa6/unimap-v2/internal/auth"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/executor"
+	"github.com/ElaineRosa6/unimap-v2/internal/fengniao"
 	"github.com/ElaineRosa6/unimap-v2/internal/icp"
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
 	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
@@ -44,6 +45,7 @@ type Handler struct {
 	serverInfo     ServerInfo
 	pdTools        *pdtools.Manager
 	icpClient      *icp.Client
+	fengniaoClient *fengniao.Client
 	reachProber    *reachability.Prober
 	apiAuth        *auth.AuthMiddleware
 	registry       *engine.EngineRegistry
@@ -85,6 +87,11 @@ func (h *Handler) SetPDTools(mgr *pdtools.Manager) {
 // SetICPClient 设置 ICP 查询客户端
 func (h *Handler) SetICPClient(client *icp.Client) {
 	h.icpClient = client
+}
+
+// SetFengniaoClient 设置企业查询（风鸟上游）客户端。
+func (h *Handler) SetFengniaoClient(client *fengniao.Client) {
+	h.fengniaoClient = client
 }
 
 // SetReachabilityProber 替换可达性探测器，主要给测试注入假传输层用。
@@ -135,6 +142,9 @@ func (h *Handler) RegisterRoutes(r *mux.Router, apiAuth *auth.AuthMiddleware) {
 
 	// ICP 备案查询
 	executeAPI.HandleFunc("/icp/query", h.handleICPQuery).Methods("POST")
+
+	// 企业工商与风险查询（风鸟上游）
+	executeAPI.HandleFunc("/company/query", h.handleCompanyQuery).Methods("POST")
 
 	// 域名可达性验证（参考包 Mode 9.3–9.5）：不需要凭据，也不查任何引擎
 	executeAPI.HandleFunc("/reachability/check", h.handleReachabilityCheck).Methods("POST")
@@ -397,7 +407,7 @@ func (h *Handler) handleEngines(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleHealth(w http.ResponseWriter, r *http.Request) {
-	components := runtime.Components(h.icpClient, h.pdTools)
+	components := runtime.Components(h.icpClient, h.fengniaoClient, h.pdTools)
 	usable := make(map[string]bool, len(components))
 	for name, component := range components {
 		usable[name] = component.Usable()
@@ -451,6 +461,68 @@ func (h *Handler) handleICPQuery(w http.ResponseWriter, r *http.Request) {
 		// 上游不可用（未启动、验证码拦住、超时）都在这里，原样带上原因，
 		// 否则调用方只能看到"查询失败"四个字。
 		h.writeError(w, http.StatusBadGateway, "icp_query_failed", err.Error(), nil)
+		return
+	}
+
+	h.writeSuccess(w, result)
+}
+
+// handleCompanyQuery 处理企业工商与风险维度查询，与 query_company 技能走同一个
+// 客户端，两条路径的返回结构一致。ambiguous 和 no_match 是成功返回：它们要求
+// 调用方选主体，不是服务端故障。
+func (h *Handler) handleCompanyQuery(w http.ResponseWriter, r *http.Request) {
+	if h.fengniaoClient == nil || !h.fengniaoClient.IsEnabled() {
+		h.writeError(w, http.StatusServiceUnavailable, "company_query_disabled", "company query is not configured", nil)
+		return
+	}
+
+	var req struct {
+		Company   string `json:"company"`
+		EntID     string `json:"entid"`
+		Dimension string `json:"dimension"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body", nil)
+		return
+	}
+
+	dimension, err := fengniao.ParseDimension(req.Dimension)
+	if strings.TrimSpace(req.Company) == "" && strings.TrimSpace(req.EntID) == "" {
+		h.writeError(w, http.StatusBadRequest, "missing_company", "company is required: a Chinese company name, or an entid returned by an earlier call", nil)
+		return
+	}
+
+	// dimension 也可以写成尽调方案（due_diligence / 尽调）：那是一次查多个维度，
+	// 与技能走同一条路径。
+	profile, isProfile := fengniao.ParseProfile(req.Dimension)
+	if !isProfile && err != nil {
+		h.writeError(w, http.StatusBadRequest, "invalid_request", err.Error(), nil)
+		return
+	}
+
+	var result *fengniao.QueryResult
+	var queryErr error
+	if isProfile {
+		result, queryErr = h.fengniaoClient.QueryProfile(r.Context(), fengniao.ProfileRequest{
+			Keyword: req.Company, EntID: req.EntID, Profile: profile,
+		})
+	} else {
+		result, queryErr = h.fengniaoClient.Query(r.Context(), fengniao.QueryRequest{
+			Keyword: req.Company, EntID: req.EntID, Dimension: dimension,
+		})
+	}
+	err = queryErr
+	if err != nil {
+		var invalid *fengniao.InvalidInputError
+		if errors.As(err, &invalid) {
+			h.writeError(w, http.StatusBadRequest, "invalid_request", err.Error(), nil)
+			return
+		}
+		// 凭据被拒、额度用尽、上游故障都在这里，原样带上原因和判定，否则调用方
+		// 只能看到"查询失败"四个字，也无法区分该改配置还是该等上游。
+		h.writeError(w, http.StatusBadGateway, "company_query_failed", err.Error(), map[string]interface{}{
+			"outcome": string(fengniao.OutcomeOf(err)),
+		})
 		return
 	}
 

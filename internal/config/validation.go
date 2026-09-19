@@ -107,6 +107,14 @@ func (m *Manager) validate(config *Config) error {
 		}
 	}
 
+	if config.Fengniao.Enabled {
+		// 与空间搜索引擎同一条规则：有凭据列表时 api_key 可以为空，两者都没有
+		// 才是配置残缺。base_url 留空会用内置的生产地址，不算残缺。
+		if strings.TrimSpace(config.Fengniao.APIKey) == "" && !hasListedCredential(config.Fengniao.Credentials) {
+			return fmt.Errorf("fengniao enabled but api_key not set")
+		}
+	}
+
 	return nil
 }
 
@@ -133,6 +141,7 @@ func validateCredentialLists(config *Config) error {
 		{"hunter", config.Engines.Hunter.Credentials},
 		{"fofa", config.Engines.Fofa.Credentials},
 		{"shodan", config.Engines.Shodan.Credentials},
+		{"fengniao", config.Fengniao.Credentials},
 	}
 	for _, entry := range engines {
 		// legacy 槽位是旧接口约定的位置；列表里再出现同一个 id，会让"这个槽位

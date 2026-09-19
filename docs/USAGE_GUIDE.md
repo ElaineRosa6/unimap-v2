@@ -147,8 +147,55 @@ unimap-cli browser capture --url "https://example.com/company/xxx" --out page.ht
 时间预算（`browser.virtual_time_budget_ms`）跑完"，需要交互才出数据的页面抓不到。DOM 超过
 `browser.max_output_bytes` 时报错而不是截断，截断的 HTML 解析出来是错的。
 
-`capture` 只走 CLI，没有 HTTP 接口：它能把宿主机上任意 URL 经登录态取回来，这种能力应该按具体
-用途（例如爱企查公司页）暴露成参数明确的接口，而不是做成一个通用的 URL 取回器。
+`capture` 没有 HTTP 接口，只有 CLI：它能把宿主机上任意 URL 经登录态取回来。按用途暴露的入口是
+下面两个（`fetch_company_page` 技能与 `unimap-cli company page`，只接受爱企查公司详情页），
+不是一个通用的 URL 取回器。
+
+### 爱企查公司详情页
+
+```bash
+# 只接受 /company_detail_<pid>：搜索页在 headless 下必然撞上百度安全验证
+unimap-cli company page --url "https://aiqicha.baidu.com/company_detail_66737550276977"
+unimap-cli company page --url "https://aiqicha.baidu.com/company_detail_66737550276977" --format summary
+```
+
+它复用上面那条浏览器通道，读回页面自带的 `window.pageData.result`：企业全称、统一社会信用代码、
+注册号、法定代表人、注册资本、成立日期、经营状态、注册地址、经营范围、行业四级分类、电话邮箱官网、
+企业简介、疑似最终受益人、页面刷新时间。页签后面的股东、主要人员、对外投资、变更记录要点击才加载，
+这个入口拿不到；返回里字段为空只说明页面没显示这一项（页面用 `-` 占位），不代表现实里没有。
+详情页的这批字段是公开数据，匿名也能看到，所以 `logged_in: false` 只是说明这次渲染没带登录态。
+技能名是 `fetch_company_page`，没配 `browser.enabled` 或 profile 目录不可用时它不注册。
+
+### 企业查询（风鸟）
+
+企业工商与风险数据走风鸟（Riskbird）的接口，只认中文企业名：先模糊搜索定主体，之后所有维度都用
+同一个 `entid` 查。
+
+```bash
+# 列出可查维度（版本号、中文名、字段要点、逐维度怪癖）与尽调方案
+unimap-cli company dimensions
+
+# 用工商全称查基本信息——只有全称才可能自动定主体
+unimap-cli company query --company "腾讯云计算（北京）有限责任公司" --dimension B1
+
+# 简称命中多家时返回候选；确认后用 entid 继续，不要按简称猜
+unimap-cli company query --company "腾讯" --dimension B2
+unimap-cli company query --entid "757HLcSHedY" --dimension B2
+
+# 维度也可以写中文名或上游关键词表的说法
+unimap-cli company query --company "腾讯云计算（北京）有限责任公司" --dimension 股东
+
+# 尽调：一次定主体、按顺序查完 11 个维度
+unimap-cli company query --company "腾讯云计算（北京）有限责任公司" --dimension 尽调 --format summary
+```
+
+HTTP 与技能是同一份客户端：`POST /api/v2/company/query`（见 [API.md](API.md) 的"企业查询（风鸟）"），
+技能名 `query_company`。没配 `fengniao.api_key`（或 `fengniao.credentials`）时技能不注册、接口返回 503。
+
+判断"有没有风险"看 `upstream_total`，不要看记录条数：一个维度单次最多回 5 条、分页参数无效，
+`upstream_total` 大于 `record_count` 时 `records_truncated` 为 `true`。`outcome` 里 `empty`
+（上游答了这个维度没有记录）、`no_match`（没有一家企业匹配这个名字）和 `ambiguous`（命中多家，
+必须确认）都不是故障；凭据被拒或当日额度用尽才是错误，会带 `outcome` 回到调用方。
 
 ### 子域名发现
 

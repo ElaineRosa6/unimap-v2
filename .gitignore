@@ -81,3 +81,6 @@ funding_rate_history.jsonl
 fetch_funding.sh
 funding_recorder.sh
 target_config.yaml
+
+# 用户提供的参考资料（风鸟搜索技能包导出），只作核对依据，不入库。
+/scripts/fengniao-search-skill-latest-ac94c6f90069/

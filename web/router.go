@@ -53,6 +53,7 @@ func (r *Router) RegisterRoutes() http.Handler {
 	v2Handler := v2.NewHandler(r.server.v2QueryService, r.server)
 	v2Handler.SetPDTools(r.server.pdTools)
 	v2Handler.SetICPClient(r.server.icpClient)
+	v2Handler.SetFengniaoClient(r.server.fengniaoClient)
 	v2Handler.SetRegistry(r.server.engineRegistry)
 	v2Handler.SetCredentialManager(r.server.credentialManager)
 	v2Mux := mux.NewRouter()

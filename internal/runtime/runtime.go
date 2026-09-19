@@ -14,6 +14,7 @@ import (
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine/pool"
 	"github.com/ElaineRosa6/unimap-v2/internal/executor"
+	"github.com/ElaineRosa6/unimap-v2/internal/fengniao"
 	"github.com/ElaineRosa6/unimap-v2/internal/health"
 	"github.com/ElaineRosa6/unimap-v2/internal/icp"
 	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
@@ -208,21 +209,61 @@ func BuildBrowserCapturer(cfg *config.Config) *browser.Capturer {
 	})
 }
 
-// Components 汇总可选组件（ICP、PDTools）的本地健康快照。
+// ConfiguredFengniaoKeys 把配置里的风鸟凭据整理成有序槽位：api_key 在前，
+// credentials 依次在后——与空间搜索引擎同一套顺序解释，配置文件只有一种读法。
+// 空槽位在这里就被丢掉：留一个空 api_key 再靠 credentials 提供凭据是允许的写法。
+func ConfiguredFengniaoKeys(cfg *config.Config) []fengniao.Key {
+	if cfg == nil {
+		return nil
+	}
+	keys := make([]fengniao.Key, 0, len(cfg.Fengniao.Credentials)+1)
+	if key := strings.TrimSpace(cfg.Fengniao.APIKey); key != "" {
+		keys = append(keys, fengniao.Key{ID: credentials.LegacyCredentialID("fengniao"), APIKey: key})
+	}
+	for index, credential := range cfg.Fengniao.Credentials {
+		if strings.TrimSpace(credential.APIKey) == "" {
+			continue
+		}
+		id := strings.TrimSpace(credential.ID)
+		if id == "" {
+			id = fmt.Sprintf("fengniao#%d", index)
+		}
+		keys = append(keys, fengniao.Key{ID: id, APIKey: credential.APIKey, Account: credential.Account})
+	}
+	return keys
+}
+
+// BuildFengniaoClient 用配置装配风鸟企业查询客户端。没配置时返回的客户端
+// IsEnabled() 为 false，调用方据此跳过工具注册并返回 503，而不是注册一个
+// 必然报错的假选项。
+func BuildFengniaoClient(cfg *config.Config) *fengniao.Client {
+	if cfg == nil {
+		return fengniao.NewClient(fengniao.Config{})
+	}
+	return fengniao.NewClient(fengniao.Config{
+		Enabled: cfg.Fengniao.Enabled,
+		BaseURL: cfg.Fengniao.BaseURL,
+		Keys:    ConfiguredFengniaoKeys(cfg),
+		Timeout: time.Duration(cfg.Fengniao.Timeout) * time.Second,
+	})
+}
+
+// Components 汇总可选组件（ICP、企业查询、PDTools）的本地健康快照。
 //
-// 两个入参都允许为 nil：nil 意味着组件没有装配，Status 会如实报 error，
-// 而不是像过去那样把"对象非空"当成"可用"。这里不做任何网络调用，也不执行
-// 外部工具——健康检查必须便宜且不消耗付费额度。
-func Components(icpClient *icp.Client, pdTools *pdtools.Manager) map[string]health.Component {
+// 入参都允许为 nil：nil 意味着组件没有装配，Status 会如实报 disabled 或 error，
+// 而不是把"对象非空"当成"可用"。这里不做任何网络调用，也不执行外部工具——
+// 健康检查必须便宜且不消耗付费额度，所以配好但没探测过的组件是 unverified。
+func Components(icpClient *icp.Client, fengniaoClient *fengniao.Client, pdTools *pdtools.Manager) map[string]health.Component {
 	return map[string]health.Component{
-		"icp":     icpClient.Status(),
-		"pdtools": pdTools.Status(),
+		"icp":      icpClient.Status(),
+		"fengniao": fengniaoClient.Status(),
+		"pdtools":  pdTools.Status(),
 	}
 }
 
 // BuildSkillRegistry wires the Skill transport to the same service facade,
-// engine registry and ICP client used by the HTTP API and CLI.
-func BuildSkillRegistry(queryService *service.V2QueryService, registry *engine.EngineRegistry, icpClient *icp.Client) *skill.SkillRegistry {
+// engine registry and optional upstream clients used by the HTTP API and CLI.
+func BuildSkillRegistry(queryService *service.V2QueryService, registry *engine.EngineRegistry, icpClient *icp.Client, fengniaoClient *fengniao.Client, capturer *browser.Capturer) *skill.SkillRegistry {
 	if registry == nil {
 		registry = engine.NewEngineRegistry()
 	}
@@ -239,6 +280,14 @@ func BuildSkillRegistry(queryService *service.V2QueryService, registry *engine.E
 	// 只会让使用者在工具列表里看到一个假选项。
 	if icpClient != nil && icpClient.IsEnabled() {
 		skillRegistry.Register(skill.NewICPSkill(icpClient))
+	}
+	if fengniaoClient != nil && fengniaoClient.IsEnabled() {
+		skillRegistry.Register(skill.NewCompanySkill(fengniaoClient))
+	}
+	// 爱企查页面抓取要有可用的浏览器 profile 才有意义；没配就注册一个必然报错的
+	// 工具，只会让使用者在工具列表里看到一个假选项。
+	if capturer != nil && capturer.Status().Available {
+		skillRegistry.Register(skill.NewCompanyPageSkill(capturer))
 	}
 	return skillRegistry
 }

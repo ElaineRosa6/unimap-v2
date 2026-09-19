@@ -37,6 +37,9 @@ const (
 	// DefaultMaxOutputBytes 限制抓回来的 DOM 大小，超过就报错而不是悄悄截断，
 	// 截断的 HTML 解析出来的结果是错的。
 	DefaultMaxOutputBytes = 32 << 20
+	// virtualAttemptSlack 是"带虚拟时间"那次抓取在虚拟时间预算之外额外给的时间：
+	// 浏览器启动、退出和把 DOM 写出来都要花真实时间。
+	virtualAttemptSlack = 20 * time.Second
 )
 
 // ErrNotConfigured 表示抓取能力没有配好。调用方据此返回 503，而不是把
@@ -71,6 +74,10 @@ type Page struct {
 	ChromePath  string `json:"chrome_path"`
 	ProfileDir  string `json:"profile_dir"`
 	VirtualTime int64  `json:"virtual_time_budget_ms"`
+	// BudgetSkipped 为 true 表示这次没等虚拟时间，直接抓 load 之后的 DOM。
+	// 页面里挂着长连接时（实测爱企查公司详情页）带预算的第一次永不返回，这一趟
+	// 是正常结果的来源，不是降级失败：DOM 里已经有服务端渲染出来的内容。
+	BudgetSkipped bool `json:"budget_skipped,omitempty"`
 }
 
 // Status 说明当前能不能抓、用的是什么。
@@ -160,45 +167,98 @@ func (c *Capturer) Capture(ctx context.Context, target string) (Page, error) {
 	}
 
 	// 总预算之外再留一点给浏览器退出，否则超时后连错误信息都拿不到。
-	runCtx, cancel := context.WithTimeout(ctx, c.config.Timeout)
-	defer cancel()
+	// 两次尝试各自拿一份完整预算：先带虚拟时间（等异步渲染），再不带走一遍兜底。
+	// 页面里挂着一个永不结束的请求时，虚拟时间会停在原地等它——实测爱企查的公司
+	// 详情页就是这样，带预算的那次永远不返回（预算跑完只换来一个超时）。不带预算的
+	// 抓取在 load 之后就输出 DOM，服务端已经渲染出来的内容照样在里面，所以第一次
+	// 卡住时退回第二次，而不是把"页面里有长连接"报成"抓取失败"。
+	var lastErr error
+	for _, useVirtualTime := range []bool{true, false} {
+		// 第一次（带虚拟时间）单独设预算：页面挂着长连接时它跑满预算也不会返回，
+		// 若和第二次共用整条链路的时间，退回的那次就永远没机会跑。
+		budget := c.config.Timeout
+		if useVirtualTime {
+			budget = virtualAttemptBudget(c.config.VirtualTimeBudget, c.config.Timeout)
+		}
+		runCtx, cancel := context.WithTimeout(ctx, budget)
+		started := time.Now()
+		stdout, runErr := c.runner.Run(runCtx, status.ChromePath, c.args(target, useVirtualTime))
+		duration := time.Since(started)
+		cancel()
 
-	started := time.Now()
-	stdout, err := c.runner.Run(runCtx, status.ChromePath, c.args(target))
-	duration := time.Since(started)
-	if err != nil {
-		return Page{}, err
-	}
-	if len(bytes.TrimSpace(stdout)) == 0 {
-		return Page{}, errors.New("浏览器没有输出任何 DOM：检查那个 profile 目录是否真的登录过目标站点")
-	}
-	if int64(len(stdout)) > c.config.MaxOutputBytes {
-		return Page{}, fmt.Errorf("DOM 有 %d 字节，超过上限 %d：调大 browser.max_output_bytes 或换一个页面", len(stdout), c.config.MaxOutputBytes)
-	}
+		if runErr != nil {
+			lastErr = describeBrowserFailure(runErr)
+			// 只在"带虚拟时间卡住"时退回，而且调用方自己的预算已经用光时不再试：
+			// 那时第二次也只会立刻超时。
+			if useVirtualTime && isBudgetStall(runErr) && ctx.Err() == nil {
+				continue
+			}
+			return Page{}, lastErr
+		}
+		if len(bytes.TrimSpace(stdout)) == 0 {
+			return Page{}, errors.New("浏览器没有输出任何 DOM：检查那个 profile 目录是否真的登录过目标站点")
+		}
+		if int64(len(stdout)) > c.config.MaxOutputBytes {
+			return Page{}, fmt.Errorf("DOM 有 %d 字节，超过上限 %d：调大 browser.max_output_bytes 或换一个页面", len(stdout), c.config.MaxOutputBytes)
+		}
 
-	return Page{
-		URL:         target,
-		Bytes:       len(stdout),
-		DurationMS:  duration.Milliseconds(),
-		HTML:        string(stdout),
-		ChromePath:  status.ChromePath,
-		ProfileDir:  status.ProfileDir,
-		VirtualTime: c.config.VirtualTimeBudget.Milliseconds(),
-	}, nil
+		page := Page{
+			URL:        target,
+			Bytes:      len(stdout),
+			DurationMS: duration.Milliseconds(),
+			HTML:       string(stdout),
+			ChromePath: status.ChromePath,
+			ProfileDir: status.ProfileDir,
+		}
+		if useVirtualTime {
+			page.VirtualTime = c.config.VirtualTimeBudget.Milliseconds()
+		} else {
+			page.BudgetSkipped = true
+		}
+		return page, nil
+	}
+	return Page{}, lastErr
 }
 
 // args 拼出抓取用的命令行。顺序固定，便于日志与测试比对。
-func (c *Capturer) args(target string) []string {
-	return []string{
+// useVirtualTime 为 false 时不带 --virtual-time-budget：这是页面卡住之后的兜底路线。
+func (c *Capturer) args(target string, useVirtualTime bool) []string {
+	args := []string{
 		"--headless=new",
 		"--disable-gpu",
 		"--no-first-run",
 		"--no-default-browser-check",
 		"--user-data-dir=" + c.config.ProfileDir,
-		fmt.Sprintf("--virtual-time-budget=%d", c.config.VirtualTimeBudget.Milliseconds()),
-		"--dump-dom",
-		target,
 	}
+	if useVirtualTime {
+		args = append(args, fmt.Sprintf("--virtual-time-budget=%d", c.config.VirtualTimeBudget.Milliseconds()))
+	}
+	return append(args, "--dump-dom", target)
+}
+
+// isBudgetStall 判断这次失败是不是"带虚拟时间那次卡住了"：只有这一种失败值得
+// 退回不带预算的抓取，其它失败（参数错、profile 被占用、浏览器缺失）重试也白搭。
+func isBudgetStall(err error) bool {
+	return errors.Is(err, context.DeadlineExceeded)
+}
+
+// virtualAttemptBudget 给带虚拟时间的那次抓取算预算：虚拟时间预算加上浏览器启停的
+// 余量，但不超过整条链路的总预算。
+func virtualAttemptBudget(virtualTime, total time.Duration) time.Duration {
+	if budget := virtualTime + virtualAttemptSlack; budget < total {
+		return budget
+	}
+	return total
+}
+
+// describeBrowserFailure 把浏览器进程的退出码翻译成能照着做的说明。退出码 21
+// 的说明来自实测：同一个 profile 目录被另一个浏览器实例占用时，抓取就是这个码。
+func describeBrowserFailure(err error) error {
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 21 {
+		return err
+	}
+	return fmt.Errorf("%w（退出码 21：浏览器拿不到 browser.profile_dir 的独占使用权。实测同一目录正被另一个浏览器实例使用时就是这个码——先关掉那个浏览器，或把 profile 目录复制一份再指向副本）", err)
 }
 
 // checkProfileDir 要求 profile 目录存在。它不存在时 Chrome 会新建一个空 profile，

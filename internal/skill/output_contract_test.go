@@ -84,6 +84,7 @@ func TestEverySkillPublishesAReadableOutputSchema(t *testing.T) {
 		"check_quota":     skill.NewQuotaSkill(&quotaSpy{}, registryWithFofa()),
 		"get_engine_info": skill.NewEngineSkill(registryWithFofa()),
 		"query_icp":       skill.NewICPSkill(&icpSearcherSpy{result: newSearchResult()}),
+		"query_company":   skill.NewCompanySkill(&companyQuerierSpy{result: newCompanyResult()}),
 	}
 
 	for name, target := range skills {
@@ -148,6 +149,18 @@ func TestDeclaredOutputContractMatchesExecutionResult(t *testing.T) {
 			params:   map[string]interface{}{"search": "example.com"},
 			wantKeys: []string{"search", "page", "page_size", "total", "groups"},
 		},
+		{
+			name:     "query_company",
+			target:   skill.NewCompanySkill(&companyQuerierSpy{result: newCompanyResult()}),
+			params:   map[string]interface{}{"company": "腾讯云计算（北京）有限责任公司", "dimension": "B1"},
+			wantKeys: []string{"outcome", "dimension", "dimension_label", "group", "entid", "company_name", "records", "record_count", "upstream_total", "key_id"},
+		},
+		{
+			name:     "fetch_company_page",
+			target:   skill.NewCompanyPageSkill(newCompanyPageCapturerSpy()),
+			params:   map[string]interface{}{"url": "https://aiqicha.baidu.com/company_detail_66737550276977"},
+			wantKeys: []string{"source_url", "pid", "name", "unified_code", "legal_person", "status", "scope", "logged_in"},
+		},
 	}
 
 	for _, tc := range cases {
@@ -177,6 +190,10 @@ func TestRequiredOutputKeysHoldForEveryReturnShape(t *testing.T) {
 		{"check_quota all", skill.NewQuotaSkill(&quotaSpy{}, registryWithFofa()), map[string]interface{}{}},
 		{"query_icp", skill.NewICPSkill(&icpSearcherSpy{result: newSearchResult()}), map[string]interface{}{"search": "example.com"}},
 		{"query_assets", skill.NewQuerySkill(&queryServiceSpy{}, &quotaSpy{}), map[string]interface{}{"queries": map[string]interface{}{"fofa": "title=login"}}},
+		{"query_company", skill.NewCompanySkill(&companyQuerierSpy{result: newCompanyResult()}), map[string]interface{}{"company": "腾讯云计算（北京）有限责任公司", "dimension": "B1"}},
+		{"query_company ambiguous", skill.NewCompanySkill(&companyQuerierSpy{result: newAmbiguousCompanyResult()}), map[string]interface{}{"company": "腾讯", "dimension": "B1"}},
+		{"query_company due_diligence", skill.NewCompanySkill(&companyQuerierSpy{profileResult: newDueDiligenceCompanyResult()}), map[string]interface{}{"company": "腾讯云计算（北京）有限责任公司", "dimension": "尽调"}},
+		{"fetch_company_page", skill.NewCompanyPageSkill(newCompanyPageCapturerSpy()), map[string]interface{}{"url": "https://aiqicha.baidu.com/company_detail_66737550276977"}},
 	}
 
 	for _, shape := range shapes {
@@ -224,6 +241,11 @@ func TestDeclaredOutputSchemaValidatesRealResults(t *testing.T) {
 		{"get_engine_info single", skill.NewEngineSkill(registryWithFofa()), map[string]interface{}{"engine": "fofa"}},
 		{"get_engine_info all", skill.NewEngineSkill(registryWithFofa()), map[string]interface{}{}},
 		{"query_icp", skill.NewICPSkill(&icpSearcherSpy{result: newSearchResult()}), map[string]interface{}{"search": "example.com"}},
+		{"query_company", skill.NewCompanySkill(&companyQuerierSpy{result: newCompanyResult()}), map[string]interface{}{"company": "腾讯云计算（北京）有限责任公司", "dimension": "B1"}},
+		{"query_company ambiguous", skill.NewCompanySkill(&companyQuerierSpy{result: newAmbiguousCompanyResult()}), map[string]interface{}{"company": "腾讯", "dimension": "B1"}},
+		{"query_company empty", skill.NewCompanySkill(&companyQuerierSpy{result: newEmptyCompanyResult()}), map[string]interface{}{"entid": "757HLcSHedY", "dimension": "B2"}},
+		{"query_company due_diligence plan", skill.NewCompanySkill(&companyQuerierSpy{profileResult: newDueDiligenceCompanyResult()}), map[string]interface{}{"company": "腾讯云计算（北京）有限责任公司", "dimension": "due_diligence"}},
+		{"fetch_company_page", skill.NewCompanyPageSkill(newCompanyPageCapturerSpy()), map[string]interface{}{"url": "https://aiqicha.baidu.com/company_detail_66737550276977"}},
 	}
 
 	for _, shape := range shapes {

@@ -35,6 +35,10 @@ func (m *Manager) resolveEnv(config *Config) {
 	config.ICP.BaseURL = m.ResolveEnv(config.ICP.BaseURL)
 	config.ICP.APIKey = m.ResolveEnv(config.ICP.APIKey)
 
+	config.Fengniao.BaseURL = m.ResolveEnv(config.Fengniao.BaseURL)
+	config.Fengniao.APIKey = m.ResolveEnv(config.Fengniao.APIKey)
+	m.resolveCredentialEnv(config.Fengniao.Credentials)
+
 	config.Web.Auth.APIKeyStore = m.ResolveEnv(config.Web.Auth.APIKeyStore)
 	config.Web.Auth.CredentialStore = m.ResolveEnv(config.Web.Auth.CredentialStore)
 	config.Web.Auth.CredentialKeyFile = m.ResolveEnv(config.Web.Auth.CredentialKeyFile)

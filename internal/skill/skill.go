@@ -744,6 +744,24 @@ func ErrICPQueryFailed(err error) error {
 	}
 }
 
+// ErrCompanyQueryFailed 包装企业查询上游的失败原因，保留上游原文（凭据被拒、
+// 额度用尽、维度参数错、超时都会走到这里）。
+func ErrCompanyQueryFailed(err error) error {
+	return &SkillError{
+		Code:    "COMPANY_QUERY_FAILED",
+		Message: "company query failed: " + err.Error(),
+	}
+}
+
+// ErrCompanyPageFailed 包装爱企查页面抓取的失败原因，保留原文（没有可用浏览器
+// profile、安全验证页、页面结构变了都会走到这里）。
+func ErrCompanyPageFailed(err error) error {
+	return &SkillError{
+		Code:    "COMPANY_PAGE_FAILED",
+		Message: "company page fetch failed: " + err.Error(),
+	}
+}
+
 func ErrQuotaExceeded(reason string) error {
 	return &SkillError{
 		Code:    "QUOTA_EXCEEDED",

@@ -102,6 +102,18 @@ type Config struct {
 		MinIntervalMS int `yaml:"min_interval_ms"`
 	} `yaml:"icp"`
 
+	// Fengniao 是风鸟（Riskbird）企业查询接口的配置。凭据走 URL 参数 apikey，
+	// 额度按账号计算：同一账号的多把 Key 共用一份日额度。
+	Fengniao struct {
+		Enabled bool   `yaml:"enabled"`
+		BaseURL string `yaml:"base_url"` // 生产地址 https://m.riskbird.com/prod-qbb-api
+		APIKey  string `yaml:"api_key"`
+		Timeout int    `yaml:"timeout"` // 秒
+		// Credentials 是备用凭据槽位，语义与空间搜索引擎一致：按书写顺序排在
+		// api_key 之后，只有前一把被上游拒绝（apikey 不合法）或额度耗尽时才轮到。
+		Credentials []Credential `yaml:"credentials"`
+	} `yaml:"fengniao"`
+
 	// ProjectDiscovery 工具配置
 	PDTools struct {
 		Subfinder struct {
