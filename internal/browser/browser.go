@@ -135,7 +135,8 @@ func (c *Capturer) Status() Status {
 		return Status{Reason: err.Error()}
 	}
 	if err := checkProfileDir(c.config.ProfileDir); err != nil {
-		return Status{ChromePath: chromePath, Reason: err.Error()}
+		// 把配置里那个目录也回显出来：拒绝时最需要看清的就是"用错了哪个目录"。
+		return Status{ChromePath: chromePath, ProfileDir: c.config.ProfileDir, Reason: err.Error()}
 	}
 	return Status{Available: true, ChromePath: chromePath, ProfileDir: c.config.ProfileDir}
 }
