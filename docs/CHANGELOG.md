@@ -47,6 +47,12 @@ A/B/C 改动提交在分支 `fix/20260918-trustworthy-query` 上（基于 `stabi
   `internal/processor/confidence_test.go`（档位与阈值）、
   `internal/runtime/credentials_test.go`（回退装配与“同一条通道不重复包装”）、
   `internal/config/shipped_configs_test.go`（样例配置带备用槽位）。
+- **CI lint 步恢复可运行**：上一轮把 `go.mod` 提到 `go1.25.13` 后，`golangci-lint-action@v6`
+  默认下载的 v1.64.8 预编译包由 go1.24 构建，加载配置时就以
+  `the Go language version (go1.24) used to build golangci-lint is lower than the targeted Go
+  version (1.25.13)` 退出（exit 3）。它一直被 `continue-on-error: true` 掩盖，lint 已经连续若干轮
+  什么也没检查。改为 `version: v1.64.8` + `install-mode: goinstall`，用本次 setup-go 的 Go 从源码
+  构建，lint 重新真正执行；命中仍不阻塞合并（仓库保留 `continue-on-error`）。
 - 说明：本轮没有真实凭据，引擎侧全部在假上游（httptest）上验证；参考包的明文日卡已经过期，
   所以“备用 Key 被真正选中”这件事没有被真实上游验证过。
 

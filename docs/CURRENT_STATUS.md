@@ -60,7 +60,9 @@
   在这两个系统上以二进制或容器形式启动过服务；本机只做了交叉编译。
 - `golangci-lint`：28 条命中未清理（CI 里是 `continue-on-error`）。26 条在既有文件里，2 条是本分支新增的
   `internal/credentials/store_test.go:105` 与 `:124` 的 `govet` shadow；另有 3 条 `gofmt` 命中是 Windows
-  工作区 CRLF 造成的误报（干净 LF 检出上 `gofmt -l .` 为空）。本机版本 v1.64.8，CI 用 latest。
+  工作区 CRLF 造成的误报（干净 LF 检出上 `gofmt -l .` 为空）。本机版本 v1.64.8；CI 已改为固定
+  v1.64.8 + `install-mode: goinstall` —— 默认下载的预编译包由 go1.24 构建，加载 go1.25.13 的模块会直接
+  退出，加上 `continue-on-error` 就是连续若干轮空转（见 [CHANGELOG.md](CHANGELOG.md) 2026-09-19 条目）。
 - 验证深度：`mode` 的 quick/full/deep 与验证深度仍然无关，本分支只删掉了一个无人读取的字段；做成真实的
   分级验证是一次行为变更（active 模式会失去 `service`/`version`/`banner`），需要单独一轮。`CrossVerify`
   同样没有消费者，本分支未处理。

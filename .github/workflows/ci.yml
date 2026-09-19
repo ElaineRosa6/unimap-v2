@@ -116,7 +116,14 @@ jobs:
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v6
         with:
-          version: latest
+          # v1 线最后一个版本；固定版本是为了让下面的 install-mode 缓存键稳定。
+          version: v1.64.8
+          # 用本次 setup-go 的 Go 版本从源码构建 golangci-lint。默认的 binary 模式
+          # 下载官方预编译包（v1.64.8 由 go1.24 构建），它无法加载 go.mod 声明
+          # go1.25.13 的模块，会以 "the Go language version used to build
+          # golangci-lint is lower than the targeted Go version" 直接退出 —— 加上
+          # continue-on-error，这一步会变成"每次都失败但没人知道"的空转。
+          install-mode: goinstall
           args: --timeout=5m
         continue-on-error: true
 
