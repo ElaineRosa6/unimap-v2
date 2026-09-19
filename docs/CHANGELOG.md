@@ -8,6 +8,30 @@ A/B/C 改动提交在分支 `fix/20260918-trustworthy-query` 上（基于 `stabi
 
 ---
 
+## [2026-09-19] Mode 9.3 可达性验证（分支 `fix/20260918-trustworthy-query`）
+
+参考包 infogather 的 Mode 9（DNS 子域名验证与可达性确认）在 v2 里落地为 `internal/reachability`、
+一条接口和一个技能。参考包用已登录的 Chrome 逐个导航，是因为那套环境里没有可用的 HTTP 客户端；
+v2 直接走 DNS + HTTP(S)，不需要浏览器也不需要登录态，还能拿到浏览器层看不到的证据：状态码、
+`Server`、TLS 校验结果和 PTR 反查。
+
+- **`internal/reachability`**：`Check` 探单个域名、`CheckAll` 探一批（上限 200，单域名 10 秒，并发 8）。
+  分级 `invalid`/`unresolved`/`unreachable`/`responding_error`/`public`；页面类型
+  `normal`/`login`/`admin`/`api_doc`/`not_found`/`error`/`forbidden`/`unknown`；重点标签
+  `test_env`/`object_storage`/`sso`/`sensitive_business`/`independent_segment`。
+  每个判定都带命中的原文；拿不到的字段留空或缺席，不填推测值。
+- **TLS**：证书校验失败时用跳过校验的传输层重试一次，页面照常取回，同时保留 `tls_verified: false`
+  与 `tls_error` 原文——两个事实一起报，不把证书问题藏起来。
+- **批内基线**：`independent_segment` 只在本批次内判定（多数域名落在同一个 /24 才构成基线），不查
+  外部 IP 归属数据；单域名探测永远不会打这个标签。
+- **接口**：`POST /api/v2/reachability/check`（`api:execute`），请求体 `{domains}`，返回
+  `{checked, counts, priority, results}`；空列表或超过 200 个返回 400。
+- **技能**：`check_reachability`，与接口共用同一个探测器和同一个 `BuildReport`，两条路径的响应
+  结构因此一致。它不依赖任何凭据和引擎，所以没有开关：永远出现在工具列表里。
+- 测试：`internal/reachability` 覆盖分级矩阵、页面类型判定、https→http 回退、证书失败重试
+  （真实 `httptest` TLS 服务）、批内独立段判定与"`device` 不是 `dev`"的反例；`web/api/v2` 与
+  `internal/skill` 各有用例覆盖越限拦截、报告结构和 schema 与行为一致。
+
 ## [2026-09-19] 空间搜索引擎只保留 API 通道（分支 `fix/20260918-trustworthy-query`）
 
 五家空间搜索引擎（FOFA/Hunter/ZoomEye/Quake/Shodan）现在只有官方 API Key 一条通道；Cookie/浏览器

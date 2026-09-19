@@ -16,6 +16,7 @@ import (
 	"github.com/ElaineRosa6/unimap-v2/internal/model"
 	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
 	"github.com/ElaineRosa6/unimap-v2/internal/processor"
+	"github.com/ElaineRosa6/unimap-v2/internal/reachability"
 	"github.com/ElaineRosa6/unimap-v2/internal/runtime"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
 	"github.com/ElaineRosa6/unimap-v2/internal/verifier"
@@ -43,6 +44,7 @@ type Handler struct {
 	serverInfo     ServerInfo
 	pdTools        *pdtools.Manager
 	icpClient      *icp.Client
+	reachProber    *reachability.Prober
 	apiAuth        *auth.AuthMiddleware
 	registry       *engine.EngineRegistry
 	verifier       assetVerifier
@@ -55,6 +57,7 @@ func NewHandler(v2QueryService *service.V2QueryService, serverInfo ServerInfo) *
 		v2QueryService: v2QueryService,
 		serverInfo:     serverInfo,
 		verifier:       verifier.NewPortVerifier(),
+		reachProber:    reachability.NewProber(),
 		asyncQueries:   service.NewAsyncQueryManager(v2QueryService),
 	}
 }
@@ -82,6 +85,13 @@ func (h *Handler) SetPDTools(mgr *pdtools.Manager) {
 // SetICPClient 设置 ICP 查询客户端
 func (h *Handler) SetICPClient(client *icp.Client) {
 	h.icpClient = client
+}
+
+// SetReachabilityProber 替换可达性探测器，主要给测试注入假传输层用。
+func (h *Handler) SetReachabilityProber(prober *reachability.Prober) {
+	if prober != nil {
+		h.reachProber = prober
+	}
 }
 
 func (h *Handler) RegisterRoutes(r *mux.Router, apiAuth *auth.AuthMiddleware) {
@@ -125,6 +135,9 @@ func (h *Handler) RegisterRoutes(r *mux.Router, apiAuth *auth.AuthMiddleware) {
 
 	// ICP 备案查询
 	executeAPI.HandleFunc("/icp/query", h.handleICPQuery).Methods("POST")
+
+	// 域名可达性验证（参考包 Mode 9.3–9.5）：不需要凭据，也不查任何引擎
+	executeAPI.HandleFunc("/reachability/check", h.handleReachabilityCheck).Methods("POST")
 
 	// ProjectDiscovery 工具
 	executeAPI.HandleFunc("/pdtools/subfinder", h.handleSubfinder).Methods("POST")
@@ -442,6 +455,40 @@ func (h *Handler) handleICPQuery(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.writeSuccess(w, result)
+}
+
+// handleReachabilityCheck 处理域名可达性验证（参考包 Mode 9.3–9.5）：DNS 解析、
+// HTTP(S) 可达、页面类型和重点标签。它和 check_reachability 技能共用同一个探测器
+// 与汇总函数，两条路径的响应结构因此一致。这里不发引擎查询、不用任何凭据。
+func (h *Handler) handleReachabilityCheck(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Domains []string `json:"domains"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body", nil)
+		return
+	}
+
+	domains := make([]string, 0, len(req.Domains))
+	for _, domain := range req.Domains {
+		if trimmed := strings.TrimSpace(domain); trimmed != "" {
+			domains = append(domains, trimmed)
+		}
+	}
+	if len(domains) == 0 {
+		h.writeError(w, http.StatusBadRequest, "missing_domains", "domains is required: a non-empty list of domains or URLs", nil)
+		return
+	}
+	if len(domains) > reachability.MaxDomains {
+		h.writeError(w, http.StatusBadRequest, "too_many_domains", reachability.TooManyDomainsMessage(), nil)
+		return
+	}
+
+	prober := h.reachProber
+	if prober == nil {
+		prober = reachability.NewProber()
+	}
+	h.writeSuccess(w, reachability.BuildReport(prober.CheckAll(r.Context(), domains)))
 }
 
 // handleSubfinder 处理子域名发现请求

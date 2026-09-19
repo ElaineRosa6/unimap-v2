@@ -326,6 +326,66 @@ engines:
 
 成功空页同样落在 `empty_unverified`，不代表枚举结束；上游报告的总数保留在 `total`，不要当成 0 条。
 
+### 域名可达性验证
+
+| 方法 | 路径 | 权限 |
+|---|---|---|
+| POST | `/api/v2/reachability/check` | `api:execute` |
+
+对应参考包 infogather 的 Mode 9（DNS 子域名验证与可达性确认），也就是 9.3 的域名验证、
+9.4 的分级与 9.5 的重点标签：把一份候选域名清单变成"解析到了什么、HTTP 通不通、页面是
+什么、值不值得先看"的可核对证据。它不需要凭据、不查任何引擎、不消耗额度，直接走
+DNS + HTTP(S)，因此能拿到浏览器层看不到的证据：状态码、`Server`、TLS 校验结果和 PTR 反查。
+
+```json
+{
+  "domains": ["vpn.example.com", "https://admin.example.com/portal"]
+}
+```
+
+`domains` 必填，单次上限 200，空白项会被丢弃；去重由调用方负责，因为每一条都是一次真实的
+DNS 查询加一次真实的 HTTP 请求。裸域名先试 HTTPS、失败再试 HTTP；写了协议就只试写的那个。
+每个域名的总预算是 10 秒，并发 8，请求带固定 User-Agent 表明来源，全程不做任何登录。
+
+响应形如 `{checked, counts, priority, results}`：`counts` 五个分级都会出现（值为 0 也写出，
+缺一个键和"这一档是零"是两回事），`priority` 是带重点标签或独立 IP 段的域名（按输入顺序），
+`results` 与输入等长且同序。
+
+| `grade` | 判定 |
+|---|---|
+| `invalid` | 输入既不是域名也不是 URL，这次没有探测任何东西 |
+| `unresolved` | 没有解析出任何地址 |
+| `unreachable` | 有 DNS 记录，但两个协议都没拿到 HTTP 响应 |
+| `responding_error` | 拿到了响应，但状态码是 5xx |
+| `public` | 拿到了响应且状态码小于 500 |
+
+`page_kind` 从响应本身读出：`not_found`(404)、`error`(5xx)、`forbidden`(403)、
+`login`(401，或标题与表单结构指向登录页)、`api_doc`(swagger/redoc/openapi)、
+`admin`(管理后台/管理平台/控制台)、`normal`、`unknown`(无标题且正文不是 HTML)。
+顺序是刻意的：状态码优先于内容特征（404、5xx、403 上挂的往往是站点自己的错误页），
+登录优先于管理后台（"XX管理后台登录"的真实性质是登录页）。每个非 `normal` 的判定都
+在 `page_kind_reason` 里给出命中的原文。
+
+TLS 校验失败时仍会跳过校验把页面取回来，同时保留 `tls_verified: false` 与 `tls_error`
+原文——两个事实一起报，不把证书问题藏起来。
+
+重点标签（9.5）分域名规则和标题规则，都带命中的原文：
+
+| 标签 | 命中条件 |
+|---|---|
+| `test_env` | 域名词段或标题含 uat / poc / dev / test / stage / sit / pre / beta / demo / sandbox / canary / 联调 / 测试 |
+| `object_storage` | 域名词段含 minio / s3 / oss / obs / cos / ceph / swift / storage |
+| `sso` | 域名词段或标题指向统一认证 / 单点登录 / sso / cas / oauth / oidc / iam / idp / auth / login / passport / account |
+| `sensitive_business` | 域名词段含 hr / oa / erp / crm / finance / fin / invoice / fp / salary / pay / mail / mailbox / webmail / vpn |
+| `independent_segment` | 该域名的第一个公网 IPv4 与本批基线的 /24 不同（批内至少两个域名落在基线才判定） |
+
+域名词段按 `.`、`-`、`_` 切开后整段比对，或"关键词 + 纯数字"（`uat01`、`dev2`）；不做子串
+匹配，所以 `device`、`develop` 不会被认成 `dev`。`independent_segment` 是批内相对判定，不查
+外部 IP 归属数据：同一个域名在不同批次里可能被标，也可能不被标。
+
+`error` 只在这次探测没拿到 HTTP 结果时出现（输入不合法、DNS 失败、连接失败）。拿不到的字段
+留空或缺席，不填推测值：PTR 反查不到就不写 `cloud_hint`，`tls_verified` 只有在真的握过手时才有意义。
+
 ## Skill API
 
 主路由为 `/skill/v1/`，`/mcp/v1/` 保留兼容映射，均要求 `api:execute`。
@@ -341,7 +401,7 @@ engines:
 
 ### 工具输出契约
 
-四个工具（`query_assets`、`check_quota`、`get_engine_info`、`query_icp`）共用同一份描述符：
+五个工具（`query_assets`、`check_quota`、`get_engine_info`、`query_icp`、`check_reachability`）共用同一份描述符：
 `GET /skill/v1/tools` 里的 `outputSchema`、标准 MCP `tools/list` 的 `outputSchema`、以及
 `tools/call` 的 `structuredContent`，都来自技能里那一处 `Returns` 定义，不存在 REST 说一套、
 MCP 说另一套的情况。没有 `Returns` 定义的技能不发 `outputSchema`，而不是发一个空壳。
@@ -354,6 +414,7 @@ MCP 说另一套的情况。没有 `Returns` 定义的技能不发 `outputSchema
 | `check_quota` | — | 某个引擎查不到配额不影响其它引擎：它仍带 `balance_known: false` 和 `error` 留在 `status` 里 | 指定引擎取配额报错 |
 | `get_engine_info` | 没有启用任何引擎时 `info` 为空对象 | — | 指定了不存在的引擎 |
 | `query_icp` | 某类型 `results: []` 且无 `error`，表示该类型确无匹配 | 某类型失败只写进该组的 `error`，其余类型照常返回 | 关键词非法、上游不可达或未配置 |
+| `check_reachability` | 域名一个都没解析出来时 `counts.unresolved` 等于总数，`results` 仍与输入等长——这是"查不到"的证据，不是空结果 | 单个域名失败只影响它自己那条（`grade` 加 `error`），其余照常返回 | 输入为空、超过 200 个域名，或技能没有装配探测器 |
 
 `query_assets` 另外返回 `sources`：逐引擎的 `total_assets`、`duration_ms`、`error` 与同一份
 `pagination` 证据（`engine_stats` 是它的条数视图，保留是为了兼容既有调用方）。只有一页

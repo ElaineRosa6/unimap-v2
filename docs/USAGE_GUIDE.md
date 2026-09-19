@@ -96,6 +96,29 @@ curl -X POST http://localhost:8449/api/v2/icp/query \
 也可能是上游限流被吞掉，不能据此断言"没有备案"；其余取值（`rate_limited`/`timeout`/`canceled`/`upstream_error`）
 说明该类型本身没答上来。`page_size` 上限 40，超出会收敛并在 `page_size_note` 说明；翻页请沿用返回的 `page_size`。
 
+### 域名可达性验证
+
+不需要任何凭据，也不查引擎，所以不消耗额度。对应参考包 Mode 9.3–9.5：DNS 解析、HTTP(S) 可达、
+页面类型与重点标签。
+
+```bash
+curl -X POST http://localhost:8449/api/v2/reachability/check \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $UNIMAP_API_KEY" \
+  -d '{"domains": ["vpn.example.com", "https://admin.example.com/portal"]}'
+```
+
+返回 `{checked, counts, priority, results}`：`counts` 按分级计数（五个分级都会出现，0 也写出），
+`priority` 是带重点标签或独立 IP 段的域名（按输入顺序），`results` 与输入等长且同序。裸域名先试
+HTTPS、失败再试 HTTP；单次上限 200 个域名，每个域名 10 秒，并发 8。
+
+拿不到的字段留空或缺席：没有 `cloud_hint` 说明 PTR 反查没认出云厂商，不代表它不在云上；
+`tls_checked: false` 表示这次根本没握过手（目标是 http），此时 `tls_verified` 没有意义。证书校验失败时仍会把页面取回来，
+`tls_verified: false` 与 `tls_error` 原文一起给出——两个事实一起报。
+
+`independent_segment` 只在批内相对判定：多数域名落在同一个 /24 才构成基线，单域名探测永远不打这个标签。
+判定规则与字段含义见 [API.md](API.md) 的"域名可达性验证"一节。
+
 ### 子域名发现
 
 ```bash

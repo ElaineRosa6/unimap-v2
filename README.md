@@ -113,8 +113,11 @@ Docker 启动另用 `pwsh -File scripts/start.ps1 -Mode Docker` 或 `bash script
 | `check_quota` | 查引擎的配额与认证状态 | 始终 |
 | `get_engine_info` | 引擎语法速查表：运算符、字段名、引号规则、组合示例 | 始终 |
 | `query_icp` | 工信部 ICP 备案查询，按域名/单位名/备案号查，八种类型分组返回 | 仅当配置了 `icp.enabled` 且有 `icp.base_url` |
+| `check_reachability` | 域名可达性验证（Mode 9.3–9.5）：DNS 解析、HTTP(S) 可达、页面类型与重点标签，不需要凭据、不消耗额度 | 始终 |
 
 `query_icp` 与引擎同理：上游没配置就不注册这个工具，工具列表里不会出现一个必然报错的名字。
+
+`check_reachability` 与它们相反：它不依赖任何凭据和引擎，任何时候都可用，也不消耗查询额度。
 
 ## 配置示例
 

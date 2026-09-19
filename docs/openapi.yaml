@@ -132,6 +132,31 @@ paths:
       responses: {'200': {description: Credential updated}, '400': {$ref: '#/components/responses/Error'}}
   /api/v2/icp/query:
     post: {$ref: '#/components/pathItems/ExecuteEndpoint'}
+  /api/v2/reachability/check:
+    post:
+      tags: [Tools]
+      summary: Probe domains for DNS resolution and HTTP(S) reachability
+      description: |-
+        Requires api:execute. Mode 9.3-9.5 of the recon playbook: DNS + HTTP(S) probing with no
+        credentials and no engine query, so it consumes no quota. HTTPS first with an HTTP fallback,
+        at most 200 domains per call, 10 s per domain, 8 in parallel, one fixed User-Agent, no login.
+        Each grade, page kind and tag carries the matched evidence in its reason field; a certificate
+        that fails verification still yields the page together with tls_verified=false and tls_error.
+        independent_segment is judged against the batch baseline only, so it does not hold across batches.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [domains]
+              properties:
+                domains: {type: array, items: {type: string}, minItems: 1, maxItems: 200}
+      responses:
+        '200': {description: One result per input domain, in input order, wrapped in the API envelope}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
   /api/v2/pdtools/tools:
     get: {$ref: '#/components/pathItems/ReadEndpoint'}
   /api/v2/pdtools/subfinder:

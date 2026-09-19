@@ -16,6 +16,7 @@ import (
 	"github.com/ElaineRosa6/unimap-v2/internal/icp"
 	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
 	"github.com/ElaineRosa6/unimap-v2/internal/processor"
+	"github.com/ElaineRosa6/unimap-v2/internal/reachability"
 	"github.com/ElaineRosa6/unimap-v2/internal/service"
 	"github.com/ElaineRosa6/unimap-v2/internal/skill"
 )
@@ -213,6 +214,8 @@ func BuildSkillRegistry(queryService *service.V2QueryService, registry *engine.E
 	skillRegistry.Register(skill.NewQuerySkill(queryAdapter, quotaAdapter))
 	skillRegistry.Register(skill.NewQuotaSkill(quotaAdapter, engineAdapter))
 	skillRegistry.Register(skill.NewEngineSkill(engineAdapter))
+	// 可达性探测不依赖凭据也不依赖引擎，所以没有开关：它永远可用。
+	skillRegistry.Register(skill.NewReachabilitySkill(reachability.NewProber()))
 	// 与引擎同理：上游没配置就不注册这个工具，注册一个必然报错的工具
 	// 只会让使用者在工具列表里看到一个假选项。
 	if icpClient != nil && icpClient.IsEnabled() {

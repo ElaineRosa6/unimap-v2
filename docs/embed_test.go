@@ -20,7 +20,8 @@ func TestOpenAPIArtifactParsesAndCoversPublicSurfaces(t *testing.T) {
 	for _, path := range []string{
 		"/api/v2/query", "/api/v2/query/async", "/api/v2/query/tasks/{id}",
 		"/api/v2/route/preview", "/api/v2/auth/{engine}/apikey",
-		"/api/v2/pdtools/workflow", "/skill/v1/execute", "/mcp/v1/execute",
+		"/api/v2/pdtools/workflow", "/api/v2/reachability/check",
+		"/skill/v1/execute", "/mcp/v1/execute",
 	} {
 		if _, ok := document.Paths[path]; !ok {
 			t.Errorf("OpenAPI is missing %s", path)

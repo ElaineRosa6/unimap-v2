@@ -26,6 +26,21 @@
 - 2026-09-17 最小化削减后：生产 Go 23176 → 13620 行，全部 Go 37915 → 20693 行；`internal` 顶层包 24 → 19；直接依赖 13 → 9，间接依赖 30 → 23，`go.sum` 152 → 126 行。
 - v1 保留 Web UI、浏览器自动化等职责；v2 为纯 API/CLI/Agent 执行服务，没有 GUI 构建目标。
 
+## 2026-09-19 Mode 9.3 可达性验证
+
+`internal/reachability` 落地参考包 Mode 9 的 9.3–9.5：DNS 解析、HTTP(S) 可达、页面类型与重点标签。
+参考包走的是已登录 Chrome 逐页导航，v2 直接走 DNS + HTTP(S)——不需要浏览器、不需要登录态，
+而且能拿到 Chrome 层面看不到的证据：状态码、`Server`、TLS 校验结果和 PTR 反查。
+
+- 入口：`POST /api/v2/reachability/check`（`api:execute`，请求体 `{domains}`，单次上限 200）与技能
+  `check_reachability`。两者共用同一个探测器和同一个 `BuildReport`，响应结构一致。
+- 不需要凭据也不查引擎，所以不消耗额度，也没有开关：技能永远注册，接口永远可用。
+- 证书校验失败仍取回页面，同时报 `tls_verified: false` 与 `tls_error` 原文；`independent_segment`
+  只在批次内相对判定，跨批次不成立；单域名探测永远不打这个标签。
+- 分级、页面类型、标签的判定规则和字段含义写在 `docs/API.md` 的"域名可达性验证"一节。
+- 未做：爱企查股权穿透（用户指定的登录态方向）尚未实现。`docs/PLAN_NEXT_20260918.md` 与
+  `docs/GAP_ANALYSIS_20260918.md` 里"不内置企查类爬虫、股权数据走外部输入"的结论尚未被推翻，
+  路线待定（付费开放平台 API 还是浏览器登录态解析）。
 ## 2026-09-19 空间搜索引擎只保留 API 通道
 
 五家空间搜索引擎（FOFA/Hunter/ZoomEye/Quake/Shodan）现在只有官方 API Key 一条通道，Cookie/浏览器
