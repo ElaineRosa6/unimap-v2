@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -333,11 +334,15 @@ func TestAllKeysRejectedReportsEverySlot(t *testing.T) {
 }
 
 func TestTransportFailuresDoNotRotate(t *testing.T) {
-	var requests int
+	// 计数器会被假上游的 handler goroutine 与测试 goroutine 同时读写：本用例让客户端
+	// 超时，请求走不完一次完整往返，两边之间没有 happens-before 关系，所以用原子量。
+	var requests atomic.Int64
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requests++
+		requests.Add(1)
 		time.Sleep(200 * time.Millisecond)
-		writeJSON(t, w, searchOKBody)
+		// 客户端此时已经超时断开，写入多半会失败；本用例数的是请求次数，不是这次响应。
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(searchOKBody))
 	}))
 	defer server.Close()
 
@@ -352,8 +357,8 @@ func TestTransportFailuresDoNotRotate(t *testing.T) {
 	if got := OutcomeOf(err); got != OutcomeTimeout {
 		t.Errorf("判定应为 timeout，实际 %s（%v）", got, err)
 	}
-	if requests != 1 {
-		t.Errorf("超时不是凭据问题，不该换 Key，实际请求 %d 次", requests)
+	if got := requests.Load(); got != 1 {
+		t.Errorf("超时不是凭据问题，不该换 Key，实际请求 %d 次", got)
 	}
 }
 
