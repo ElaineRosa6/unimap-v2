@@ -129,6 +129,23 @@ type Config struct {
 			Timeout    int      `yaml:"timeout"`
 		} `yaml:"nuclei"`
 	} `yaml:"pdtools"`
+	// Browser 是抓取"渲染后 DOM"用的本机浏览器配置。爱企查这类页面：数据在登录态
+	// 之后、由前端异步渲染，所以交给浏览器去取，Cookie 留在浏览器自己手里。
+	Browser struct {
+		Enabled bool `yaml:"enabled"`
+		// ChromePath 留空时按平台默认路径查找 Chrome/Edge，再退到 PATH。
+		ChromePath string `yaml:"chrome_path"`
+		// ProfileDir 是登录态所在的 Chrome 用户数据目录，必须已经存在（先用它启动
+		// 一次浏览器并登录目标站点）。留空时抓取直接拒绝：新建一个空 profile 去请求
+		// 目标站点，等于发一次不带 Cookie 的请求。
+		ProfileDir string `yaml:"profile_dir"`
+		// VirtualTimeBudgetMS 是 dump DOM 前推进的虚拟时间，0 用内置默认值。
+		VirtualTimeBudgetMS int `yaml:"virtual_time_budget_ms"`
+		// Timeout 是一次抓取的总预算（秒），0 用内置默认值。
+		Timeout int `yaml:"timeout"`
+		// MaxOutputBytes 是单页 DOM 的上限，超过报错而不是截断，0 用内置默认值。
+		MaxOutputBytes int64 `yaml:"max_output_bytes"`
+	} `yaml:"browser"`
 
 	// 代理配置
 	Proxy struct {

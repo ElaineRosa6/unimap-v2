@@ -8,6 +8,28 @@ A/B/C 改动提交在分支 `fix/20260918-trustworthy-query` 上（基于 `stabi
 
 ---
 
+## [2026-09-19] 浏览器抓取：渲染后 DOM（分支 `fix/20260918-trustworthy-query`）
+
+登录态驱动的那条通道在 v2 里落成 `internal/browser` 与 `unimap-cli browser`：把"数据在登录态
+之后、由前端异步渲染"的页面（爱企查这类）交给本机 Chrome/Edge 去取。
+
+- **为什么不自己发 HTTP**：`--user-data-dir` 指向一个已经登录过的用户数据目录，Cookie 留在浏览器
+  手里、由浏览器带着它发请求；v2 不接收也不写任何 Cookie 明文，也不发"不带 Cookie 的请求"。
+  `profile_dir` 为空或目录不存在时抓取直接拒绝——空 profile 等于无凭据请求。
+- **为什么不是 CDP**：CDP 必须走 WebSocket（要么新增依赖，要么额外开调试端口），而
+  `--headless=new --dump-dom --virtual-time-budget` 已经能打印异步渲染后的 DOM（本机实测：1.5 秒后
+  才注入的内容在 4 秒预算内被完整抓到）。代价是不能点击、不能滚动、不能等待元素出现，这是写明的
+  能力边界，不是待修的缺陷。
+- **入口**：`unimap-cli browser status`（只检查配置与路径，不启动浏览器）与
+  `unimap-cli browser capture --url <url> [--out <file>] [--timeout <秒>]`；配置项 `browser.*`
+  进了三份随仓库发布的配置，默认关闭。
+- **没有 HTTP 接口**：把"用宿主机登录态取任意 URL"直接开成接口不是这次要做的事；这类能力应该按
+  具体用途（爱企查公司页）暴露成参数明确的接口。
+- 测试：命令行拼装、拒绝路径（不起浏览器就拒绝）、错误映射、输出上限各有用例；`integration` 标记
+  下有真机用例（真实 Chrome + 本地页面，内容由 800ms 后的定时器写入）和一条走完整 CLI 路径的用例。
+  后者在开发中抓出一个真 bug：配置里 `timeout` 为 0 时 CLI 的上下文立刻过期，抓取必失败。
+- 未做：爱企查的页面解析规则。它必须对着真实页面写，而抓取真实页面需要**已登录**的浏览器 profile
+  ——这件事只能由使用者在本机完成一次，不能靠猜选择器。
 ## [2026-09-19] Mode 9.3 可达性验证（分支 `fix/20260918-trustworthy-query`）
 
 参考包 infogather 的 Mode 9（DNS 子域名验证与可达性确认）在 v2 里落地为 `internal/reachability`、
@@ -35,7 +57,7 @@ v2 直接走 DNS + HTTP(S)，不需要浏览器也不需要登录态，还能拿
 ## [2026-09-19] 空间搜索引擎只保留 API 通道（分支 `fix/20260918-trustworthy-query`）
 
 五家空间搜索引擎（FOFA/Hunter/ZoomEye/Quake/Shodan）现在只有官方 API Key 一条通道；Cookie/浏览器
-登录态通道按决议整体移除，登录态驱动的能力只留给爱企查股权穿透与 Mode 9.3 可达性验证（尚未实现）。
+登录态通道按决议整体移除，登录态驱动的能力只留给爱企查股权穿透与 Mode 9.3 可达性验证（Mode 9.3 与浏览器抓取层已实现，爱企查解析规则未做）。
 
 - **适配器**：四个有网页版的适配器删掉 `NewXxxAdapterWithCookie` / `NewXxxAdapterWithBrowserCookies`、
   网页版 API 查询实现、`Channels()`/`GetAuthMode()`、`AuthMode` 类型与常量、`cookieJar`/`SetCookies`

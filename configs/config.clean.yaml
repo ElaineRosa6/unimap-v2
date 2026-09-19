@@ -104,3 +104,18 @@ persistence:
   directory: "./data/results"
   retention_days: 30
   max_records: 1000
+# ==================== 可选组件：浏览器抓取（渲染后 DOM） ====================
+# 用于"数据在登录态之后、且由前端异步渲染"的页面（爱企查这类）。
+# 抓取交给本机浏览器，Cookie 留在浏览器里：配置只给用户数据目录，v2 既不接收
+# 也不写 Cookie 明文。profile_dir 留空或目录不存在时抓取直接拒绝——新建空
+# profile 去请求目标站点等于发无凭据请求，这被明令禁止。
+# 先用同一目录启动一次浏览器并登录目标站点，再抓取：
+#   chrome.exe --user-data-dir="C:\\unimap-chrome-profile"
+# 命令：unimap-cli browser status / unimap-cli browser capture --url <url> --out page.html
+browser:
+    enabled: false
+    chrome_path: ""             # 留空则按平台默认路径找 Chrome/Edge，再退到 PATH
+    profile_dir: ""             # 已登录的 Chrome 用户数据目录，必须已存在
+    virtual_time_budget_ms: 8000 # dump DOM 前推进的虚拟时间，等异步渲染用
+    timeout: 60                 # 单次抓取总预算（秒）
+    max_output_bytes: 33554432  # 单页 DOM 上限，超过报错而不是截断

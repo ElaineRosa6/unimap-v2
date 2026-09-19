@@ -11,6 +11,7 @@ import (
 
 	"github.com/ElaineRosa6/unimap-v2/internal/appversion"
 	"github.com/ElaineRosa6/unimap-v2/internal/auth"
+	"github.com/ElaineRosa6/unimap-v2/internal/browser"
 	"github.com/ElaineRosa6/unimap-v2/internal/config"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/ElaineRosa6/unimap-v2/internal/pdtools"
@@ -36,6 +37,9 @@ func main() {
 		case "apikey":
 			runAPIKey(os.Args[2:])
 			return
+		case "browser":
+			runBrowser(os.Args[2:])
+			return
 		}
 	}
 
@@ -50,7 +54,7 @@ func main() {
 
 	if *query == "" {
 		fmt.Fprintf(os.Stderr, "Usage: unimap-cli -q '<query>' [-e fofa,hunter] [-l 50] [--format json]\n")
-		fmt.Fprintf(os.Stderr, "Subcommands: engines, tools, quota, apikey, version\n")
+		fmt.Fprintf(os.Stderr, "Subcommands: engines, tools, quota, apikey, browser, version\n")
 		os.Exit(1)
 	}
 
@@ -218,5 +222,100 @@ func runQuota(args []string) {
 			balance = "-"
 		}
 		fmt.Printf("%-12s %-10v %-15s\n", name, q.HasAPIKey, balance)
+	}
+}
+
+// browserUsage 说明抓取入口怎么用，重点是"登录态在 Chrome profile 里"这件事：
+// 用错目录去抓，结果只会是登录页，而不是数据。
+func browserUsage() {
+	fmt.Fprint(os.Stderr, `Usage: unimap-cli browser <status|capture>
+
+  status                                    说明抓取能力是否可用（不启动浏览器）
+  capture --url <url> [--out <file>]        抓取渲染完成后的 DOM
+
+抓取用的是 browser.profile_dir 指向的那个 Chrome 用户数据目录里的登录态。
+先用它启动一次浏览器并登录目标站点，再抓取：
+
+  chrome.exe --user-data-dir="<profile_dir>"
+
+配置里不写、也不会接收 cookie 或 Authorization：凭据始终只在浏览器手里。
+`)
+}
+
+func runBrowser(args []string) {
+	if len(args) == 0 {
+		browserUsage()
+		os.Exit(1)
+	}
+
+	switch args[0] {
+	case "status":
+		fs := flag.NewFlagSet("browser status", flag.ExitOnError)
+		configPath := fs.String("c", "configs/config.yaml", "Config file path")
+		fs.Parse(args[1:])
+		cfg, err := loadConfig(*configPath)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			os.Exit(1)
+		}
+		status := skillruntime.BuildBrowserCapturer(cfg).Status()
+		fmt.Printf("available:   %v\n", status.Available)
+		fmt.Printf("chrome_path: %s\n", status.ChromePath)
+		fmt.Printf("profile_dir: %s\n", status.ProfileDir)
+		if status.Reason != "" {
+			fmt.Printf("reason:      %s\n", status.Reason)
+		}
+		if !status.Available {
+			os.Exit(1)
+		}
+		return
+	case "capture":
+		fs := flag.NewFlagSet("browser capture", flag.ExitOnError)
+		configPath := fs.String("c", "configs/config.yaml", "Config file path")
+		target := fs.String("url", "", "http/https URL to capture")
+		out := fs.String("out", "", "write the DOM to this file instead of stdout")
+		timeout := fs.Int("timeout", 0, "override the configured timeout, in seconds")
+		fs.Parse(args[1:])
+
+		if strings.TrimSpace(*target) == "" {
+			fmt.Fprintln(os.Stderr, "Error: --url is required")
+			os.Exit(1)
+		}
+		cfg, err := loadConfig(*configPath)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			os.Exit(1)
+		}
+		if *timeout > 0 {
+			cfg.Browser.Timeout = *timeout
+		}
+		capturer := skillruntime.BuildBrowserCapturer(cfg)
+
+		// 配置里没写 timeout 时用抓取器自己的默认值，否则这里的上下文会立刻过期。
+		timeoutBudget := time.Duration(cfg.Browser.Timeout) * time.Second
+		if timeoutBudget <= 0 {
+			timeoutBudget = browser.DefaultTimeout
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), timeoutBudget)
+		defer cancel()
+		page, err := capturer.Capture(ctx, *target)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			os.Exit(1)
+		}
+
+		if *out != "" {
+			if err := os.WriteFile(*out, []byte(page.HTML), 0o600); err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+				os.Exit(1)
+			}
+		} else {
+			fmt.Print(page.HTML)
+		}
+		fmt.Fprintf(os.Stderr, "captured %s: %d bytes in %dms (profile %s)\n", page.URL, page.Bytes, page.DurationMS, page.ProfileDir)
+		return
+	default:
+		browserUsage()
+		os.Exit(1)
 	}
 }

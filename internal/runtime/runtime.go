@@ -6,7 +6,9 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
+	"github.com/ElaineRosa6/unimap-v2/internal/browser"
 	"github.com/ElaineRosa6/unimap-v2/internal/config"
 	"github.com/ElaineRosa6/unimap-v2/internal/credentials"
 	"github.com/ElaineRosa6/unimap-v2/internal/engine"
@@ -187,6 +189,23 @@ func buildEngineAdapter(name string, records []credentials.Record, baseURLs map[
 		return credentials.EmptyAdapter(name, baseURLs)
 	}
 	return pooled
+}
+
+// BuildBrowserCapturer 把配置里的浏览器抓取参数变成抓取器。配置不全时不报错，
+// 而是返回一个 Status 说明原因、Capture 一律拒绝的抓取器：可选能力没配好不该
+// 让进程起不来。
+func BuildBrowserCapturer(cfg *config.Config) *browser.Capturer {
+	if cfg == nil {
+		return browser.NewCapturer(browser.Config{})
+	}
+	return browser.NewCapturer(browser.Config{
+		Enabled:           cfg.Browser.Enabled,
+		ChromePath:        cfg.Browser.ChromePath,
+		ProfileDir:        cfg.Browser.ProfileDir,
+		VirtualTimeBudget: time.Duration(cfg.Browser.VirtualTimeBudgetMS) * time.Millisecond,
+		Timeout:           time.Duration(cfg.Browser.Timeout) * time.Second,
+		MaxOutputBytes:    cfg.Browser.MaxOutputBytes,
+	})
 }
 
 // Components 汇总可选组件（ICP、PDTools）的本地健康快照。

@@ -58,6 +58,7 @@ HTTP API / Standard MCP / Skill REST compatibility / CLI
 | `internal/skill/` | Skill 描述、参数校验与执行 facade；提供 `/skill/v1/` 及 `/mcp/v1/` REST |
 | `internal/mcpserver/` | 基于官方 SDK 的标准 MCP Streamable HTTP 适配；复用同一 Skill Registry |
 | `internal/pdtools/` | 外部 ProjectDiscovery CLI 检测、调用与工作流 |
+| `internal/browser/` | 用本机 Chrome/Edge 抓取渲染后 DOM（登录态在浏览器 profile 里，v2 不碰 Cookie） |
 | `internal/reachability/` | 域名可达性验证（Mode 9.3–9.5）：DNS、HTTP(S)、页面类型与重点标签，不需要凭据 |
 | `web/api/v2/` | REST DTO、权限分组、同步/异步查询、验证和管理端点 |
 | `cmd/unimap-web/` | 8449 Web 服务入口 |

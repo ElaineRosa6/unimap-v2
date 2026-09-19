@@ -45,3 +45,13 @@ persistence:
   directory: "./data/results"
   retention_days: 1
   max_records: 10
+# ==================== 浏览器抓取 ====================
+# 容器内没有浏览器；要用这条能力，需要镜像里自备 Chrome/Edge，并把一个
+# 已登录的用户数据目录挂进来。默认关闭。
+browser:
+    enabled: false
+    chrome_path: ""
+    profile_dir: ""
+    virtual_time_budget_ms: 8000
+    timeout: 60
+    max_output_bytes: 33554432

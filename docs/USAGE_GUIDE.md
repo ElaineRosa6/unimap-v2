@@ -119,6 +119,37 @@ HTTPS、失败再试 HTTP；单次上限 200 个域名，每个域名 10 秒，�
 `independent_segment` 只在批内相对判定：多数域名落在同一个 /24 才构成基线，单域名探测永远不打这个标签。
 判定规则与字段含义见 [API.md](API.md) 的"域名可达性验证"一节。
 
+### 浏览器抓取（渲染后 DOM）
+
+给"数据在登录态之后、且由前端异步渲染"的页面用（爱企查这类）。抓取交给本机浏览器，Cookie
+留在浏览器的用户数据目录里；v2 不接收、也不写任何 Cookie 明文，只发一条本地进程命令。
+
+```bash
+# 1. 用一个专门的用户数据目录启动浏览器，并在里面登录目标站点（只需要做一次）
+chrome.exe --user-data-dir="C:\unimap-chrome-profile"
+
+# 2. 在配置里指向同一个目录
+#    browser:
+#      enabled: true
+#      profile_dir: "C:\unimap-chrome-profile"
+
+# 3. 确认能力可用（不会启动浏览器，只检查配置与路径）
+unimap-cli browser status
+
+# 4. 抓取渲染完成后的 DOM
+unimap-cli browser capture --url "https://example.com/company/xxx" --out page.html
+```
+
+`profile_dir` 为空或目录不存在时抓取直接拒绝：新建一个空 profile 去请求目标站点，等于发一次
+不带 Cookie 的请求，这是明令禁止的那件事。`--timeout` 可以临时覆盖 `browser.timeout`（秒）。
+
+能力边界：一次只抓一个 URL；不能点击、不能滚动、不能等待某个元素出现——只等"加载完成 + 虚拟
+时间预算（`browser.virtual_time_budget_ms`）跑完"，需要交互才出数据的页面抓不到。DOM 超过
+`browser.max_output_bytes` 时报错而不是截断，截断的 HTML 解析出来是错的。
+
+`capture` 只走 CLI，没有 HTTP 接口：它能把宿主机上任意 URL 经登录态取回来，这种能力应该按具体
+用途（例如爱企查公司页）暴露成参数明确的接口，而不是做成一个通用的 URL 取回器。
+
 ### 子域名发现
 
 ```bash

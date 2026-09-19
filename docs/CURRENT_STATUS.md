@@ -26,6 +26,20 @@
 - 2026-09-17 最小化削减后：生产 Go 23176 → 13620 行，全部 Go 37915 → 20693 行；`internal` 顶层包 24 → 19；直接依赖 13 → 9，间接依赖 30 → 23，`go.sum` 152 → 126 行。
 - v1 保留 Web UI、浏览器自动化等职责；v2 为纯 API/CLI/Agent 执行服务，没有 GUI 构建目标。
 
+## 2026-09-19 浏览器抓取（渲染后 DOM）
+
+`internal/browser` + `unimap-cli browser`：给"数据在登录态之后、由前端异步渲染"的页面用
+（爱企查这类）。登录态留在一个专门的 Chrome 用户数据目录里，v2 只发一条本地进程命令，不接收
+也不写任何 Cookie 明文。
+
+- 入口只有 CLI：`browser status`（只检查配置与路径）与 `browser capture --url <url> [--out file]`。
+  `browser.profile_dir` 为空或不存在时直接拒绝——空 profile 等于无凭据请求。
+- 驱动方式是 `--headless=new --dump-dom --virtual-time-budget`，没有 WebSocket、没有调试端口，
+  因此**没有新增依赖**。代价是不能点击/滚动/等待元素。
+- 真机验证：真实 Chrome 抓本地页面，内容由 800ms 后的定时器写入，`integration` 标记下通过；
+  另有走完整 CLI 路径的用例（它抓出了 timeout 为 0 时上下文立即过期的 bug，已修）。
+- 未做：爱企查的页面解析规则与对外接口。解析规则要对着真实页面写，而抓真实页面需要已登录的
+  profile——这一步要用户在本机先做一次登录，不能靠猜选择器。
 ## 2026-09-19 Mode 9.3 可达性验证
 
 `internal/reachability` 落地参考包 Mode 9 的 9.3–9.5：DNS 解析、HTTP(S) 可达、页面类型与重点标签。
@@ -38,13 +52,13 @@
 - 证书校验失败仍取回页面，同时报 `tls_verified: false` 与 `tls_error` 原文；`independent_segment`
   只在批次内相对判定，跨批次不成立；单域名探测永远不打这个标签。
 - 分级、页面类型、标签的判定规则和字段含义写在 `docs/API.md` 的"域名可达性验证"一节。
-- 未做：爱企查股权穿透（用户指定的登录态方向）尚未实现。`docs/PLAN_NEXT_20260918.md` 与
+- 未做：爱企查股权穿透本身（页面解析规则与对外接口）尚未实现，驱动层已就位（见上一节）。`docs/PLAN_NEXT_20260918.md` 与
   `docs/GAP_ANALYSIS_20260918.md` 里"不内置企查类爬虫、股权数据走外部输入"的结论尚未被推翻，
   路线待定（付费开放平台 API 还是浏览器登录态解析）。
 ## 2026-09-19 空间搜索引擎只保留 API 通道
 
 五家空间搜索引擎（FOFA/Hunter/ZoomEye/Quake/Shodan）现在只有官方 API Key 一条通道，Cookie/浏览器
-登录态通道按决议整体移除；登录态驱动的能力只保留给爱企查股权穿透与 Mode 9.3 可达性验证，两者尚未实现。
+登录态通道按决议整体移除；登录态驱动的能力只保留给爱企查股权穿透与 Mode 9.3 可达性验证（Mode 9.3 与浏览器抓取层已实现，爱企查解析规则未做）。
 
 - 适配器侧的 `NewXxxAdapterWithCookie` / `NewXxxAdapterWithBrowserCookies`、网页版 API 查询、
   `Channels()`/`GetAuthMode()`、`cookieJar` 与 `CookieConfig` 全部删除。

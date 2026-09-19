@@ -119,6 +119,8 @@ Docker 启动另用 `pwsh -File scripts/start.ps1 -Mode Docker` 或 `bash script
 
 `check_reachability` 与它们相反：它不依赖任何凭据和引擎，任何时候都可用，也不消耗查询额度。
 
+浏览器抓取（`unimap-cli browser capture`）是另一条独立通道：数据在登录态之后、由前端异步渲染的页面（爱企查这类）交给本机 Chrome/Edge 去取，Cookie 留在浏览器 profile 里，v2 不接收也不写任何 Cookie 明文。用法见 [USAGE_GUIDE](docs/USAGE_GUIDE.md) 的"浏览器抓取"一节。
+
 ## 配置示例
 
 ```yaml
