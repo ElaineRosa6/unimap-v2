@@ -135,37 +135,6 @@ func (m *Manager) SetAPIKey(_ context.Context, engineName, apiKey, email string)
 	return m.set(record)
 }
 
-// SetCookies 同样只更新 legacy 槽位，把 Cookie 认证路径保留在池里。
-func (m *Manager) SetCookies(_ context.Context, engineName string, cookies []engine.CookieConfig, ttl time.Duration) error {
-	if len(cookies) == 0 {
-		return invalid("cookies are required")
-	}
-	for i := range cookies {
-		cookies[i].Name = strings.TrimSpace(cookies[i].Name)
-		cookies[i].Domain = strings.TrimSpace(cookies[i].Domain)
-		if cookies[i].Name == "" || cookies[i].Value == "" || cookies[i].Domain == "" {
-			return invalid("each cookie requires a non-empty name, value, and domain")
-		}
-		if cookies[i].Path == "" {
-			cookies[i].Path = "/"
-		}
-	}
-	if ttl <= 0 {
-		ttl = 24 * time.Hour
-	}
-	now := time.Now().UTC()
-	name := normalizeEngine(engineName)
-	record := Record{
-		ID:        LegacyCredentialID(name),
-		Engine:    name,
-		Method:    "cookie",
-		Cookies:   cookies,
-		ExpiresAt: now.Add(ttl),
-		UpdatedAt: now,
-	}
-	return m.set(record)
-}
-
 func (m *Manager) set(record Record) error {
 	// 先建适配器再落盘：一份存得进去却建不起来的凭据，会在下次启动时把服务
 	// 卡在恢复阶段。
@@ -248,7 +217,7 @@ func (m *Manager) slotsFor(engineName string) []Record {
 // recordHasCredential 判断槽位里是否真的有一份凭据。空槽位不进池子：让一个没有
 // Key 的成员参与选择，只会把"配置缺了一项"伪装成"这台引擎认证失败"。
 func recordHasCredential(record Record) bool {
-	return strings.TrimSpace(record.APIKey) != "" || len(record.Cookies) > 0
+	return strings.TrimSpace(record.APIKey) != ""
 }
 
 // memoryFor 返回该引擎跨池版本共用的记忆：热更新换的是池对象，不该连"哪把 Key
@@ -308,8 +277,8 @@ func (m *Manager) expiryLoop() {
 	}
 }
 
-// removeExpired 只清理过期的覆盖槽位。过期的 Cookie 槽位消失后，引擎会用剩下的
-// 成员继续工作；其他成员不会因为一个槽位到期而一起失效。
+// removeExpired 只清理过期的覆盖槽位。一个槽位到期后，引擎会用剩下的成员继续
+// 工作；其他成员不会因为一个槽位到期而一起失效。
 func (m *Manager) removeExpired(now time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

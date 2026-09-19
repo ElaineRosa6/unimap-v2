@@ -24,7 +24,7 @@ func TestBuildEngineRegistryPreservesEnabledAndAuthSelection(t *testing.T) {
 	cfg.Engines.Fofa.Email = "user@example.test"
 	cfg.Engines.Fofa.BaseURL = "https://fofa.example.test"
 	cfg.Engines.Hunter.Enabled = true
-	cfg.Engines.Hunter.Cookies = []config.Cookie{{Name: "sid", Value: "cookie", Domain: ".example.test"}}
+	cfg.Engines.Hunter.APIKey = "hunter-key"
 	cfg.Engines.Quake.Enabled = false
 	cfg.Engines.Zoomeye.Enabled = false
 	cfg.Engines.Shodan.Enabled = false
@@ -40,7 +40,7 @@ func TestBuildEngineRegistryPreservesEnabledAndAuthSelection(t *testing.T) {
 	hunter, err := registry.GetAdapter("hunter")
 	require.NoError(t, err)
 	assert.True(t, hunter.IsAuthenticated())
-	assert.Equal(t, engine.AuthMethodCookie, hunter.Meta().AuthMethod)
+	assert.Equal(t, engine.AuthMethodAPIKey, hunter.Meta().AuthMethod)
 }
 
 func TestConfiguredProxyURLHonorsEnabledGlobalProxy(t *testing.T) {

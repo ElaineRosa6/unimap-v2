@@ -54,7 +54,6 @@ func TestValidate_CredentialsListRejectsDuplicateIDs(t *testing.T) {
 func TestValidate_FofaAcceptsListedCredentialsWithoutLegacyKey(t *testing.T) {
 	err := validateWith(t, func(cfg *Config) {
 		cfg.Engines.Fofa.Enabled = true
-		cfg.Engines.Fofa.UseWebAPI = false
 		cfg.Engines.Fofa.BaseURL = "https://fofa.info"
 		cfg.Engines.Fofa.Credentials = []Credential{{APIKey: "listed-key", Email: "user@example.test"}}
 	})
@@ -63,7 +62,6 @@ func TestValidate_FofaAcceptsListedCredentialsWithoutLegacyKey(t *testing.T) {
 	// 还没有任何凭据才是残缺。
 	err = validateWith(t, func(cfg *Config) {
 		cfg.Engines.Fofa.Enabled = true
-		cfg.Engines.Fofa.UseWebAPI = false
 		cfg.Engines.Fofa.BaseURL = "https://fofa.info"
 	})
 	require.Error(t, err)
@@ -72,7 +70,6 @@ func TestValidate_FofaAcceptsListedCredentialsWithoutLegacyKey(t *testing.T) {
 	// 官方端点要求每一项都带邮箱，列表成员也不例外。
 	err = validateWith(t, func(cfg *Config) {
 		cfg.Engines.Fofa.Enabled = true
-		cfg.Engines.Fofa.UseWebAPI = false
 		cfg.Engines.Fofa.BaseURL = "https://fofa.info"
 		cfg.Engines.Fofa.Credentials = []Credential{{APIKey: "listed-key"}}
 	})

@@ -8,8 +8,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// --- cookies.go tests ---
-
 func TestGetConfig_Nil(t *testing.T) {
 	mgr := NewManager(filepath.Join(t.TempDir(), "test.yaml"))
 	cfg := mgr.GetConfig()
@@ -117,7 +115,6 @@ func TestValidate_FofaEnabled(t *testing.T) {
 	cfg.Engines.Fofa.Enabled = true
 	cfg.Engines.Fofa.APIKey = ""
 	cfg.Engines.Fofa.Email = ""
-	cfg.Engines.Fofa.UseWebAPI = false
 	err := mgr.validate(&cfg)
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "api_key")
@@ -132,7 +129,6 @@ func TestValidate_ThirdPartyFofaDoesNotRequireEmail(t *testing.T) {
 	cfg.Engines.Fofa.APIKey = "test-key"
 	cfg.Engines.Fofa.Email = ""
 	cfg.Engines.Fofa.BaseURL = "https://fafaapi.info"
-	cfg.Engines.Fofa.UseWebAPI = false
 	assert.NoError(t, mgr.validate(&cfg))
 }
 
@@ -145,7 +141,6 @@ func TestValidate_OfficialFofaRequiresEmail(t *testing.T) {
 	cfg.Engines.Fofa.APIKey = "test-key"
 	cfg.Engines.Fofa.Email = ""
 	cfg.Engines.Fofa.BaseURL = "https://fofa.info"
-	cfg.Engines.Fofa.UseWebAPI = false
 	err := mgr.validate(&cfg)
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "requires email")

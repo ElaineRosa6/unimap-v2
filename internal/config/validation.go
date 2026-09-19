@@ -48,28 +48,23 @@ func (m *Manager) validate(config *Config) error {
 	}
 
 	if config.Engines.Fofa.Enabled {
-		if !config.Engines.Fofa.UseWebAPI {
-			// 有凭据列表时，api_key 可以为空：池子里的成员同样能完成查询。
-			// 两者都没有才是配置残缺。
-			if strings.TrimSpace(config.Engines.Fofa.APIKey) == "" && !hasListedCredential(config.Engines.Fofa.Credentials) {
-				return fmt.Errorf("fofa engine enabled but api_key not set")
+		// 有凭据列表时，api_key 可以为空：池子里的成员同样能完成查询。
+		// 两者都没有才是配置残缺。
+		if strings.TrimSpace(config.Engines.Fofa.APIKey) == "" && !hasListedCredential(config.Engines.Fofa.Credentials) {
+			return fmt.Errorf("fofa engine enabled but api_key not set")
+		}
+		if engine.FofaRequiresEmail(config.Engines.Fofa.BaseURL) {
+			if strings.TrimSpace(config.Engines.Fofa.APIKey) != "" && strings.TrimSpace(config.Engines.Fofa.Email) == "" {
+				return fmt.Errorf("fofa official API requires email")
 			}
-			if engine.FofaRequiresEmail(config.Engines.Fofa.BaseURL) {
-				if strings.TrimSpace(config.Engines.Fofa.APIKey) != "" && strings.TrimSpace(config.Engines.Fofa.Email) == "" {
-					return fmt.Errorf("fofa official API requires email")
-				}
-				for index, credential := range config.Engines.Fofa.Credentials {
-					if strings.TrimSpace(credential.Email) == "" {
-						return fmt.Errorf("fofa official API requires email for credentials[%d]", index)
-					}
+			for index, credential := range config.Engines.Fofa.Credentials {
+				if strings.TrimSpace(credential.Email) == "" {
+					return fmt.Errorf("fofa official API requires email for credentials[%d]", index)
 				}
 			}
 		}
 		if config.Engines.Fofa.BaseURL == "" {
 			return fmt.Errorf("fofa engine enabled but base_url not set")
-		}
-		if config.Engines.Fofa.WebURL == "" {
-			return fmt.Errorf("fofa engine enabled but web_url not set")
 		}
 		if config.Engines.Fofa.QPS <= 0 {
 			return fmt.Errorf("fofa engine qps must be greater than 0")

@@ -8,29 +8,12 @@ import (
 
 // BuildAdapter 按槽位内容建出引擎适配器。
 //
-// 这里没有第二条认证通道：Cookie 槽位建的就是原本那几种 Cookie 适配器，API Key
-// 槽位建的就是原本那几种 API 适配器。池子只负责在它们之间按失败分类选择，不改
-// 写各引擎自己的认证实现。
+// 空间搜索引擎只有 API Key 一条通道：Cookie/浏览器登录态通道已按决议从这五台
+// 引擎上移除，池子只负责在同一个引擎的多把 Key 之间按失败分类选择，不改写各引擎
+// 自己的认证实现。
 func BuildAdapter(record Record, baseURLs map[string]string) (engine.EngineAdapter, error) {
 	name := normalizeEngine(record.Engine)
 	baseURL := strings.TrimSpace(baseURLs[name])
-	if record.Method == "cookie" {
-		switch name {
-		case "fofa":
-			return engine.NewFofaAdapterWithCookie(record.Cookies), nil
-		case "hunter":
-			return engine.NewHunterAdapterWithCookie(record.Cookies), nil
-		case "quake":
-			return engine.NewQuakeAdapterWithCookie(record.Cookies), nil
-		case "zoomeye":
-			return engine.NewZoomEyeAdapterWithCookie(record.Cookies), nil
-		case "shodan":
-			// Shodan 没有网页版会话可以复用，Cookie 认证对它不成立。
-			return nil, invalid("shodan does not support cookie authentication")
-		default:
-			return nil, invalid("unsupported engine %q", name)
-		}
-	}
 	switch name {
 	case "fofa":
 		return engine.NewFofaAdapterWithBaseURL(record.APIKey, record.Email, baseURL), nil

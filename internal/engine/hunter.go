@@ -14,14 +14,11 @@ import (
 
 // HunterAdapter is the Hunter engine adapter for v2.0
 type HunterAdapter struct {
-	meta     EngineMeta
-	apiKey   string
-	baseURL  string
-	client   *resty.Client
-	authed   bool
-	authMode AuthMode
-	cookies  []CookieConfig
-	session  sessionState
+	meta    EngineMeta
+	apiKey  string
+	baseURL string
+	client  *resty.Client
+	authed  bool
 }
 
 // NewHunterAdapter creates a new Hunter adapter
@@ -43,40 +40,11 @@ func NewHunterAdapter(apiKey string) *HunterAdapter {
 			},
 			Enabled: true,
 		},
-		apiKey:   apiKey,
-		baseURL:  "https://hunter.qianxin.com/openApi",
-		client:   resty.New().SetTimeout(30 * time.Second),
-		authed:   apiKey != "",
-		authMode: AuthModeAPIKey,
+		apiKey:  apiKey,
+		baseURL: "https://hunter.qianxin.com/openApi",
+		client:  resty.New().SetTimeout(30 * time.Second),
+		authed:  apiKey != "",
 	}
-}
-
-// NewHunterAdapterWithCookie creates a new Hunter adapter with Cookie auth
-func NewHunterAdapterWithCookie(cookies []CookieConfig) *HunterAdapter {
-	adapter := &HunterAdapter{
-		meta: EngineMeta{
-			Name:       "hunter",
-			Type:       EngineTypeBoth,
-			AuthMethod: AuthMethodCookie,
-			Enabled:    true,
-		},
-		baseURL:  "https://hunter.qianxin.com",
-		client:   resty.New().SetTimeout(30 * time.Second),
-		authed:   len(cookies) > 0,
-		authMode: AuthModeCookie,
-		cookies:  cookies,
-	}
-
-	// 设置 Cookie
-	if len(cookies) > 0 {
-		cookieJar := &cookieJar{cookies: make(map[string][]*http.Cookie)}
-		for _, c := range cookies {
-			cookieJar.cookies[c.Domain] = append(cookieJar.cookies[c.Domain], toHTTPCookie(c))
-		}
-		adapter.client.SetCookieJar(cookieJar)
-	}
-
-	return adapter
 }
 
 func (h *HunterAdapter) Meta() EngineMeta {
@@ -106,15 +74,9 @@ func (h *HunterAdapter) Capabilities() EngineCapabilities {
 }
 
 func (h *HunterAdapter) Authenticate(ctx context.Context) error {
-	switch h.authMode {
-	case AuthModeAPIKey:
-		if h.apiKey == "" {
-			return ErrAuthenticationFailed
-		}
-	case AuthModeCookie:
-		if len(h.cookies) == 0 {
-			return ErrAuthenticationFailed
-		}
+	// 只有 API Key 一种凭据来源：Cookie/浏览器登录态通道不在这台引擎上提供。
+	if h.apiKey == "" {
+		return ErrAuthenticationFailed
 	}
 	h.authed = true
 	return nil
@@ -125,14 +87,7 @@ func (h *HunterAdapter) Search(ctx context.Context, query string, opts SearchOpt
 		return nil, ErrAuthenticationFailed
 	}
 
-	switch h.authMode {
-	case AuthModeAPIKey:
-		return h.searchWithAPIKey(ctx, query, opts)
-	case AuthModeCookie:
-		return h.searchWithCookie(ctx, query, opts)
-	default:
-		return nil, fmt.Errorf("unsupported auth mode: %s", h.authMode)
-	}
+	return h.searchWithAPIKey(ctx, query, opts)
 }
 
 // searchWithAPIKey 使用 API Key 查询
@@ -220,106 +175,6 @@ func (h *HunterAdapter) searchWithAPIKey(ctx context.Context, query string, opts
 	return result, nil
 }
 
-// searchWithCookie 在网页版接口外面记一层登录态证据：上游接受这份 Cookie 就
-// 清掉过期标记，明确拒绝就留下证据。空结果不能证明登录态有效，所以只有明确
-// 拒绝才会标记过期。
-func (h *HunterAdapter) searchWithCookie(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
-	result, err := h.searchWithCookieRequest(ctx, query, opts)
-	if err != nil {
-		h.session.markFailure(err, time.Now())
-		return nil, err
-	}
-	h.session.markSuccess(time.Now())
-	return result, nil
-}
-
-// Channels 报浏览器登录态通道的状态，供健康检查区分"没配 Cookie"和"登录态已
-// 失效"。
-func (h *HunterAdapter) Channels() []ChannelStatus {
-	return cookieChannelStatus(len(h.cookies) > 0, &h.session)
-}
-
-// searchWithCookieRequest 使用 Cookie 查询（网页版 API）
-func (h *HunterAdapter) searchWithCookieRequest(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
-	queryBase64 := base64.StdEncoding.EncodeToString([]byte(query))
-
-	page := opts.EffectivePage()
-	pageSize := opts.EffectivePageSize(50, 10000)
-
-	var resp struct {
-		Code    int    `json:"code"`
-		Message string `json:"message"`
-		Data    struct {
-			Total int `json:"total"`
-			Arr   []struct {
-				URL            string `json:"url"`
-				IP             string `json:"ip"`
-				Port           int    `json:"port"`
-				Protocol       string `json:"protocol"`
-				Title          string `json:"title"`
-				Company        string `json:"company"`
-				Component      string `json:"component"`
-				IcpName        string `json:"icp_name"`
-				IcpNumber      string `json:"icp_number"`
-				Banner         string `json:"banner"`
-				Domain         string `json:"domain"`
-				Number         string `json:"number"`
-				Country        string `json:"country"`
-				Province       string `json:"province"`
-				City           string `json:"city"`
-				UpdatedAt      string `json:"updated_at"`
-				IsRisk         string `json:"is_risk"`
-				IsRiskProtocol string `json:"is_risk_protocol"`
-			} `json:"arr"`
-			ConsumeQuota json.RawMessage `json:"consume_quota"`
-			RestQuota    json.RawMessage `json:"rest_quota"`
-			SyntaxPrompt string          `json:"syntax_prompt"`
-		} `json:"data"`
-	}
-
-	httpReq := h.client.R().
-		SetContext(ctx).
-		SetQueryParam("search", queryBase64).
-		SetQueryParam("page", fmt.Sprintf("%d", page)).
-		SetQueryParam("page_size", fmt.Sprintf("%d", pageSize)).
-		SetQueryParam("is_web", "3").
-		SetResult(&resp)
-
-	// 网页版 API 端点
-	httpResp, err := httpReq.Get(h.baseURL + "/openApi/search")
-	if err != nil {
-		return nil, SearchFailure("hunter", 0, "", RedactedRequestError("hunter web api request failed", err))
-	}
-
-	if httpResp.StatusCode() != http.StatusOK {
-		return nil, SearchFailure("hunter", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
-	}
-
-	if resp.Code != 200 {
-		return nil, SearchFailure("hunter", statusFromCode(resp.Code), resp.Message, nil)
-	}
-
-	assets := h.parseResults(resp.Data.Arr)
-
-	result := &SearchResult{
-		Assets: assets,
-		Pagination: Pagination{
-			Page:               page,
-			PageSize:           pageSize,
-			UpstreamTotal:      resp.Data.Total,
-			UpstreamTotalKnown: true,
-		},
-		Stats: &SearchStats{
-			EnginesUsed:   []string{"hunter"},
-			Channel:       "cookie",
-			ExecutionTime: httpResp.Time(),
-		},
-		Cost: hunterCost(resp.Data.ConsumeQuota, resp.Data.RestQuota),
-	}
-	result.FinishPagination()
-	return result, nil
-}
-
 // parseResults 解析结果
 func (h *HunterAdapter) parseResults(arr []struct {
 	URL            string `json:"url"`
@@ -389,19 +244,8 @@ func hunterCost(consume, rest json.RawMessage) SearchCost {
 func (h *HunterAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	if !h.authed {
 		return &QuotaStatus{
-			Engine:          "hunter",
-			HasAPIKey:       false,
-			IsBrowserLogged: false,
-		}, nil
-	}
-
-	// Cookie 模式不查询配额
-	if h.authMode == AuthModeCookie {
-		return &QuotaStatus{
-			Engine:          "hunter",
-			HasAPIKey:       false,
-			IsBrowserLogged: true,
-			LastCheckTime:   time.Now(),
+			Engine:    "hunter",
+			HasAPIKey: false,
 		}, nil
 	}
 
@@ -432,21 +276,16 @@ func (h *HunterAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	}
 
 	return &QuotaStatus{
-		Engine:          "hunter",
-		HasAPIKey:       true,
-		APIKeyBalance:   float64(resp.Data.RestFreePoint + resp.Data.RestEquityPoint),
-		BalanceKnown:    true,
-		IsBrowserLogged: false,
-		LastCheckTime:   time.Now(),
+		Engine:        "hunter",
+		HasAPIKey:     true,
+		APIKeyBalance: float64(resp.Data.RestFreePoint + resp.Data.RestEquityPoint),
+		BalanceKnown:  true,
+		LastCheckTime: time.Now(),
 	}, nil
 }
 
 func (h *HunterAdapter) IsAuthenticated() bool {
 	return h.authed
-}
-
-func (h *HunterAdapter) GetAuthMode() AuthMode {
-	return h.authMode
 }
 
 // SetProxy configures an HTTP proxy for the Hunter adapter's client.

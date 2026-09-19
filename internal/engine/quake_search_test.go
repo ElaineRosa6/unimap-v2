@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestQuakeCookieSearchUsesCurrentEndpoint(t *testing.T) {
+func TestQuakeSearchUsesCurrentEndpoint(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v3/search/quake_service" {
 			t.Errorf("path = %q, want /api/v3/search/quake_service", r.URL.Path)
@@ -17,8 +17,9 @@ func TestQuakeCookieSearchUsesCurrentEndpoint(t *testing.T) {
 	}))
 	defer server.Close()
 
-	adapter := NewQuakeAdapterWithCookie([]CookieConfig{{Name: "sid", Value: "test", Domain: "127.0.0.1", Path: "/"}})
-	adapter.baseURL = server.URL
+	adapter := NewQuakeAdapter("test-key")
+	// 生产里 baseURL 是 https://quake.360.net/api，搜索端点接在它后面。
+	adapter.baseURL = server.URL + "/api"
 	result, err := adapter.Search(context.Background(), `ip:"127.0.0.1"`, SearchOptions{Page: 1, PageSize: 1})
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)

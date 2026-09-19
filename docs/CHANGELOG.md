@@ -8,6 +8,28 @@ A/B/C 改动提交在分支 `fix/20260918-trustworthy-query` 上（基于 `stabi
 
 ---
 
+## [2026-09-19] 空间搜索引擎只保留 API 通道（分支 `fix/20260918-trustworthy-query`）
+
+五家空间搜索引擎（FOFA/Hunter/ZoomEye/Quake/Shodan）现在只有官方 API Key 一条通道；Cookie/浏览器
+登录态通道按决议整体移除，登录态驱动的能力只留给爱企查股权穿透与 Mode 9.3 可达性验证（尚未实现）。
+
+- **适配器**：四个有网页版的适配器删掉 `NewXxxAdapterWithCookie` / `NewXxxAdapterWithBrowserCookies`、
+  网页版 API 查询实现、`Channels()`/`GetAuthMode()`、`AuthMode` 类型与常量、`cookieJar`/`SetCookies`
+  与 `CookieConfig`；`Authenticate`/`Search` 只剩 API Key 一条判定。`QuotaStatus.IsBrowserLogged` 删除。
+- **回退组合**：`internal/engine/fallback.go` 与 `fallback_test.go` 整体删除；`SearchResult` 的
+  `Source`/`Degraded`/`DegradedReason` 与 `ResolveSource()`、`engine.SourceAPI`/`SourceBrowser`、
+  `executor.EngineResultStats` 的同名字段、`processor.EngineRawResult` 的对应透传字段一并清掉。
+  池子的 `exhaustedError` 退回单一 `fmt.Errorf`，`ErrNoUsableCredential` 从 `engine` 包移除。
+- **配置面**：四台引擎的 `cookies`、fofa 的 `web_url` 与 `use_web_api`、`config.Cookie` 类型从
+  `internal/config` 删除；`normalizeRecords` 在读盘时丢弃 `Method != "api_key"` 的历史槽位，
+  不让它变成一把空 Key。
+- **接口面**：`POST /api/v2/auth/{engine}/cookies` 路由与 `handleSetCookies` 删除；
+  `GET /api/v2/auth/status` 回到 `engine` + `authenticated`；`GET /api/v2/quota` 不再输出
+  `is_browser_logged`。
+- **配套**：`configs/*.yaml`、`docs/API.md`、`docs/openapi.yaml`、`README.md`、
+  `docs/ARCHITECTURE.md`、`docs/AUDIT_REMEDIATION_GUIDE.md` 同步；`tests/` 里的 Cookie 集成用例删除，
+  改为一条“`/cookies` 路由已不存在”的回归断言。
+- 未动：`credentials` 备用槽位、`precision_tiers`、`keyword_confidence`、ICP 限流——都与登录态无关。
 ## [2026-09-19] 备用凭据槽位、查询精度分级与浏览器会话回退（分支 `fix/20260918-trustworthy-query`）
 
 - **备用 Key 进配置**：参考包里唯一的明文凭据是 FOFA 日卡 `58780859c1e960bfa102fffc4c2b3894`
@@ -55,6 +77,8 @@ A/B/C 改动提交在分支 `fix/20260918-trustworthy-query` 上（基于 `stabi
   构建，lint 重新真正执行；命中仍不阻塞合并（仓库保留 `continue-on-error`）。
 - 说明：本轮没有真实凭据，引擎侧全部在假上游（httptest）上验证；参考包的明文日卡已经过期，
   所以“备用 Key 被真正选中”这件事没有被真实上游验证过。
+- **同日更正**：本条目描述的浏览器登录态回退、`channels` 通道状态与 Cookie 配置/接口已于同日按决议
+  整体移除，见本文件上一条“空间搜索引擎只保留 API 通道”。
 
 ## [2026-09-19] 修掉查询路径的并发写竞态（分支 `fix/20260918-trustworthy-query`）
 

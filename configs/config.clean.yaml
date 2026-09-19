@@ -13,11 +13,6 @@ engines:
     base_url: "https://quake.360.net/api"
     qps: 5
     timeout: 30
-    # cookies: 浏览器登录态导出的 Cookie，仅在 api_key 为空时使用
-    # cookies:
-    #   - name: "session"
-    #     value: ""
-    #     domain: ".quake.360.net"
   zoomeye:
     enabled: false
     api_key: ""
@@ -35,10 +30,8 @@ engines:
     api_key: ""
     email: "" # 官方 fofa.info 必填；兼容第三方 API 可留空
     base_url: "https://fofa.info" # API 根地址
-    web_url: "https://fofa.info"
     qps: 3
     timeout: 30
-    use_web_api: false
   shodan:
     enabled: false
     api_key: ""

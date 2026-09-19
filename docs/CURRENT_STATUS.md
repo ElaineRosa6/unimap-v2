@@ -26,6 +26,20 @@
 - 2026-09-17 最小化削减后：生产 Go 23176 → 13620 行，全部 Go 37915 → 20693 行；`internal` 顶层包 24 → 19；直接依赖 13 → 9，间接依赖 30 → 23，`go.sum` 152 → 126 行。
 - v1 保留 Web UI、浏览器自动化等职责；v2 为纯 API/CLI/Agent 执行服务，没有 GUI 构建目标。
 
+## 2026-09-19 空间搜索引擎只保留 API 通道
+
+五家空间搜索引擎（FOFA/Hunter/ZoomEye/Quake/Shodan）现在只有官方 API Key 一条通道，Cookie/浏览器
+登录态通道按决议整体移除；登录态驱动的能力只保留给爱企查股权穿透与 Mode 9.3 可达性验证，两者尚未实现。
+
+- 适配器侧的 `NewXxxAdapterWithCookie` / `NewXxxAdapterWithBrowserCookies`、网页版 API 查询、
+  `Channels()`/`GetAuthMode()`、`cookieJar` 与 `CookieConfig` 全部删除。
+- `internal/engine/fallback.go` 与 `SearchResult.Source/Degraded/DegradedReason`、
+  `executor.EngineResultStats` 的同名字段、`processor.EngineRawResult` 的对应透传字段一并删除。
+- 配置面：四台引擎的 `cookies`、fofa 的 `web_url`/`use_web_api` 从 `internal/config` 删除；历史磁盘上
+  的非 `api_key` 槽位在读取时直接丢弃。
+- 接口面：`POST /api/v2/auth/{engine}/cookies` 路由删除，`GET /api/v2/auth/status` 回到
+  `engine` + `authenticated`，`GET /api/v2/quota` 不再输出 `is_browser_logged`。
+- 与登录态无关的成果保留未动：`credentials` 备用槽位、`precision_tiers`、`keyword_confidence`、ICP 限流。
 ## 2026-09-19 工具链与依赖安全升级
 
 - `go.mod` 声明的 Go 版本从 `1.25.7` 升到 `1.25.13`，`golang.org/x/net` 从 `v0.52.0` 升到 `v0.56.0`
@@ -66,10 +80,9 @@
 - 验证深度：`mode` 的 quick/full/deep 与验证深度仍然无关，本分支只删掉了一个无人读取的字段；做成真实的
   分级验证是一次行为变更（active 模式会失去 `service`/`version`/`banner`），需要单独一轮。`CrossVerify`
   同样没有消费者，本分支未处理。
-- 会话回退与备用凭据槽位同样没有真实上游验证：换通道矩阵、会话失效标记都在假上游（httptest）上覆盖，
-  参考包里的 FOFA 明文日卡已经过期，“备用 Key 被真正选中”没有被真实引擎确认过。
+- 备用凭据槽位没有真实上游验证：池子的换 Key 规则都在假上游（httptest）上覆盖，参考包里的 FOFA 明文日卡\n  已经过期，“备用 Key 被真正选中”没有被真实引擎确认过。
 
-## 2026-09-19 备用凭据、查询精度分级与浏览器会话回退
+## 2026-09-19 备用凭据与查询精度分级
 
 这一轮处理参考包（`自动化信息收集Skills/`，未入库）里可吸收的部分，并补上 API 通道的回退。
 逐项改动见 [CHANGELOG.md](CHANGELOG.md) 的同日条目，可落地的作业约定见
@@ -77,17 +90,14 @@
 
 - **备用凭据**：`configs/config.yaml.example` 的 `fofa.credentials` 里现在有一条备用槽位
   （`id: fofa#legacy-daycard`），内容是参考包里那张 2026-07-19 到期的 FOFA 日卡。它排在 legacy 槽位
-  之后，只有主凭据出现凭据级失败才会轮到；参考包的 Quake/Hunter 没有 Key，示例给的是只配 `cookies`
-  的写法。生产仍推荐加密存储（`./data/engine_credentials.enc`）。
+  之后，只有主凭据出现凭据级失败才会轮到。生产仍推荐加密存储（`./data/engine_credentials.enc`）。
 - **查询精度分级**：`/api/v2/capabilities` 与 `/api/v2/capabilities/{engine}` 新增
   `precision_tiers`，五家引擎各给出 high/medium/low 三档与依据。语法说“怎么写”，分级说“写对之后
   值不值得信”。
 - **模糊查询置信度**：`/api/v2/query` 与 `/api/v2/search` 对正文/裸词这类模糊查询逐引擎输出
   `keyword_confidence`（唯一 IP 数 + 标题命中比例）。字段缺席表示“这次没有模糊查询”。
-- **浏览器会话回退**：同时配了 `api_key` 与 `cookies` 的引擎注册成回退组合；只有凭据级失败才换通道，
-  结果带 `source`（api/browser）、`degraded`、`degraded_reason`。上游明确拒绝 Cookie 后通道状态报
-  `session_expired`，把“没配 Cookie”和“登录态失效”分开；这份通道状态从 `GET /api/v2/auth/status`
-  的 `channels` 数组读出（只走一条通道的引擎不带该字段）。
+- **登录态通道已移除**：本轮一度加上的浏览器会话回退与 `channels` 通道状态，同日晚些按决议整体删除，
+  现状见上面「空间搜索引擎只保留 API 通道」一节。
 
 ## 2026-09-18 稳定化交付
 

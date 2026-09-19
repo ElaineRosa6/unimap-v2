@@ -15,14 +15,11 @@ import (
 
 // ZoomEyeAdapter is the ZoomEye engine adapter for v2.0
 type ZoomEyeAdapter struct {
-	meta     EngineMeta
-	apiKey   string
-	baseURL  string
-	client   *resty.Client
-	authed   bool
-	authMode AuthMode
-	cookies  []CookieConfig
-	session  sessionState
+	meta    EngineMeta
+	apiKey  string
+	baseURL string
+	client  *resty.Client
+	authed  bool
 }
 
 type zoomEyeV2Item struct {
@@ -73,37 +70,8 @@ func NewZoomEyeAdapter(apiKey string) *ZoomEyeAdapter {
 		client: resty.New().
 			SetTimeout(30*time.Second).
 			SetHeader("API-KEY", apiKey),
-		authed:   apiKey != "",
-		authMode: AuthModeAPIKey,
+		authed: apiKey != "",
 	}
-}
-
-// NewZoomEyeAdapterWithCookie creates a new ZoomEye adapter with Cookie auth
-func NewZoomEyeAdapterWithCookie(cookies []CookieConfig) *ZoomEyeAdapter {
-	adapter := &ZoomEyeAdapter{
-		meta: EngineMeta{
-			Name:       "zoomeye",
-			Type:       EngineTypeBoth,
-			AuthMethod: AuthMethodCookie,
-			Enabled:    true,
-		},
-		baseURL:  "https://www.zoomeye.org",
-		client:   resty.New().SetTimeout(30 * time.Second),
-		authed:   len(cookies) > 0,
-		authMode: AuthModeCookie,
-		cookies:  cookies,
-	}
-
-	// 设置 Cookie
-	if len(cookies) > 0 {
-		cookieJar := &cookieJar{cookies: make(map[string][]*http.Cookie)}
-		for _, c := range cookies {
-			cookieJar.cookies[c.Domain] = append(cookieJar.cookies[c.Domain], toHTTPCookie(c))
-		}
-		adapter.client.SetCookieJar(cookieJar)
-	}
-
-	return adapter
 }
 
 func (z *ZoomEyeAdapter) Meta() EngineMeta {
@@ -133,15 +101,9 @@ func (z *ZoomEyeAdapter) Capabilities() EngineCapabilities {
 }
 
 func (z *ZoomEyeAdapter) Authenticate(ctx context.Context) error {
-	switch z.authMode {
-	case AuthModeAPIKey:
-		if z.apiKey == "" {
-			return ErrAuthenticationFailed
-		}
-	case AuthModeCookie:
-		if len(z.cookies) == 0 {
-			return ErrAuthenticationFailed
-		}
+	// 只有 API Key 一种凭据来源：Cookie/浏览器登录态通道不在这台引擎上提供。
+	if z.apiKey == "" {
+		return ErrAuthenticationFailed
 	}
 	z.authed = true
 	return nil
@@ -152,14 +114,7 @@ func (z *ZoomEyeAdapter) Search(ctx context.Context, query string, opts SearchOp
 		return nil, ErrAuthenticationFailed
 	}
 
-	switch z.authMode {
-	case AuthModeAPIKey:
-		return z.searchWithAPIKey(ctx, query, opts)
-	case AuthModeCookie:
-		return z.searchWithCookie(ctx, query, opts)
-	default:
-		return nil, fmt.Errorf("unsupported auth mode: %s", z.authMode)
-	}
+	return z.searchWithAPIKey(ctx, query, opts)
 }
 
 // searchWithAPIKey 使用 API Key 查询
@@ -311,98 +266,6 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-// searchWithCookie 在网页版接口外面记一层登录态证据：上游接受这份 Cookie 就
-// 清掉过期标记，明确拒绝就留下证据。空结果不能证明登录态有效，所以只有明确
-// 拒绝才会标记过期。
-func (z *ZoomEyeAdapter) searchWithCookie(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
-	result, err := z.searchWithCookieRequest(ctx, query, opts)
-	if err != nil {
-		z.session.markFailure(err, time.Now())
-		return nil, err
-	}
-	z.session.markSuccess(time.Now())
-	return result, nil
-}
-
-// Channels 报浏览器登录态通道的状态，供健康检查区分"没配 Cookie"和"登录态已
-// 失效"。
-func (z *ZoomEyeAdapter) Channels() []ChannelStatus {
-	return cookieChannelStatus(len(z.cookies) > 0, &z.session)
-}
-
-// searchWithCookieRequest 使用 Cookie 查询（网页版 API）
-func (z *ZoomEyeAdapter) searchWithCookieRequest(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
-	page := opts.EffectivePage()
-	pageSize := opts.EffectivePageSize(50, 10000)
-
-	var resp struct {
-		Total   int `json:"total"`
-		Matches []struct {
-			Geoinfo struct {
-				Country struct {
-					Names struct {
-						EN string `json:"en"`
-						ZH string `json:"zh-CN"`
-					} `json:"names"`
-				} `json:"country"`
-				City string  `json:"city"`
-				Lon  float64 `json:"lon"`
-				Lat  float64 `json:"lat"`
-			} `json:"geoinfo"`
-			IP       string `json:"ip"`
-			Portinfo struct {
-				Port     int      `json:"port"`
-				Protocol string   `json:"protocol"`
-				Service  string   `json:"service"`
-				Banner   string   `json:"banner"`
-				Title    string   `json:"title"`
-				HTTP     string   `json:"http"`
-				Hostname string   `json:"hostname"`
-				Vuln     []string `json:"vuln"`
-			} `json:"portinfo"`
-			Timestamp string `json:"timestamp"`
-		} `json:"matches"`
-	}
-
-	httpReq := z.client.R().
-		SetContext(ctx).
-		SetQueryParam("query", query).
-		SetQueryParam("page", fmt.Sprintf("%d", page)).
-		SetQueryParam("page_size", fmt.Sprintf("%d", pageSize)).
-		SetQueryParam("type", "host").
-		SetResult(&resp)
-
-	// 网页版 API 端点
-	httpResp, err := httpReq.Get(z.baseURL + "/search")
-	if err != nil {
-		return nil, SearchFailure("zoomeye", 0, "", RedactedRequestError("zoomeye web api request failed", err))
-	}
-
-	if httpResp.StatusCode() != http.StatusOK {
-		return nil, SearchFailure("zoomeye", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
-	}
-
-	assets := z.parseResults(resp.Matches)
-
-	result := &SearchResult{
-		Assets: assets,
-		Pagination: Pagination{
-			Page:               page,
-			PageSize:           pageSize,
-			UpstreamTotal:      resp.Total,
-			UpstreamTotalKnown: true,
-		},
-		Stats: &SearchStats{
-			EnginesUsed:   []string{"zoomeye"},
-			Channel:       "cookie",
-			ExecutionTime: httpResp.Time(),
-		},
-		// Cookie 通道不经过 API 计费，因此没有可标的估算值。
-	}
-	result.FinishPagination()
-	return result, nil
-}
-
 // parseResults 解析结果
 func (z *ZoomEyeAdapter) parseResults(matches []struct {
 	Geoinfo struct {
@@ -463,19 +326,8 @@ func (z *ZoomEyeAdapter) GetSearchURL(query string) string {
 func (z *ZoomEyeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	if !z.authed {
 		return &QuotaStatus{
-			Engine:          "zoomeye",
-			HasAPIKey:       false,
-			IsBrowserLogged: false,
-		}, nil
-	}
-
-	// Cookie 模式不查询配额
-	if z.authMode == AuthModeCookie {
-		return &QuotaStatus{
-			Engine:          "zoomeye",
-			HasAPIKey:       false,
-			IsBrowserLogged: true,
-			LastCheckTime:   time.Now(),
+			Engine:    "zoomeye",
+			HasAPIKey: false,
 		}, nil
 	}
 
@@ -495,12 +347,11 @@ func (z *ZoomEyeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	}
 
 	return &QuotaStatus{
-		Engine:          "zoomeye",
-		HasAPIKey:       true,
-		APIKeyBalance:   balance,
-		BalanceKnown:    true,
-		IsBrowserLogged: false,
-		LastCheckTime:   time.Now(),
+		Engine:        "zoomeye",
+		HasAPIKey:     true,
+		APIKeyBalance: balance,
+		BalanceKnown:  true,
+		LastCheckTime: time.Now(),
 	}, nil
 }
 
@@ -535,10 +386,6 @@ func parseZoomEyeQuota(body []byte) (float64, error) {
 
 func (z *ZoomEyeAdapter) IsAuthenticated() bool {
 	return z.authed
-}
-
-func (z *ZoomEyeAdapter) GetAuthMode() AuthMode {
-	return z.authMode
 }
 
 // SetProxy configures an HTTP proxy for the ZoomEye adapter's client.

@@ -90,8 +90,8 @@
 - **Google**：参考包里只输出 dork 语法给人工使用，没有任何程序化抓取。要程序化就用 API 或
   SerpAPI 这类兼容来源；本机 Chrome headless 只作为可选兜底（默认关闭）。
 - **Hunter 是唯一返回 ICP 备案字段（`icp_name` / `icp_number`）的引擎**，需要备案信息时优先它。
-- **Quake 没有 API Key 时的可用形态是浏览器 Cookie**（页面内 fetch 带 `credentials: 'include'`），
-  这正是会话回退要解决的场景。
+- **五家空间搜索引擎都只走官方 API Key**：参考包那套“Quake/Hunter 靠浏览器 Cookie 兜底”的做法已按决议
+  不采纳，v2 里没有 Cookie/登录态通道；没有 Key 的引擎就是这台引擎这次没有答案。
 - **明文凭据**：参考包里唯一的明文 Key 是一张 2026-07-19 到期的 FOFA 高级会员日卡，已作为备用
   槽位示例写进 `configs/config.yaml.example`；它过期后不会被用到，真用请换成自己的凭据，或改用
   `./data/engine_credentials.enc` 加密存储。

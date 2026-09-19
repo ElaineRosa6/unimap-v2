@@ -148,7 +148,7 @@ func BusinessFailure(engineName, message string) *CredentialError {
 
 // SearchFailureWithKind is SearchFailure for adapters whose upstream does not
 // follow the common status meaning (for example a vendor that answers 200 with
-// an error code, or reports a stale cookie as 403 rather than 401).
+// its own error code instead of an HTTP status).
 func SearchFailureWithKind(engineName string, kind CredentialFailureKind, status int, message string, cause error) *CredentialError {
 	return &CredentialError{Engine: engineName, Kind: kind, Status: status, Message: message, cause: cause}
 }

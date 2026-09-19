@@ -94,7 +94,6 @@ func TestEngineRegistry_GetQuotaStatusIncludesRegisteredUnauthenticatedAdapter(t
 	require.True(t, ok)
 	assert.Equal(t, "fofa", quota.Engine)
 	assert.False(t, quota.HasAPIKey)
-	assert.False(t, quota.IsBrowserLogged)
 }
 
 func TestEngineRegistry_GetQuotaStatusForDistinguishesMissingAdapter(t *testing.T) {

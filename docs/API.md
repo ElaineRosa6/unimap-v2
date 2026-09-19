@@ -17,7 +17,7 @@ X-API-Key: <API_KEY>
 |---|---|
 | `api:read` | 健康、引擎、能力、配额、认证状态、工具列表 |
 | `api:execute` | 查询、资产验证、ICP 与 PDTools 执行 |
-| `api:write` | 引擎 API Key/Cookie 更新 |
+| `api:write` | 引擎 API Key 更新 |
 | `admin` | 全部权限 |
 
 ## v2 路由
@@ -80,17 +80,6 @@ curl -X POST http://localhost:8449/api/v2/query \
 
 每台引擎的 `sources` 还带 `credential_id`：这次调用真正用的是哪一把凭据（`fofa#legacy` 或配置里的
 `id`）。一台引擎只配一把凭据时不输出这个字段。多凭据池的选择与换 Key 规则见“凭据管理”。
-
-同一份 `sources` 里还有三条“这次是谁答的”证据：
-
-| 字段 | 含义 |
-|---|---|
-| `source` | 这次回答来自哪类通道：`api`（API Key）或 `browser`（已登录的浏览器会话）。空表示适配器没有说明，**不代表 `api`** |
-| `degraded` | 结果来自回退通道：主通道出现凭据级失败，浏览器会话顶上了 |
-| `degraded_reason` | 主通道那次失败的原样文本，便于核对为什么回退 |
-
-`degraded` 和“一开始就只配了会话”是两件事：后者 `source` 也是 `browser`，但 `degraded` 为 false。
-通道配置与触发条件见“凭据管理”的浏览器登录态回退一节。
 
 模糊关键词查询（正文、Banner、裸词）另带一份 `keyword_confidence`（`/api/v2/query` 在顶层，
 `/api/v2/search` 在 `engine_stats.<engine>` 里），按引擎分别计算：
@@ -172,7 +161,6 @@ MCP `tools/call` 的结构化返回、以及异步任务的终态，用的是同
 | `has_api_key` | 是否配置了 API Key |
 | `api_key_balance` | 上游报出的余额；只有 `balance_known` 为 `true` 时才有意义 |
 | `balance_known` | 上游是否真的报了余额。`false` 表示余额未知（本次查询失败或从未查询），此时 `api_key_balance` 只是零值，**不得读成“额度耗尽”** |
-| `is_browser_logged` | 是否使用 Cookie 认证 |
 | `last_check_time` / `expires_at` | 上次检查时间、凭据过期时间（Unix 秒） |
 | `error` | 仅在余额未知时出现，说明本次为什么没查到 |
 
@@ -235,7 +223,6 @@ MCP `tools/call` 的结构化返回、以及异步任务的终态，用的是同
 |---|---|---|
 | GET | `/api/v2/auth/status` | `api:read` |
 | POST | `/api/v2/auth/{engine}/apikey` | `api:write` |
-| POST | `/api/v2/auth/{engine}/cookies` | `api:write` |
 
 API Key 请求：
 
@@ -244,41 +231,14 @@ API Key 请求：
 ```
 
 `email` 仅官方 `fofa.info` API 必填；兼容的第三方 FOFA API 只需 `api_key`。端点由 `engines.fofa.base_url` 决定。写入成功后，凭据使用 AES-256-GCM 加密保存，并原子热替换对应引擎适配器。
-这两个写入接口只替换该引擎的 legacy 槽位（`{engine}#legacy`），不会动配置里 `credentials` 列表的其他成员。
-
-Cookie 请求：
-
-```json
-{
-  "cookies":{"fofa_token":"COOKIE_VALUE"},
-  "domain":".fofa.info",
-  "ttl":86400
-}
-```
-
-`domain` 可省略，服务会按引擎填充默认域；`ttl` 默认 24 小时，最大 30 天。到期 Cookie 会从加密存储删除，并停用对应认证状态。Shodan 仅支持 API Key。
+这个写入接口只替换该引擎的 legacy 槽位（`{engine}#legacy`），不会动配置里 `credentials` 列表的其他成员。
 
 凭据文件由 `web.auth.credential_store` 与 `web.auth.credential_key_file` 配置。生产环境可通过 `UNIMAP_CREDENTIAL_KEY` 提供 Base64 编码的 32 字节主密钥。
 
-**通道状态**
+**认证状态**
 
-`GET /api/v2/auth/status` 逐台引擎返回认证状态。同时持有 API 与浏览器两条通道的引擎会多出一个
-`channels` 数组，把三种处境分开——没配这条通道（`configured: false`）、配了且本地判定可用、
-配了但被上游拒绝过（`session_expired: true` 加 `last_error`）。只给一个 `authenticated` 布尔值时，
-后两种长得一样，而失效的登录态不会报错，只会让每次查询返回空结果。
-
-```json
-{"success":true,"data":{"total":1,"statuses":[{"engine":"fofa","authenticated":true,"channels":[
-  {"source":"api","configured":true,"authenticated":true,"checked_at":"2026-09-19T10:00:00Z"},
-  {"source":"browser","configured":true,"authenticated":true,"fallbacks":1,
-   "last_fallback_at":"2026-09-19T09:59:59Z",
-   "last_fallback_reason":"engine fofa: invalid credential ...","checked_at":"2026-09-19T10:00:00Z"}
-]]}}
-```
-
-`fallbacks`、`last_fallback_at`、`last_fallback_reason` 说明回退真的发生过、以及触发它的主通道失败
-原文。`channels` 缺席表示这台引擎只有一条通道，不是“有一条没配的通道”。
-
+`GET /api/v2/auth/status` 逐台引擎返回 `engine` 与 `authenticated`。空间搜索引擎只有 API Key
+一条通道，所以这里没有通道级明细：`authenticated` 为 `false` 就表示这台引擎当前没有可用凭据。
 **多凭据池**
 
 一台引擎可以配多把凭据。`engines.<engine>.api_key` 是 legacy 槽位，等同列表里的第一项；`credentials`
@@ -312,38 +272,9 @@ engines:
   `engine_stats.<engine>.credential_id`（`/api/v2/search`）里，取值是 `fofa#legacy` 或配置里的 `id`；
   没有池的单适配器部署不输出这个字段。
 
-配置里的 `credentials` 在进程启动时装进池子，改配置需重启生效；上面两个写入接口只作用于 legacy 槽位，
+配置里的 `credentials` 在进程启动时装进池子，改配置需重启生效；上面的写入接口只作用于 legacy 槽位，
 写入后立即热替换适配器，不影响列表里的成员。池里的凭据全部不可用只让这台引擎这一次没有答案，其他引擎
 照常执行。
-
-**浏览器登录态回退**
-
-`credentials` 换的是“用哪把 Key 问”，会话回退换的是“用哪种方式问”，两者互不替代。同一台引擎
-同时配了 API Key 和 `cookies` 时，先走 API 通道；只有 API 通道给出**凭据级**失败才改用会话：
-
-| 触发的失败 | 不触发的失败 |
-|---|---|
-| Key 无效（401、`授权失败`）、被限流、额度耗尽、权限不足（403 计划限制）、池里所有 Key 都在冷却 | 上游 5xx、网络错误、请求取消或超时 |
-
-后三类说明是服务或这次运行出了问题，换通道只会把同一笔失败再花一次。
-
-```yaml
-engines:
-  hunter:
-    api_key: "${HUNTER_API_KEY}"   # 主通道
-    cookies:                       # 回退通道：来自已登录的浏览器会话
-      - name: "sessionid"
-        value: ""
-        domain: ".qianxin.com"
-```
-
-只配 `cookies`（不填 `api_key`）时它就是这台引擎的主通道，`source` 直接是 `browser`、`degraded`
-为 false。Quake 与 Hunter 没有可用的 API Key 时就是这种配法。
-
-两条通道都失败时错误里同时保留主通道与回退通道的原因，不会用后者的失败覆盖前者。会话被上游明确
-拒绝（401 或“登录失效/请重新登录”这类业务码）后，`GET /api/v2/auth/status` 的 `channels` 里会
-出现 `session_expired: true` 与 `last_error`：这是“配了 Cookie 但需要重新导出”，和“没配 Cookie”
-是两回事——后者 `configured` 为 false。查询本身返回空**不会**被当成登录态失效，空结果说明不了这件事。
 
 ### ICP 与 ProjectDiscovery
 

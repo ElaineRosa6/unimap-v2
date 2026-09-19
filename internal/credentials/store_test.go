@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -38,13 +37,15 @@ func TestStoreEncryptsAndReloadsCredentials(t *testing.T) {
 	assert.Equal(t, "fofa#legacy", loaded["fofa"][0].ID)
 	assert.Equal(t, "fofa#0", loaded["fofa"][1].ID)
 
-	loaded["hunter"] = []Record{{Engine: "hunter", Method: "cookie", Cookies: []engine.CookieConfig{{Name: "sid", Value: "cookie-secret"}}, UpdatedAt: time.Now()}}
+	// 历史格式里的非 api_key 槽位在写入时被丢弃：空间搜索引擎已只有 API Key
+	// 一条通道，留着它只会让"没有凭据"和"有一份谁也建不出来的凭据"看起来一样。
+	loaded["hunter"] = []Record{{Engine: "hunter", Method: "cookie", UpdatedAt: time.Now()}}
 	require.NoError(t, store.Save(loaded))
 	loadedAgain, err := store.Load()
 	require.NoError(t, err)
-	require.Len(t, loadedAgain, 2)
-	assert.Equal(t, "cookie-secret", loadedAgain["hunter"][0].Cookies[0].Value)
-	assert.Equal(t, "hunter#0", loadedAgain["hunter"][0].ID, "没有 id 的槽位按位置补上稳定 id")
+	require.Len(t, loadedAgain, 1)
+	_, hasHunter := loadedAgain["hunter"]
+	assert.False(t, hasHunter, "非 api_key 方法的历史槽位不该被恢复")
 }
 
 func TestStoreRejectsWrongKey(t *testing.T) {

@@ -49,22 +49,16 @@ func TestBuildEngineRegistryRegistersUnauthenticatedEngineWithoutCredentials(t *
 	assert.False(t, adapter.IsAuthenticated())
 }
 
-// 只有 Cookie 时走 Cookie 通道，两者都有时以 api_key 为准——与本次改动前
-// BuildEngineRegistry 的选择一致。
-func TestConfiguredCredentialRecordsKeepsLegacyChannelChoice(t *testing.T) {
+// 空间搜索引擎只有 API Key 一条通道：没配 Key 的引擎不进凭据池。
+func TestConfiguredCredentialRecordsOnlyBuildsAPIKeySlots(t *testing.T) {
 	cfg := &config.Config{}
-	cfg.Engines.Hunter.Cookies = []config.Cookie{{Name: "sid", Value: "v", Domain: ".qianxin.com"}}
 	cfg.Engines.Quake.APIKey = "quake-key"
-	cfg.Engines.Quake.Cookies = []config.Cookie{{Name: "sid", Value: "v", Domain: ".360.cn"}}
 
 	records := ConfiguredCredentialRecords(cfg)
 
-	require.Len(t, records["hunter"], 1)
-	assert.Equal(t, "cookie", records["hunter"][0].Method)
-	assert.Equal(t, "hunter#legacy", records["hunter"][0].ID)
-
 	require.Len(t, records["quake"], 1)
-	assert.Equal(t, "api_key", records["quake"][0].Method, "有 api_key 时不该退回 Cookie 通道")
+	assert.Equal(t, "api_key", records["quake"][0].Method)
+	assert.Equal(t, "quake#legacy", records["quake"][0].ID)
 	assert.Equal(t, "quake-key", records["quake"][0].APIKey)
 }
 
@@ -126,49 +120,8 @@ func TestQuotaManagerAdapterUsesCallerContext(t *testing.T) {
 		"配额查询没有拿到调用方的 context，实际看到的错误是 %v", adapter.ctxErr)
 }
 
-// API Key 与浏览器会话同时配上时，这台引擎注册成回退组合：先走 API 通道，
-// 通道级失败后自动改用浏览器登录态。两条通道各自的状态要能读出来。
-func TestBuildEngineRegistryWiresBrowserSessionAsAPIFallback(t *testing.T) {
-	cfg := &config.Config{}
-	cfg.Engines.Fofa.Enabled = true
-	cfg.Engines.Fofa.APIKey = "primary-key"
-	cfg.Engines.Fofa.Email = "user@example.test"
-	cfg.Engines.Fofa.Cookies = []config.Cookie{{Name: "fofa_token", Value: "session", Domain: ".fofa.info"}}
-
-	registry := BuildEngineRegistry(cfg)
-	adapter, err := registry.GetAdapter("fofa")
-	require.NoError(t, err)
-	_, wired := adapter.(*engine.FallbackAdapter)
-	require.True(t, wired, "API Key 与会话都配了就应该是回退组合，实际是 %T", adapter)
-
-	reporter, ok := adapter.(engine.ChannelReporter)
-	require.True(t, ok, "回退组合要能报通道状态")
-	channels := reporter.Channels()
-	require.Len(t, channels, 2)
-	assert.Equal(t, engine.SourceAPI, channels[0].Source)
-	assert.Equal(t, engine.SourceBrowser, channels[1].Source)
-	assert.True(t, channels[0].Configured)
-	assert.True(t, channels[1].Configured)
-	assert.False(t, channels[1].SessionExpired, "还没被上游拒绝过时不该报登录态失效")
-}
-
-// 只有 Cookie 时它本来就是主通道，不该再包一层回退：同一条通道既当主又当回退
-// 只会让 Source 说谎。
-func TestBuildEngineRegistryDoesNotBuildFallbackFromTheSameChannel(t *testing.T) {
-	cfg := &config.Config{}
-	cfg.Engines.Hunter.Enabled = true
-	cfg.Engines.Hunter.Cookies = []config.Cookie{{Name: "sid", Value: "v", Domain: ".qianxin.com"}}
-
-	registry := BuildEngineRegistry(cfg)
-	adapter, err := registry.GetAdapter("hunter")
-	require.NoError(t, err)
-	_, wired := adapter.(*engine.FallbackAdapter)
-	assert.False(t, wired, "只有会话凭据时它就是主通道，不需要回退包装")
-	assert.True(t, adapter.IsAuthenticated())
-}
-
-// 会话没有配就不建回退壳：包一层不产生回退能力的壳只会让状态看起来比实际好。
-func TestBuildEngineRegistrySkipsFallbackWithoutCookies(t *testing.T) {
+// 只有 API Key 一种凭据时，引擎注册成普通适配器，不带任何回退包装。
+func TestBuildEngineRegistryBuildsPlainAdapterForSingleCredential(t *testing.T) {
 	cfg := &config.Config{}
 	cfg.Engines.Quake.Enabled = true
 	cfg.Engines.Quake.APIKey = "quake-key"
@@ -176,6 +129,5 @@ func TestBuildEngineRegistrySkipsFallbackWithoutCookies(t *testing.T) {
 	registry := BuildEngineRegistry(cfg)
 	adapter, err := registry.GetAdapter("quake")
 	require.NoError(t, err)
-	_, wired := adapter.(*engine.FallbackAdapter)
-	assert.False(t, wired)
+	assert.True(t, adapter.IsAuthenticated())
 }

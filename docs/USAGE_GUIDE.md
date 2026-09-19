@@ -2,7 +2,7 @@
 
 ## 概述
 
-UniMap v2 是 AI Agent 的网络空间资产侦察 Skill，支持绕过登录墙免费使用搜索引擎网页版额度。
+UniMap v2 是 AI Agent 的网络空间资产侦察 Skill：通过各引擎官方 API 查询网络空间资产，并把结果归一化后交给 Agent。
 
 ## 快速开始
 
@@ -39,56 +39,22 @@ go run ./cmd/unimap-web
 
 ## 认证模式
 
-UniMap v2 支持三种认证模式：
-
-### 模式 1: API Key（付费）
-
-使用付费 API Key，消耗配额。
+五家空间搜索引擎（FOFA/Hunter/ZoomEye/Quake/Shodan）都只走官方 API Key 一条通道：Cookie/浏览器
+登录态通道按决议移除，写进配置也不会生效。
 
 ```yaml
 engines:
   fofa:
     enabled: true
     api_key: "your_api_key"
-    email: "your_email"
+    email: "your_email"     # 官方 fofa.info 必填；第三方兼容 API 可留空
   hunter:
     enabled: true
     api_key: "your_api_key"
 ```
 
-### 模式 2: Cookie（免费，手动）
-
-使用网页版免费额度，需要手动获取 Cookie。
-
-```yaml
-engines:
-  fofa:
-    enabled: true
-    cookies:
-      - name: "fofa_token"
-        value: "your_token"
-        domain: ".fofa.info"
-```
-
-**获取 Cookie 方法：**
-1. 在浏览器中登录搜索引擎网页版
-2. 打开开发者工具（F12）
-3. 切换到 Application/Storage 标签
-4. 复制 Cookie 值
-
-### 模式 3: 浏览器自动登录（免费）
-
-自动登录获取 Cookie，免费使用网页版额度。
-
-```yaml
-engines:
-  fofa:
-    enabled: true
-    browser_auth: true
-    username: "your_username"
-    password: "your_password"
-```
-
+一台引擎可以配多把 Key：`credentials` 列表里的槽位按书写顺序排在 `api_key` 之后，只有前一把出现
+凭据级失败（无效、被限流、额度耗尽）才轮到它们。规则见 [API.md](API.md) 的“多凭据池”。
 ## API 接口
 
 ### 搜索引擎查询
@@ -341,27 +307,15 @@ nuclei -u https://example.com -severity critical,high
 
 ## 常见问题
 
-### Q: Cookie 模式和 API Key 模式有什么区别？
+### Q: 凭据怎么保存？
 
-A: 
-- API Key 模式：使用付费 API，消耗配额，稳定性高
-- Cookie 模式：使用网页版免费额度，不消耗配额，但 Cookie 可能过期
-
-### Q: 如何获取 Cookie？
-
-A:
-1. 在浏览器中登录搜索引擎网页版
-2. 打开开发者工具（F12）
-3. 切换到 Application/Storage 标签
-4. 复制 Cookie 值
-
-### Q: 浏览器自动登录安全吗？
-
-A: 浏览器模式会在本地启动 Chrome 并自动登录，密码只在本地使用，不会发送到第三方。
+A: 通过 `POST /api/v2/auth/{engine}/apikey` 写入的 Key 使用 AES-256-GCM 加密保存到
+`web.auth.credential_store` 指定的文件，并原子热替换对应引擎适配器；配置文件里的 Key 保持明文，
+改配置需重启生效。
 
 ### Q: 支持哪些搜索引擎？
 
-A: 目前支持 FOFA、Hunter、ZoomEye、Quake、Shodan。
+A: 目前支持 FOFA、Hunter、ZoomEye、Quake、Shodan，五家都只支持官方 API Key。
 
 ### Q: 如何配置代理？
 
@@ -373,7 +327,6 @@ proxy:
   http: "http://127.0.0.1:7890"
   socks5: "socks5://127.0.0.1:7891"
 ```
-
 ## 更多文档
 
 - [架构设计](docs/ARCHITECTURE.md)

@@ -17,7 +17,6 @@ type Config struct {
 			BaseURL     string       `yaml:"base_url"`
 			QPS         int          `yaml:"qps"`
 			Timeout     int          `yaml:"timeout"`
-			Cookies     []Cookie     `yaml:"cookies"`
 			QuotaGroup  string       `yaml:"quota_group"`
 			Credentials []Credential `yaml:"credentials"`
 		} `yaml:"quake"`
@@ -27,7 +26,6 @@ type Config struct {
 			BaseURL     string       `yaml:"base_url"`
 			QPS         int          `yaml:"qps"`
 			Timeout     int          `yaml:"timeout"`
-			Cookies     []Cookie     `yaml:"cookies"`
 			QuotaGroup  string       `yaml:"quota_group"`
 			Credentials []Credential `yaml:"credentials"`
 		} `yaml:"zoomeye"`
@@ -37,7 +35,6 @@ type Config struct {
 			BaseURL     string       `yaml:"base_url"`
 			QPS         int          `yaml:"qps"`
 			Timeout     int          `yaml:"timeout"`
-			Cookies     []Cookie     `yaml:"cookies"`
 			QuotaGroup  string       `yaml:"quota_group"`
 			Credentials []Credential `yaml:"credentials"`
 		} `yaml:"hunter"`
@@ -46,11 +43,8 @@ type Config struct {
 			APIKey      string       `yaml:"api_key"`
 			Email       string       `yaml:"email"`
 			BaseURL     string       `yaml:"base_url"`
-			WebURL      string       `yaml:"web_url"`
 			QPS         int          `yaml:"qps"`
 			Timeout     int          `yaml:"timeout"`
-			UseWebAPI   bool         `yaml:"use_web_api"`
-			Cookies     []Cookie     `yaml:"cookies"`
 			QuotaGroup  string       `yaml:"quota_group"`
 			Credentials []Credential `yaml:"credentials"`
 		} `yaml:"fofa"`
@@ -150,16 +144,6 @@ type Config struct {
 		RetentionDays int    `yaml:"retention_days"`
 		MaxRecords    int    `yaml:"max_records"`
 	} `yaml:"persistence"`
-}
-
-// Cookie Cookie配置
-type Cookie struct {
-	Name     string `yaml:"name"`
-	Value    string `yaml:"value"`
-	Domain   string `yaml:"domain"`
-	Path     string `yaml:"path"`
-	HTTPOnly bool   `yaml:"http_only"`
-	Secure   bool   `yaml:"secure"`
 }
 
 // Credential 是配置文件里的一个池成员。

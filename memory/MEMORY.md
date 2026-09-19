@@ -26,7 +26,7 @@
 - PortVerifier 和 AnnotationEngine 已接入 executor 管线
 - `/api/v2/verify` 已接入 PortVerifier，返回真实端口状态、置信度、响应时间和服务指纹
 - 引擎凭据写入接口已接通 AES-256-GCM 加密存储，并热替换运行中适配器
-- Cookie 支持 TTL 生命周期管理；FOFA 浏览器 Cookie 模式已接通
+- ~~Cookie 支持 TTL 生命周期管理；FOFA 浏览器 Cookie 模式已接通~~（2026-09-19 按决议移除：五家空间搜索引擎只保留官方 API Key 通道）
 - 查询结果支持权限受限 JSON 快照、保留天数与最大记录数控制
 - MCP Server 重命名为 Skill API（`/skill/v1/` 主路由，`/mcp/v1/` 向后兼容）
 - Skill API 路由加 API Key 鉴权

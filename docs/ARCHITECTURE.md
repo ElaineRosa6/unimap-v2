@@ -49,11 +49,11 @@ HTTP API / Standard MCP / Skill REST compatibility / CLI
 |---|---|
 | `internal/service/` | 统一查询 facade、缓存、结果持久化、异步任务与路由预览 |
 | `internal/executor/` | 四种模式、引擎执行、Processor/Verifier/Annotator/PDTools 管线 |
-| `internal/engine/` | 五引擎 API/Cookie 适配、标准化、配额和代理 |
+| `internal/engine/` | 五引擎 API 适配、标准化、配额和代理 |
 | `internal/processor/` | IP:Port 去重、字段合并、L0-L3 可靠性 |
 | `internal/verifier/` | TCP、HTTP、TLS 与服务指纹验证 |
 | `internal/annotator/` | 新鲜度、风险、交叉验证与地理标注 |
-| `internal/credentials/` | AES-256-GCM 凭据文件、Cookie TTL、热替换与重启恢复 |
+| `internal/credentials/` | AES-256-GCM 凭据文件、热替换与重启恢复 |
 | `internal/auth/` | API Key 哈希存储和 api:read/api:execute/api:write/admin 权限 |
 | `internal/skill/` | Skill 描述、参数校验与执行 facade；提供 `/skill/v1/` 及 `/mcp/v1/` REST |
 | `internal/mcpserver/` | 基于官方 SDK 的标准 MCP Streamable HTTP 适配；复用同一 Skill Registry |
@@ -64,11 +64,11 @@ HTTP API / Standard MCP / Skill REST compatibility / CLI
 
 ## 认证与数据
 
-- 引擎凭据：API Key 优先；FOFA/Hunter/Quake/ZoomEye 支持 Cookie；Shodan 仅 API Key。
+- 引擎凭据：五家空间搜索引擎都只走官方 API Key 通道。
 - 服务鉴权：`Authorization: Bearer` 或 `X-API-Key`，按三类 scope 分路由。
 - 凭据持久化：AES-256-GCM；主密钥使用环境变量或权限受限的独立 key 文件。
 - 查询持久化：非缓存查询写入权限受限 JSON 快照，受保留天数和最大条数限制。
-- 错误输出：结构化错误码；URL、Key、Cookie 和远端错误均经过脱敏。
+- 错误输出：结构化错误码；URL、Key 和远端错误均经过脱敏。
 
 ## 其他执行面
 

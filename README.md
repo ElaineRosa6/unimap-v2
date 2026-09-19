@@ -10,7 +10,7 @@
 |------|------|----------------|
 | AI Agent 集成 | 搜索引擎没有 Skill 接口 | 统一 Skill API（REST） |
 | 多引擎管理 | 每个引擎 API 不同 | 统一查询接口 + 结果归一化 |
-| API Key 管理 | 每个引擎单独配置 | Cookie/API Key 统一认证管理 |
+| API Key 管理 | 每个引擎单独配置 | API Key 统一认证管理 |
 | 工具链整合 | subfinder/naabu/httpx 各自独立 | PDTools 统一调用 + 工作流编排 |
 
 **与 uncover 的区别：**
@@ -18,7 +18,6 @@
 | 功能 | uncover | UniMap v2 |
 |------|---------|-----------|
 | API 查询 | 支持 | 支持 |
-| Cookie 查询 | 不支持 | 支持（FOFA/Hunter/ZoomEye/Quake） |
 | 配额追踪 | 不支持 | 支持 |
 | AI Agent 集成 | CLI 工具 | Skill API（REST） |
 | PDTools 工具链 | 不支持 | subfinder/naabu/httpx/nuclei/dnsx |
@@ -32,13 +31,8 @@ AI Agent 生成引擎原生查询
 UniMap Skill 接收请求
         ↓
 ┌─────────────────────────────────────────┐
-│          认证方式选择                    │
-├─────────────────────────────────────────┤
-│ 1. API Key 模式（如果有付费 Key）        │
-│    → 直接调用 API                        │
-│                                          │
-│ 2. Cookie 模式（免费）                   │
-│    → 使用浏览器 Cookie 调用网页版 API    │
+│          认证方式：API Key               │
+│    → 直接调用各引擎官方 API              │
 └─────────────────────────────────────────┘
         ↓
 适配器执行搜索 + 标准化结果
@@ -50,13 +44,13 @@ UniMap Skill 接收请求
 
 ## 支持的搜索引擎
 
-| 引擎 | API Key 模式 | Cookie 模式 | 免费额度 |
-|------|-------------|-------------|----------|
-| FOFA | ✅ | ✅ | 100 次/天 |
-| Hunter | ✅ | ✅ | 有限 |
-| ZoomEye | ✅ | ✅ | 有限 |
-| Quake | ✅ | ✅ | 有限 |
-| Shodan | ✅ | — | 100 次/月 |
+| 引擎 | API Key 模式 | 免费额度 |
+|------|-------------|----------|
+| FOFA | ✅ | 100 次/天 |
+| Hunter | ✅ | 有限 |
+| ZoomEye | ✅ | 有限 |
+| Quake | ✅ | 有限 |
+| Shodan | ✅ | 100 次/月 |
 
 > **注**：浏览器自动化模式不在 v2 范围内（v2 专注于 API 查询 + PDTools 工具链）。需要浏览器结构化采集和截图的场景请使用 [unimap v1](../unimap/)。
 
@@ -84,22 +78,11 @@ Linux/macOS：
 # 1. 配置
 cp configs/config.yaml.example configs/config.yaml
 
-# 2. 配置认证方式（选择一种）
-
-# 方式 A: API Key（付费）
+# 2. 配置认证方式（每家引擎一把 API Key）
 engines:
   fofa:
     api_key: "your_api_key"
     email: "your_email"
-
-# 方式 B: Cookie（免费）
-engines:
-  fofa:
-    cookie_auth: true
-    cookies:
-      - name: "fofa_token"
-        value: "xxx"
-        domain: ".fofa.info"
 
 # 3. 构建运行（另开终端执行后面的 CLI 命令）
 bash ./build.sh
@@ -139,19 +122,12 @@ Docker 启动另用 `pwsh -File scripts/start.ps1 -Mode Docker` 或 `bash script
 engines:
   fofa:
     enabled: true
-    # 认证方式优先级：api_key > cookies
-    api_key: ""           # 方式 A: API Key
+    api_key: ""
     email: ""
-    cookies: []           # 方式 B: Cookie
 
   hunter:
     enabled: true
-    # 认证方式优先级：api_key > cookies
     api_key: ""
-    cookies:
-      - name: "hunter_token"
-        value: "xxx"
-        domain: ".hunter.qianxin.com"
 
 # 代理配置（可选）
 proxy:
@@ -174,7 +150,7 @@ proxy:
 
 | 能力 | 状态 |
 |---|---|
-| 5 引擎 API 查询（API Key + Cookie 双模认证） | ✅ |
+| 5 引擎 API 查询（API Key 认证） | ✅ |
 | 4 种工作流模式（passive/active/aggressive/stealth） | ✅ |
 | 端口验证 + 风险标注（executor 管线已接通） | ✅ |
 | 资产验证 API（`POST /api/v2/verify`，真实 TCP/协议探测） | ✅ |
@@ -189,9 +165,8 @@ proxy:
 | Prometheus 指标 | ❌ 未接入（`internal/metrics` 无任何消费者，已按最小化原则移除） |
 | Docker 生产化（health check，非 root，alpine） | ⚠️ 未验证：本机没有 docker，2026-09-18 起的分支未实跑；最近一次实跑是 2026-08-02 的旧修订（见 docs/VERIFICATION_20260802.md） |
 | 结果持久化（权限受限 JSON 快照 + 保留策略） | ✅ |
-| 凭据加密存储、Cookie TTL 与适配器热更新 | ✅ |
+| 凭据加密存储与适配器热更新 | ✅ |
 | 多凭据池（配置顺序换 Key、失败分类、共享额度分组、冷却记忆跨热更新保留） | ✅ |
-| FOFA 浏览器 Cookie 认证 | ✅ |
 | API / Skill / CLI 统一 Executor 管线与等价契约测试 | ✅ |
 | 异步查询（任务状态、进度事件、取消、超时） | ✅ |
 | 无远端请求的路由预览 | ✅ |

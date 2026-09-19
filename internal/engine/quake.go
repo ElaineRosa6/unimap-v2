@@ -14,14 +14,11 @@ import (
 
 // QuakeAdapter is the Quake engine adapter for v2.0
 type QuakeAdapter struct {
-	meta     EngineMeta
-	apiKey   string
-	baseURL  string
-	client   *resty.Client
-	authed   bool
-	authMode AuthMode
-	cookies  []CookieConfig
-	session  sessionState
+	meta    EngineMeta
+	apiKey  string
+	baseURL string
+	client  *resty.Client
+	authed  bool
 }
 
 func quakeSuccessCode(code any) bool {
@@ -84,37 +81,8 @@ func NewQuakeAdapter(apiKey string) *QuakeAdapter {
 		client: resty.New().
 			SetTimeout(30*time.Second).
 			SetHeader("X-QuakeToken", apiKey),
-		authed:   apiKey != "",
-		authMode: AuthModeAPIKey,
+		authed: apiKey != "",
 	}
-}
-
-// NewQuakeAdapterWithCookie creates a new Quake adapter with Cookie auth
-func NewQuakeAdapterWithCookie(cookies []CookieConfig) *QuakeAdapter {
-	adapter := &QuakeAdapter{
-		meta: EngineMeta{
-			Name:       "quake",
-			Type:       EngineTypeBoth,
-			AuthMethod: AuthMethodCookie,
-			Enabled:    true,
-		},
-		baseURL:  "https://quake.360.net",
-		client:   resty.New().SetTimeout(30 * time.Second),
-		authed:   len(cookies) > 0,
-		authMode: AuthModeCookie,
-		cookies:  cookies,
-	}
-
-	// 设置 Cookie
-	if len(cookies) > 0 {
-		cookieJar := &cookieJar{cookies: make(map[string][]*http.Cookie)}
-		for _, c := range cookies {
-			cookieJar.cookies[c.Domain] = append(cookieJar.cookies[c.Domain], toHTTPCookie(c))
-		}
-		adapter.client.SetCookieJar(cookieJar)
-	}
-
-	return adapter
 }
 
 func (q *QuakeAdapter) Meta() EngineMeta {
@@ -144,15 +112,9 @@ func (q *QuakeAdapter) Capabilities() EngineCapabilities {
 }
 
 func (q *QuakeAdapter) Authenticate(ctx context.Context) error {
-	switch q.authMode {
-	case AuthModeAPIKey:
-		if q.apiKey == "" {
-			return ErrAuthenticationFailed
-		}
-	case AuthModeCookie:
-		if len(q.cookies) == 0 {
-			return ErrAuthenticationFailed
-		}
+	// 只有 API Key 一种凭据来源：Cookie/浏览器登录态通道不在这台引擎上提供。
+	if q.apiKey == "" {
+		return ErrAuthenticationFailed
 	}
 	q.authed = true
 	return nil
@@ -163,14 +125,7 @@ func (q *QuakeAdapter) Search(ctx context.Context, query string, opts SearchOpti
 		return nil, ErrAuthenticationFailed
 	}
 
-	switch q.authMode {
-	case AuthModeAPIKey:
-		return q.searchWithAPIKey(ctx, query, opts)
-	case AuthModeCookie:
-		return q.searchWithCookie(ctx, query, opts)
-	default:
-		return nil, fmt.Errorf("unsupported auth mode: %s", q.authMode)
-	}
+	return q.searchWithAPIKey(ctx, query, opts)
 }
 
 // searchWithAPIKey 使用 API Key 查询
@@ -255,103 +210,6 @@ func (q *QuakeAdapter) searchWithAPIKey(ctx context.Context, query string, opts 
 	return result, nil
 }
 
-// searchWithCookie 在网页版接口外面记一层登录态证据：上游接受这份 Cookie 就
-// 清掉过期标记，明确拒绝就留下证据。空结果不能证明登录态有效，所以只有明确
-// 拒绝才会标记过期。
-func (q *QuakeAdapter) searchWithCookie(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
-	result, err := q.searchWithCookieRequest(ctx, query, opts)
-	if err != nil {
-		q.session.markFailure(err, time.Now())
-		return nil, err
-	}
-	q.session.markSuccess(time.Now())
-	return result, nil
-}
-
-// Channels 报浏览器登录态通道的状态，供健康检查区分"没配 Cookie"和"登录态已
-// 失效"。
-func (q *QuakeAdapter) Channels() []ChannelStatus {
-	return cookieChannelStatus(len(q.cookies) > 0, &q.session)
-}
-
-// searchWithCookieRequest 使用 Cookie 查询（网页版 API）
-func (q *QuakeAdapter) searchWithCookieRequest(ctx context.Context, query string, opts SearchOptions) (*SearchResult, error) {
-	page := opts.EffectivePage()
-	pageSize := opts.EffectivePageSize(50, 10000)
-
-	var resp struct {
-		Code    any    `json:"code"`
-		Message string `json:"message"`
-		Data    []struct {
-			IP        string `json:"ip"`
-			Port      int    `json:"port"`
-			Transport string `json:"transport"`
-			Service   struct {
-				Name string `json:"name"`
-				HTTP struct {
-					Server string `json:"server"`
-					Title  string `json:"title"`
-					Host   string `json:"host"`
-				} `json:"http"`
-			} `json:"service"`
-			Hostname string `json:"hostname"`
-			CN       string `json:"location"`
-			Time     string `json:"time"`
-		} `json:"data"`
-		Meta struct {
-			Pagination struct {
-				Total int `json:"total"`
-			} `json:"pagination"`
-		} `json:"meta"`
-	}
-
-	searchReq := map[string]interface{}{
-		"query":        query,
-		"start":        (page - 1) * pageSize,
-		"size":         pageSize,
-		"ignore_cache": false,
-		"include":      []string{"service.http.title", "service.http.server", "service.http.host", "hostname", "location"},
-	}
-
-	httpResp, err := q.client.R().
-		SetContext(ctx).
-		SetBody(searchReq).
-		SetResult(&resp).
-		Post(q.baseURL + "/api/v3/search/quake_service")
-
-	if err != nil {
-		return nil, SearchFailure("quake", 0, "", RedactedRequestError("quake web api request failed", err))
-	}
-
-	if httpResp.StatusCode() != http.StatusOK {
-		return nil, SearchFailure("quake", httpResp.StatusCode(), SanitizeBody(httpResp.String()), nil)
-	}
-
-	if !quakeSuccessCode(resp.Code) {
-		return nil, SearchFailure("quake", quakeErrorStatus(resp.Code), resp.Message, nil)
-	}
-
-	assets := q.parseResults(resp.Data)
-
-	result := &SearchResult{
-		Assets: assets,
-		Pagination: Pagination{
-			Page:               page,
-			PageSize:           pageSize,
-			UpstreamTotal:      resp.Meta.Pagination.Total,
-			UpstreamTotalKnown: true,
-		},
-		Stats: &SearchStats{
-			EnginesUsed:   []string{"quake"},
-			Channel:       "cookie",
-			ExecutionTime: httpResp.Time(),
-		},
-		// Cookie 通道不经过 API 计费，因此没有可标的估算值。
-	}
-	result.FinishPagination()
-	return result, nil
-}
-
 // parseResults 解析结果
 func (q *QuakeAdapter) parseResults(data []struct {
 	IP        string `json:"ip"`
@@ -412,19 +270,8 @@ func (q *QuakeAdapter) GetSearchURL(query string) string {
 func (q *QuakeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	if !q.authed {
 		return &QuotaStatus{
-			Engine:          "quake",
-			HasAPIKey:       false,
-			IsBrowserLogged: false,
-		}, nil
-	}
-
-	// Cookie 模式不查询配额
-	if q.authMode == AuthModeCookie {
-		return &QuotaStatus{
-			Engine:          "quake",
-			HasAPIKey:       false,
-			IsBrowserLogged: true,
-			LastCheckTime:   time.Now(),
+			Engine:    "quake",
+			HasAPIKey: false,
 		}, nil
 	}
 
@@ -458,21 +305,16 @@ func (q *QuakeAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	}
 
 	return &QuotaStatus{
-		Engine:          "quake",
-		HasAPIKey:       true,
-		APIKeyBalance:   float64(resp.Data.Quota.Remain),
-		BalanceKnown:    true,
-		IsBrowserLogged: false,
-		LastCheckTime:   time.Now(),
+		Engine:        "quake",
+		HasAPIKey:     true,
+		APIKeyBalance: float64(resp.Data.Quota.Remain),
+		BalanceKnown:  true,
+		LastCheckTime: time.Now(),
 	}, nil
 }
 
 func (q *QuakeAdapter) IsAuthenticated() bool {
 	return q.authed
-}
-
-func (q *QuakeAdapter) GetAuthMode() AuthMode {
-	return q.authMode
 }
 
 // SetProxy configures an HTTP proxy for the Quake adapter's client.

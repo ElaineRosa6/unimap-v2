@@ -30,10 +30,7 @@ const (
 
 // ErrNoUsableCredential 表示池里没有任何成员现在可以被使用：要么全部被
 // 上游拒绝过、正在冷却，要么池子本身是空的。
-//
-// 它就是 engine.ErrNoUsableCredential：定义为别名而不是另起一个，是为了让
-// 不认识 pool 包的调用方（例如跨通道回退）也能用 errors.Is 判断这个处境。
-var ErrNoUsableCredential = engine.ErrNoUsableCredential
+var ErrNoUsableCredential = errors.New("no usable credential")
 
 // Member 是一个凭据槽位：稳定 id、用它建出来的适配器，以及（可选的）它所属的
 // 账号或组织。
@@ -301,7 +298,6 @@ func (p *Pool) GetQuota(ctx context.Context) (*engine.QuotaStatus, error) {
 	problems := make([]string, 0)
 	knownSum := 0.0
 	knownCount := 0
-	browserLogged := 0
 	unknown := false
 	for _, member := range order {
 		quota, err := member.Adapter.GetQuota(ctx)
@@ -318,9 +314,6 @@ func (p *Pool) GetQuota(ctx context.Context) (*engine.QuotaStatus, error) {
 		if quota.HasAPIKey {
 			status.HasAPIKey = true
 		}
-		if quota.IsBrowserLogged {
-			browserLogged++
-		}
 		if quota.BalanceKnown {
 			knownSum += quota.APIKeyBalance
 			knownCount++
@@ -328,7 +321,6 @@ func (p *Pool) GetQuota(ctx context.Context) (*engine.QuotaStatus, error) {
 			unknown = true
 		}
 	}
-	status.IsBrowserLogged = browserLogged == len(order)
 	if knownCount > 0 && !unknown {
 		status.BalanceKnown = true
 		status.APIKeyBalance = knownSum
@@ -344,12 +336,6 @@ func exhaustedError(engineName string, tried, total int, last *engine.Credential
 	if last != nil {
 		reason = fmt.Sprintf("last failure: %v", last)
 	}
-	message := fmt.Sprintf("engine %s: %d of %d credentials tried, none could serve the request (%s)",
+	return fmt.Errorf("engine %s: %d of %d credentials tried, none could serve the request (%s)",
 		engineName, tried, total, reason)
-	if last == nil {
-		return errors.New(message)
-	}
-	// 包住最后一次失败：调用方需要能接着判断这次失败是哪一类凭据问题，
-	// 否则"全部试完"会退化成一个没有原因的字符串。
-	return fmt.Errorf("%s: %w", message, last)
 }

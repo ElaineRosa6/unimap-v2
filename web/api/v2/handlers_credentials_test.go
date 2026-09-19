@@ -49,30 +49,16 @@ func TestSetAPIKeyEncryptsAndHotUpdatesAdapter(t *testing.T) {
 	}
 }
 
-func TestSetCookiesAppliesDefaultDomainAndTTL(t *testing.T) {
-	dir := t.TempDir()
-	registry := engine.NewEngineRegistry()
-	registry.Register("hunter", engine.NewHunterAdapter(""))
-	manager, err := credentials.NewManager(credentials.NewStore(filepath.Join(dir, "credentials.enc"), filepath.Join(dir, "credentials.key")), registry, credentials.Config{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer manager.Close()
-
-	handler := NewHandler(nil, nil)
-	handler.SetRegistry(registry)
-	handler.SetCredentialManager(manager)
+// Cookie 槽位随决议一起移除：路由是"不存在"，而不是"存在但被拒"。
+func TestSetCookiesRouteIsGone(t *testing.T) {
+	handler := NewHandler(nil, authRouteServerInfo{})
 	router := mux.NewRouter()
 	handler.RegisterRoutes(router, nil)
 	req := httptest.NewRequest(http.MethodPost, "/api/v2/auth/hunter/cookies", strings.NewReader(`{"cookies":{"sid":"cookie-secret"},"ttl":3600}`))
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-	adapter, _ := registry.GetAdapter("hunter")
-	if !adapter.IsAuthenticated() {
-		t.Fatal("Hunter cookie adapter was not hot-updated")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for the removed cookies route, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 

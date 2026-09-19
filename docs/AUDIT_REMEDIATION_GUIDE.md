@@ -52,13 +52,13 @@ func (p *ResultProcessor) mergeAssetInfo(target, source *model.UnifiedAsset) {
 **修复内容**：
 - 读接口使用 `api:read`：`/quota`、`/engines`、`/capabilities`、`/health`、`/auth/status`、`/pdtools/tools`。
 - 执行接口使用 `api:execute`：`/query`、`/query/sync`、`/search`、`/verify`、`/icp/query`、`/pdtools/subfinder`、`/pdtools/naabu`、`/pdtools/httpx`、`/pdtools/nuclei`、`/pdtools/workflow`。
-- 写接口使用 `api:write`：`/auth/{engine}/apikey`、`/auth/{engine}/cookies`。
+- 写接口使用 `api:write`：`/auth/{engine}/apikey`。
 - `admin` 权限仍保留全量访问能力。
 
 **兼容性影响**：
 - 只有 API key 但没有权限列表的旧 key 将不能访问这些 `/api/v2` 接口。
 - 只有 `api:read` 的 key 不能再执行查询、ICP 查询或 ProjectDiscovery 工具。
-- 只有 `api:execute` 的 key 不能再写入引擎 API key 或 cookies。
+- 只有 `api:execute` 的 key 不能再写入引擎 API key。
 - 运维侧需要为现有 key 补齐 `api:read`、`api:execute`、`api:write` 或 `admin` scope。
 
 **验证**：

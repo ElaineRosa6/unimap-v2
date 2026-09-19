@@ -66,26 +66,6 @@ func TestManagerPersistsAndHotSwapsAdapters(t *testing.T) {
 	assert.True(t, restoredAdapter.IsAuthenticated(), "加密存储里的凭据必须被恢复")
 }
 
-func TestManagerExpiresCookies(t *testing.T) {
-	store := newTestStore(t)
-	registry := engine.NewEngineRegistry()
-	registry.Register("hunter", engine.NewHunterAdapter(""))
-	manager, err := NewManager(store, registry, Config{})
-	require.NoError(t, err)
-	defer manager.Close()
-	cookies := []engine.CookieConfig{{Name: "sid", Value: "secret", Domain: ".qianxin.com"}}
-	require.NoError(t, manager.SetCookies(context.Background(), "hunter", cookies, time.Hour))
-
-	manager.removeExpired(time.Now().Add(2 * time.Hour))
-
-	adapter, err := registry.GetAdapter("hunter")
-	require.NoError(t, err)
-	assert.False(t, adapter.IsAuthenticated(), "过期的 Cookie 槽位不能再参与认证")
-	loaded, err := store.Load()
-	require.NoError(t, err)
-	assert.NotContains(t, loaded, "hunter", "过期槽位不该留在存储里")
-}
-
 func TestManagerAllowsThirdPartyFofaWithoutEmail(t *testing.T) {
 	store := newTestStore(t)
 	registry := engine.NewEngineRegistry()
@@ -138,6 +118,9 @@ func TestManagerLegacySlotUpdateKeepsConfiguredPoolMembers(t *testing.T) {
 // 过期槽位只影响自己：legacy 槽位到期后，配置里的其他成员继续提供服务。
 func TestManagerExpiredSlotDoesNotAffectOtherMembers(t *testing.T) {
 	store := newTestStore(t)
+	require.NoError(t, store.Save(map[string][]Record{
+		"fofa": {{ID: LegacyCredentialID("fofa"), Engine: "fofa", Method: "api_key", APIKey: "expiring-key", Email: "user@example.test", ExpiresAt: time.Now().Add(time.Hour)}},
+	}))
 	registry := engine.NewEngineRegistry()
 	registry.Register("fofa", engine.NewFofaAdapter("", ""))
 	base := map[string][]Record{
@@ -150,8 +133,6 @@ func TestManagerExpiredSlotDoesNotAffectOtherMembers(t *testing.T) {
 	require.NoError(t, err)
 	defer manager.Close()
 
-	cookies := []engine.CookieConfig{{Name: "sid", Value: "secret", Domain: ".fofa.info"}}
-	require.NoError(t, manager.SetCookies(context.Background(), "fofa", cookies, time.Hour))
 	assert.Equal(t, []string{"fofa#legacy", "fofa#0", "fofa#1"}, pooledAdapter(t, registry, "fofa").IDs())
 
 	manager.removeExpired(time.Now().Add(2 * time.Hour))
@@ -209,13 +190,15 @@ func TestManagerSingleStoredSlotYieldsSingleMemberPool(t *testing.T) {
 // 没有可用凭据的引擎仍然注册，只是未认证：引擎"不存在"和"没配 Key"是两件事。
 func TestManagerRegistersUnauthenticatedAdapterWhenNothingIsLeft(t *testing.T) {
 	store := newTestStore(t)
+	require.NoError(t, store.Save(map[string][]Record{
+		"quake": {{ID: LegacyCredentialID("quake"), Engine: "quake", Method: "api_key", APIKey: "expiring-key", ExpiresAt: time.Now().Add(time.Hour)}},
+	}))
 	registry := engine.NewEngineRegistry()
 	registry.Register("quake", engine.NewQuakeAdapter(""))
 	manager, err := NewManager(store, registry, Config{})
 	require.NoError(t, err)
 	defer manager.Close()
 
-	require.NoError(t, manager.SetCookies(context.Background(), "quake", []engine.CookieConfig{{Name: "sid", Value: "v", Domain: ".360.cn"}}, time.Hour))
 	manager.removeExpired(time.Now().Add(2 * time.Hour))
 
 	adapter, err := registry.GetAdapter("quake")

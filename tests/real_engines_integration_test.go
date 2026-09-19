@@ -4,10 +4,8 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -107,85 +105,6 @@ func TestRealEngineQuotaIntegrations(t *testing.T) {
 	}
 }
 
-func TestRealFofaBrowserCookieIntegration(t *testing.T) {
-	raw := os.Getenv("UNIMAP_TEST_FOFA_COOKIES_JSON")
-	var cookies []engine.CookieConfig
-	if raw != "" {
-		if err := json.Unmarshal([]byte(raw), &cookies); err != nil {
-			t.Fatalf("decode cookies: %v", err)
-		}
-	} else {
-		cookies = integrationFofaCookies()
-	}
-	if len(cookies) == 0 {
-		t.Skip("FOFA browser cookies are not configured")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	adapter := engine.NewFofaAdapterWithBrowserCookies(cookies)
-	if err := adapter.Authenticate(ctx); err != nil {
-		t.Fatalf("authenticate browser cookies: %v", err)
-	}
-	query := os.Getenv("UNIMAP_TEST_FOFA_QUERY")
-	if query == "" {
-		query = `ip="127.0.0.1"`
-	}
-	result, err := adapter.Search(ctx, query, engine.SearchOptions{Page: 1, PageSize: 1, MaxAssets: 1})
-	if err != nil {
-		t.Fatalf("browser-cookie search: %v", err)
-	}
-	if result == nil || result.Stats == nil || result.Stats.Channel != "cookie" {
-		t.Fatalf("unexpected browser-cookie result: %+v", result)
-	}
-}
-
-func TestRealEngineCookieIntegrations(t *testing.T) {
-	tests := []struct {
-		name  string
-		query string
-		build func([]engine.CookieConfig) engine.EngineAdapter
-	}{
-		{name: "hunter", query: `ip="127.0.0.1"`, build: func(cookies []engine.CookieConfig) engine.EngineAdapter {
-			return engine.NewHunterAdapterWithCookie(cookies)
-		}},
-		{name: "quake", query: `ip:"127.0.0.1"`, build: func(cookies []engine.CookieConfig) engine.EngineAdapter {
-			return engine.NewQuakeAdapterWithCookie(cookies)
-		}},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			var cookies []engine.CookieConfig
-			if raw := os.Getenv("UNIMAP_TEST_" + strings.ToUpper(tc.name) + "_COOKIES_JSON"); raw != "" {
-				if err := json.Unmarshal([]byte(raw), &cookies); err != nil {
-					t.Fatalf("decode %s cookies: %v", tc.name, err)
-				}
-			} else {
-				cookies = integrationCookies(tc.name)
-			}
-			if len(cookies) == 0 {
-				t.Skipf("%s cookies are not configured", tc.name)
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-			defer cancel()
-			adapter := tc.build(cookies)
-			if err := adapter.Authenticate(ctx); err != nil {
-				t.Fatalf("authenticate cookies: %v", err)
-			}
-			query := os.Getenv("UNIMAP_TEST_" + strings.ToUpper(tc.name) + "_QUERY")
-			if query == "" {
-				query = tc.query
-			}
-			result, err := adapter.Search(ctx, query, engine.SearchOptions{Page: 1, PageSize: 1, MaxAssets: 1})
-			if err != nil {
-				t.Fatalf("cookie search: %v", err)
-			}
-			if result == nil || result.Stats == nil || result.Stats.Channel != "cookie" {
-				t.Fatalf("unexpected cookie result: %+v", result)
-			}
-		})
-	}
-}
-
 func integrationValue(testEnv, standardEnv, configField string) string {
 	if value := os.Getenv(testEnv); value != "" {
 		return value
@@ -220,30 +139,6 @@ func integrationFofaBaseURL() string {
 		return value
 	}
 	return loadIntegrationConfig().Engines.Fofa.BaseURL
-}
-
-func integrationFofaCookies() []engine.CookieConfig {
-	return integrationCookies("fofa")
-}
-
-func integrationCookies(engineName string) []engine.CookieConfig {
-	cfg := loadIntegrationConfig()
-	var source []config.Cookie
-	switch engineName {
-	case "fofa":
-		source = cfg.Engines.Fofa.Cookies
-	case "hunter":
-		source = cfg.Engines.Hunter.Cookies
-	case "quake":
-		source = cfg.Engines.Quake.Cookies
-	case "zoomeye":
-		source = cfg.Engines.Zoomeye.Cookies
-	}
-	result := make([]engine.CookieConfig, len(source))
-	for i, cookie := range source {
-		result[i] = engine.CookieConfig{Name: cookie.Name, Value: cookie.Value, Domain: cookie.Domain, Path: cookie.Path, HTTPOnly: cookie.HTTPOnly, Secure: cookie.Secure}
-	}
-	return result
 }
 
 func loadIntegrationConfig() config.Config {

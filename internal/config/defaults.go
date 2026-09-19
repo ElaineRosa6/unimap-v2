@@ -36,9 +36,6 @@ func (m *Manager) applyDefaults(config *Config) {
 	if config.Engines.Fofa.BaseURL == "" {
 		config.Engines.Fofa.BaseURL = "https://fofa.info"
 	}
-	if config.Engines.Fofa.WebURL == "" {
-		config.Engines.Fofa.WebURL = "https://fofa.info"
-	}
 	if config.Engines.Fofa.QPS == 0 {
 		config.Engines.Fofa.QPS = 3
 	}

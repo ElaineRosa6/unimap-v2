@@ -89,11 +89,11 @@ func TestSearchCostStaysUnknownWithoutUpstreamCounters(t *testing.T) {
 			},
 		},
 		{
-			name:     "quake cookie",
+			name:     "quake api key",
 			response: `{"code":"0","data":[],"meta":{"pagination":{"total":0}}}`,
 			search: func(t *testing.T, endpoint string) *SearchResult {
 				t.Helper()
-				adapter := NewQuakeAdapterWithCookie([]CookieConfig{{Name: "sid", Value: "test", Domain: "127.0.0.1", Path: "/"}})
+				adapter := NewQuakeAdapter("test-key")
 				adapter.baseURL = endpoint
 				result, err := adapter.Search(context.Background(), `ip:"192.0.2.1"`, SearchOptions{Page: 1, PageSize: 1})
 				if err != nil {

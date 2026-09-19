@@ -66,16 +66,6 @@ type EngineResultStats struct {
 	// CredentialID names the credential slot behind the engine when it runs as a
 	// pool (config credentials or the legacy slot). Empty for a single adapter.
 	CredentialID string `json:"credential_id,omitempty"`
-	// Source names the channel class that answered this call: engine.SourceAPI or
-	// engine.SourceBrowser. Empty means the adapter did not say, which is not the
-	// same as "api".
-	Source string `json:"source,omitempty"`
-	// Degraded is set when the answer came from the fallback channel because the
-	// primary channel failed for a credential-level reason.
-	Degraded bool `json:"degraded,omitempty"`
-	// DegradedReason keeps that primary failure verbatim, so "why is this from
-	// the browser session" is auditable instead of a bare boolean.
-	DegradedReason string `json:"degraded_reason,omitempty"`
 }
 
 // Executor executes queries across multiple engines
@@ -276,7 +266,7 @@ func (e *Executor) executeSingle(ctx context.Context, query EngineQuery, pageSiz
 	// into a wrong "quota exhausted" verdict. Only BalanceKnown == true with a
 	// non-positive balance may short-circuit.
 	if quota, quotaErr := adapter.GetQuota(ctx); quotaErr == nil && quota != nil &&
-		quota.HasAPIKey && quota.BalanceKnown && quota.APIKeyBalance <= 0 && !quota.IsBrowserLogged {
+		quota.HasAPIKey && quota.BalanceKnown && quota.APIKeyBalance <= 0 {
 		return &processor.EngineRawResult{
 			Engine: query.Engine, Error: fmt.Errorf("engine %s quota exhausted", query.Engine),
 			Duration: time.Since(start).Milliseconds(),
@@ -313,15 +303,12 @@ func (e *Executor) executeSingle(ctx context.Context, query EngineQuery, pageSiz
 	assets := e.convertAssets(result.Assets, query.Engine)
 
 	return &processor.EngineRawResult{
-		Engine:         query.Engine,
-		Assets:         assets,
-		Duration:       time.Since(start).Milliseconds(),
-		Pagination:     result.Pagination,
-		Cost:           result.Cost,
-		CredentialID:   result.CredentialID,
-		Source:         result.ResolveSource(),
-		Degraded:       result.Degraded,
-		DegradedReason: result.DegradedReason,
+		Engine:       query.Engine,
+		Assets:       assets,
+		Duration:     time.Since(start).Milliseconds(),
+		Pagination:   result.Pagination,
+		Cost:         result.Cost,
+		CredentialID: result.CredentialID,
 	}
 }
 
@@ -443,15 +430,12 @@ func (e *Executor) buildEngineStats(results []*processor.EngineRawResult) map[st
 	stats := make(map[string]*EngineResultStats)
 	for _, r := range results {
 		s := &EngineResultStats{
-			Engine:         r.Engine,
-			TotalAssets:    len(r.Assets),
-			Duration:       r.Duration,
-			Pagination:     r.Pagination,
-			Cost:           r.Cost,
-			CredentialID:   r.CredentialID,
-			Source:         r.Source,
-			Degraded:       r.Degraded,
-			DegradedReason: r.DegradedReason,
+			Engine:       r.Engine,
+			TotalAssets:  len(r.Assets),
+			Duration:     r.Duration,
+			Pagination:   r.Pagination,
+			Cost:         r.Cost,
+			CredentialID: r.CredentialID,
 		}
 		if r.Error != nil {
 			s.Error = r.Error.Error()

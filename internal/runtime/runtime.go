@@ -34,67 +34,13 @@ func BuildEngineRegistry(cfg *config.Config) *engine.EngineRegistry {
 		if !EngineEnabled(cfg, name) {
 			continue
 		}
-		adapter := buildEngineAdapter(name, records[name], baseURLs)
-		if session := browserSessionAdapter(cfg, name, records[name], baseURLs); session != nil {
-			adapter = engine.NewFallbackAdapter(name, adapter, session)
-		}
-		registry.Register(name, adapter)
+		registry.Register(name, buildEngineAdapter(name, records[name], baseURLs))
 	}
 
 	if proxyURL := ConfiguredProxyURL(cfg); proxyURL != "" {
 		registry.SetProxyAll(proxyURL)
 	}
 	return registry
-}
-
-// browserSessionAdapter 按配置里的 cookies 建出浏览器登录态通道，作为 API 通道
-// 的回退。没有配 Cookie、或者这台引擎的凭据本身就走 Cookie 通道时返回 nil：
-// 同一条通道不该既是主通道又是回退通道，包一层只会让 Source 说谎。
-//
-// 只有 API Key 通道已经配好凭据时才包回退。engine.NewFallbackAdapter 还会
-// 再看一遍回退通道有没有配凭据。
-func browserSessionAdapter(cfg *config.Config, name string, records []credentials.Record, baseURLs map[string]string) engine.EngineAdapter {
-	if cfg == nil {
-		return nil
-	}
-	var cookies []config.Cookie
-	switch name {
-	case "fofa":
-		cookies = cfg.Engines.Fofa.Cookies
-	case "hunter":
-		cookies = cfg.Engines.Hunter.Cookies
-	case "quake":
-		cookies = cfg.Engines.Quake.Cookies
-	case "zoomeye":
-		cookies = cfg.Engines.Zoomeye.Cookies
-	default:
-		// Shodan 没有网页版会话可以复用。
-		return nil
-	}
-	if len(cookies) == 0 || !hasAPIKeyCredential(records) {
-		return nil
-	}
-	adapter, err := credentials.BuildAdapter(credentials.Record{
-		ID:      credentials.SessionCredentialID(name),
-		Engine:  name,
-		Method:  "cookie",
-		Cookies: ToEngineCookies(cookies),
-	}, baseURLs)
-	if err != nil || adapter == nil || !adapter.IsAuthenticated() {
-		return nil
-	}
-	return adapter
-}
-
-// hasAPIKeyCredential 说明这台引擎是否至少配了一把 API Key。判断依据是槽位
-// 内容而不是最终适配器的 Meta：池子的代表成员可能恰好是 Cookie 槽位。
-func hasAPIKeyCredential(records []credentials.Record) bool {
-	for _, record := range records {
-		if strings.TrimSpace(record.APIKey) != "" {
-			return true
-		}
-	}
-	return false
 }
 
 // ConfiguredProxyURL returns the configured global proxy, if enabled.
@@ -150,40 +96,38 @@ func EngineEnabled(cfg *config.Config, name string) bool {
 }
 
 // ConfiguredCredentialRecords 把配置文件里的凭据整理成每引擎的有序槽位列表：
-// legacy 槽位（api_key，或只有 Cookie 时的 Cookie 通道）排在最前，后面依次是
-// credentials 列表。runtime 与 credentials.Manager 都用这份结果，配置文件因此
-// 只有一种解释。
+// legacy 槽位（api_key）排在最前，后面依次是 credentials 列表。runtime 与
+// credentials.Manager 都用这份结果，配置文件因此只有一种解释。
 func ConfiguredCredentialRecords(cfg *config.Config) map[string][]credentials.Record {
 	records := make(map[string][]credentials.Record, len(EngineNames))
 	if cfg == nil {
 		return records
 	}
 	records["fofa"] = append(
-		[]credentials.Record{legacyCredentialRecord("fofa", cfg.Engines.Fofa.APIKey, cfg.Engines.Fofa.Email, cfg.Engines.Fofa.Cookies, cfg.Engines.Fofa.QuotaGroup)},
+		[]credentials.Record{legacyCredentialRecord("fofa", cfg.Engines.Fofa.APIKey, cfg.Engines.Fofa.Email, cfg.Engines.Fofa.QuotaGroup)},
 		listedCredentialRecords("fofa", cfg.Engines.Fofa.Credentials)...,
 	)
 	records["hunter"] = append(
-		[]credentials.Record{legacyCredentialRecord("hunter", cfg.Engines.Hunter.APIKey, "", cfg.Engines.Hunter.Cookies, cfg.Engines.Hunter.QuotaGroup)},
+		[]credentials.Record{legacyCredentialRecord("hunter", cfg.Engines.Hunter.APIKey, "", cfg.Engines.Hunter.QuotaGroup)},
 		listedCredentialRecords("hunter", cfg.Engines.Hunter.Credentials)...,
 	)
 	records["quake"] = append(
-		[]credentials.Record{legacyCredentialRecord("quake", cfg.Engines.Quake.APIKey, "", cfg.Engines.Quake.Cookies, cfg.Engines.Quake.QuotaGroup)},
+		[]credentials.Record{legacyCredentialRecord("quake", cfg.Engines.Quake.APIKey, "", cfg.Engines.Quake.QuotaGroup)},
 		listedCredentialRecords("quake", cfg.Engines.Quake.Credentials)...,
 	)
 	records["zoomeye"] = append(
-		[]credentials.Record{legacyCredentialRecord("zoomeye", cfg.Engines.Zoomeye.APIKey, "", cfg.Engines.Zoomeye.Cookies, cfg.Engines.Zoomeye.QuotaGroup)},
+		[]credentials.Record{legacyCredentialRecord("zoomeye", cfg.Engines.Zoomeye.APIKey, "", cfg.Engines.Zoomeye.QuotaGroup)},
 		listedCredentialRecords("zoomeye", cfg.Engines.Zoomeye.Credentials)...,
 	)
 	records["shodan"] = append(
-		[]credentials.Record{legacyCredentialRecord("shodan", cfg.Engines.Shodan.APIKey, "", nil, cfg.Engines.Shodan.QuotaGroup)},
+		[]credentials.Record{legacyCredentialRecord("shodan", cfg.Engines.Shodan.APIKey, "", cfg.Engines.Shodan.QuotaGroup)},
 		listedCredentialRecords("shodan", cfg.Engines.Shodan.Credentials)...,
 	)
 	return records
 }
 
-// legacyCredentialRecord 生成 legacy 槽位。两者都配时以 api_key 为准，与本次
-// 改动前 BuildEngineRegistry 的选择一致；只有 Cookie 时才切到 Cookie 通道。
-func legacyCredentialRecord(name, apiKey, email string, cookies []config.Cookie, quotaGroup string) credentials.Record {
+// legacyCredentialRecord 生成 legacy 槽位：它只有 api_key 一种内容。
+func legacyCredentialRecord(name, apiKey, email, quotaGroup string) credentials.Record {
 	record := credentials.Record{
 		ID:         credentials.LegacyCredentialID(name),
 		Engine:     name,
@@ -191,10 +135,6 @@ func legacyCredentialRecord(name, apiKey, email string, cookies []config.Cookie,
 		APIKey:     strings.TrimSpace(apiKey),
 		Email:      strings.TrimSpace(email),
 		QuotaGroup: strings.TrimSpace(quotaGroup),
-	}
-	if record.APIKey == "" && len(cookies) > 0 {
-		record.Method = "cookie"
-		record.Cookies = ToEngineCookies(cookies)
 	}
 	return record
 }
@@ -227,7 +167,7 @@ func listedCredentialRecords(name string, listed []config.Credential) []credenti
 func buildEngineAdapter(name string, records []credentials.Record, baseURLs map[string]string) engine.EngineAdapter {
 	members := make([]pool.Member, 0, len(records))
 	for _, record := range records {
-		if strings.TrimSpace(record.APIKey) == "" && len(record.Cookies) == 0 {
+		if strings.TrimSpace(record.APIKey) == "" {
 			continue
 		}
 		adapter, err := credentials.BuildAdapter(record, baseURLs)
@@ -246,22 +186,6 @@ func buildEngineAdapter(name string, records []credentials.Record, baseURLs map[
 		return credentials.EmptyAdapter(name, baseURLs)
 	}
 	return pooled
-}
-
-// ToEngineCookies converts configuration cookies to adapter cookies.
-func ToEngineCookies(cookies []config.Cookie) []engine.CookieConfig {
-	result := make([]engine.CookieConfig, len(cookies))
-	for i, cookie := range cookies {
-		result[i] = engine.CookieConfig{
-			Name:     cookie.Name,
-			Value:    cookie.Value,
-			Domain:   cookie.Domain,
-			Path:     cookie.Path,
-			HTTPOnly: cookie.HTTPOnly,
-			Secure:   cookie.Secure,
-		}
-	}
-	return result
 }
 
 // Components 汇总可选组件（ICP、PDTools）的本地健康快照。
@@ -390,14 +314,13 @@ func (a *QuotaManagerAdapter) GetQuotaStatus(ctx context.Context, engineName str
 		return nil, err
 	}
 	return map[string]interface{}{
-		"engine":            quota.Engine,
-		"has_api_key":       quota.HasAPIKey,
-		"api_key_balance":   quota.APIKeyBalance,
-		"balance_known":     quota.BalanceKnown,
-		"is_browser_logged": quota.IsBrowserLogged,
-		"last_check_time":   quota.LastCheckTime,
-		"expires_at":        quota.ExpiresAt,
-		"error":             quota.Error,
+		"engine":          quota.Engine,
+		"has_api_key":     quota.HasAPIKey,
+		"api_key_balance": quota.APIKeyBalance,
+		"balance_known":   quota.BalanceKnown,
+		"last_check_time": quota.LastCheckTime,
+		"expires_at":      quota.ExpiresAt,
+		"error":           quota.Error,
 	}, nil
 }
 

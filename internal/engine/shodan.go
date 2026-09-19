@@ -258,9 +258,8 @@ func (s *ShodanAdapter) Search(ctx context.Context, query string, opts SearchOpt
 func (s *ShodanAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	if !s.authed {
 		return &QuotaStatus{
-			Engine:          "shodan",
-			HasAPIKey:       false,
-			IsBrowserLogged: false,
+			Engine:    "shodan",
+			HasAPIKey: false,
 		}, nil
 	}
 
@@ -289,12 +288,11 @@ func (s *ShodanAdapter) GetQuota(ctx context.Context) (*QuotaStatus, error) {
 	}
 
 	return &QuotaStatus{
-		Engine:          "shodan",
-		HasAPIKey:       true,
-		APIKeyBalance:   float64(resp.Credits),
-		BalanceKnown:    true,
-		IsBrowserLogged: false,
-		LastCheckTime:   time.Now(),
+		Engine:        "shodan",
+		HasAPIKey:     true,
+		APIKeyBalance: float64(resp.Credits),
+		BalanceKnown:  true,
+		LastCheckTime: time.Now(),
 	}, nil
 }
 

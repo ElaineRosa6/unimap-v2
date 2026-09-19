@@ -42,18 +42,6 @@ const (
 	AuthMethodNone   AuthMethod = "none"
 )
 
-// SearchSource 命名一次查询实际走的是哪一类通道，与 AuthMethod 分成两个词是
-// 有意的：AuthMethod 说的是"这条通道怎么认证"，Source 说的是"结果是从哪条路
-// 回来的"。同一把 API Key 的池子轮换不改变 Source，而 API 通道整体失败后改用
-// 浏览器登录态，Source 会从 api 变成 browser——这正是调用方需要看到的那件事。
-const (
-	// SourceAPI 是引擎的官方 API 通道（api_key 认证）。
-	SourceAPI = "api"
-	// SourceBrowser 是已登录的浏览器会话（Cookie 认证），既可以作为唯一配置的
-	// 通道，也可以作为 API 通道出现凭据级失败后的回退通道。
-	SourceBrowser = "browser"
-)
-
 // RateLimitConfig contains rate limiting configuration
 type RateLimitConfig struct {
 	QPS               int `yaml:"qps"`
@@ -187,43 +175,11 @@ type SearchResult struct {
 	Stats      *SearchStats
 	Cost       SearchCost
 	Error      string
-	// Source 是这条结果实际来自哪类通道：SourceAPI 或 SourceBrowser。适配器
-	// 不必逐个返回点去填它——它由 Stats.Channel 解析而来（见 ResolveSource），
-	// 通道名只有一处来源。空值表示"不知道"，不等于 "api"。
-	Source string `json:"source,omitempty"`
-	// Degraded 表示这条结果来自回退通道：主通道出现了凭据级失败，浏览器会话
-	// 顶上了。它和"一开始就只有浏览器会话"是两件事，调用方不该混在一起看。
-	Degraded bool `json:"degraded,omitempty"`
-	// DegradedReason 原样保留主通道那次失败，让"为什么这条结果走的是浏览器
-	// 会话"可复核，而不是只留一个布尔标记。
-	DegradedReason string `json:"degraded_reason,omitempty"`
 	// CredentialID names the pool slot that actually served this call. It is
 	// empty when the adapter is used directly (no pool). A caller that records
 	// consumption or errors must attribute them to this id: after a key switch,
 	// "which key paid for this" is not the same question as "which engine ran".
 	CredentialID string
-}
-
-// ResolveSource 返回这条结果来自哪类通道。显式设过 Source 就照它报，否则按
-// 适配器写下的 Stats.Channel 换算：cookie 是机制名，对外统一报 browser。
-func (r *SearchResult) ResolveSource() string {
-	if r == nil {
-		return ""
-	}
-	if r.Source != "" {
-		return r.Source
-	}
-	if r.Stats == nil {
-		return ""
-	}
-	switch r.Stats.Channel {
-	case "api":
-		return SourceAPI
-	case "cookie", "browser":
-		return SourceBrowser
-	default:
-		return ""
-	}
 }
 
 // SearchCost is what this repository knows about what one search call
@@ -360,10 +316,9 @@ type QuotaStatus struct {
 	// BalanceKnown 区分"余额已确认为 N"与"余额未知"。上游查询失败、返回非
 	// 200 或没走到余额解析时它是 false，此时 APIKeyBalance 的零值只代表零值，
 	// 不代表额度耗尽——把它当成耗尽会把上游故障放大成错误的换 Key 轮换。
-	BalanceKnown    bool      `json:"balance_known"`
-	IsBrowserLogged bool      `json:"is_browser_logged"`
-	LastCheckTime   time.Time `json:"last_check_time"`
-	ExpiresAt       time.Time `json:"expires_at"`
+	BalanceKnown  bool      `json:"balance_known"`
+	LastCheckTime time.Time `json:"last_check_time"`
+	ExpiresAt     time.Time `json:"expires_at"`
 	// Error 只出现在聚合查询里：这台引擎本次没查到配额，原因是这里写的内容。
 	// 单引擎查询仍然直接返回 error，不用这个字段掩饰失败。
 	Error string `json:"error,omitempty"`

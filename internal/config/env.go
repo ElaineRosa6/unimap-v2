@@ -26,10 +26,9 @@ func (m *Manager) resolveEnv(config *Config) {
 	config.Engines.Fofa.APIKey = m.ResolveEnv(config.Engines.Fofa.APIKey)
 	config.Engines.Fofa.Email = m.ResolveEnv(config.Engines.Fofa.Email)
 	config.Engines.Fofa.BaseURL = m.ResolveEnv(config.Engines.Fofa.BaseURL)
-	config.Engines.Fofa.WebURL = m.ResolveEnv(config.Engines.Fofa.WebURL)
 	m.resolveCredentialEnv(config.Engines.Fofa.Credentials)
 
-	// Shodan 没有 Cookie 通道，但同样可以有多个 Key。
+	// 空间搜索引擎只有 API Key 一条通道，Shodan 同样可以有多个 Key。
 	config.Engines.Shodan.APIKey = m.ResolveEnv(config.Engines.Shodan.APIKey)
 	m.resolveCredentialEnv(config.Engines.Shodan.Credentials)
 

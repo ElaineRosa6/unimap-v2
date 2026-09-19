@@ -130,15 +130,6 @@ paths:
         members listed under engines.<engine>.credentials are left untouched.
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [api_key], properties: {api_key: {type: string, writeOnly: true}, email: {type: string}}}}}}
       responses: {'200': {description: Credential updated}, '400': {$ref: '#/components/responses/Error'}}
-  /api/v2/auth/{engine}/cookies:
-    parameters: [{$ref: '#/components/parameters/Engine'}]
-    post:
-      tags: [Credentials]
-      summary: Encrypt, persist, and hot-apply revocable cookies
-      description: |-
-        Requires api:write. Replaces the engine's legacy credential slot (engine#legacy) only;
-        members listed under engines.<engine>.credentials are left untouched.
-      responses: {'200': {description: Cookies updated}, '400': {$ref: '#/components/responses/Error'}}
   /api/v2/icp/query:
     post: {$ref: '#/components/pathItems/ExecuteEndpoint'}
   /api/v2/pdtools/tools:
@@ -364,7 +355,7 @@ components:
         source: {type: string}
     Quota:
       type: object
-      required: [engine, has_api_key, api_key_balance, balance_known, is_browser_logged]
+      required: [engine, has_api_key, api_key_balance, balance_known]
       description: |
         One engine's balance. api_key_balance is meaningful only when balance_known is
         true; with balance_known false it is just the zero value and error explains why
@@ -374,7 +365,6 @@ components:
         has_api_key: {type: boolean}
         api_key_balance: {type: number}
         balance_known: {type: boolean}
-        is_browser_logged: {type: boolean}
         last_check_time: {type: integer, description: Unix seconds}
         expires_at: {type: integer, description: Unix seconds}
         error: {type: string, description: Present when the balance is unknown}

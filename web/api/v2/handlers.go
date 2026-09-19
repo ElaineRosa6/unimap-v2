@@ -30,7 +30,6 @@ type assetVerifier interface {
 
 type credentialManager interface {
 	SetAPIKey(context.Context, string, string, string) error
-	SetCookies(context.Context, string, []engine.CookieConfig, time.Duration) error
 }
 
 // ServerInfo defines the interface for server information
@@ -123,7 +122,6 @@ func (h *Handler) RegisterRoutes(r *mux.Router, apiAuth *auth.AuthMiddleware) {
 	// 认证管理
 	readAPI.HandleFunc("/auth/status", h.handleAuthStatus).Methods("GET")
 	writeAPI.HandleFunc("/auth/{engine}/apikey", h.handleSetAPIKey).Methods("POST")
-	writeAPI.HandleFunc("/auth/{engine}/cookies", h.handleSetCookies).Methods("POST")
 
 	// ICP 备案查询
 	executeAPI.HandleFunc("/icp/query", h.handleICPQuery).Methods("POST")
@@ -338,14 +336,13 @@ func (h *Handler) handleQuota(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		quotas = append(quotas, QuotaResponse{
-			Engine:          q.Engine,
-			HasAPIKey:       q.HasAPIKey,
-			APIKeyBalance:   q.APIKeyBalance,
-			BalanceKnown:    q.BalanceKnown,
-			IsBrowserLogged: q.IsBrowserLogged,
-			LastCheckTime:   q.LastCheckTime.Unix(),
-			ExpiresAt:       q.ExpiresAt.Unix(),
-			Error:           q.Error,
+			Engine:        q.Engine,
+			HasAPIKey:     q.HasAPIKey,
+			APIKeyBalance: q.APIKeyBalance,
+			BalanceKnown:  q.BalanceKnown,
+			LastCheckTime: q.LastCheckTime.Unix(),
+			ExpiresAt:     q.ExpiresAt.Unix(),
+			Error:         q.Error,
 		})
 	}
 
@@ -370,13 +367,12 @@ func (h *Handler) handleQuotaEngine(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.writeSuccess(w, QuotaResponse{
-		Engine:          q.Engine,
-		HasAPIKey:       q.HasAPIKey,
-		APIKeyBalance:   q.APIKeyBalance,
-		BalanceKnown:    q.BalanceKnown,
-		IsBrowserLogged: q.IsBrowserLogged,
-		LastCheckTime:   q.LastCheckTime.Unix(),
-		ExpiresAt:       q.ExpiresAt.Unix(),
+		Engine:        q.Engine,
+		HasAPIKey:     q.HasAPIKey,
+		APIKeyBalance: q.APIKeyBalance,
+		BalanceKnown:  q.BalanceKnown,
+		LastCheckTime: q.LastCheckTime.Unix(),
+		ExpiresAt:     q.ExpiresAt.Unix(),
 	})
 }
 
@@ -874,16 +870,10 @@ func (h *Handler) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
-		status := AuthStatusResponse{
+		statuses = append(statuses, AuthStatusResponse{
 			Engine:        name,
 			Authenticated: adapter.IsAuthenticated(),
-		}
-		// 同时持有 API 与浏览器两条通道的引擎会额外报通道级状态：只靠
-		// authenticated 布尔值，"没配登录态"和"登录态已失效"长得一模一样。
-		if reporter, ok := adapter.(engine.ChannelReporter); ok {
-			status.Channels = reporter.Channels()
-		}
-		statuses = append(statuses, status)
+		})
 	}
 
 	h.writeSuccess(w, map[string]interface{}{
@@ -930,62 +920,6 @@ func (h *Handler) handleSetAPIKey(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleSetCookies 为引擎设置 Cookies
-func (h *Handler) handleSetCookies(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	engineName := strings.ToLower(vars["engine"])
-
-	var req struct {
-		Cookies map[string]string `json:"cookies"`
-		Domain  string            `json:"domain,omitempty"`
-		TTL     int               `json:"ttl,omitempty"` // seconds
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		h.writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body", nil)
-		return
-	}
-
-	if len(req.Cookies) == 0 {
-		h.writeError(w, http.StatusBadRequest, "missing_cookies", "cookies must be provided", nil)
-		return
-	}
-
-	// Validate engine exists
-	if h.registry == nil || !h.registry.HasAdapter(engineName) {
-		h.writeError(w, http.StatusNotFound, "engine_not_found", "engine "+engineName+" not found", nil)
-		return
-	}
-	if h.credentials == nil {
-		h.writeError(w, http.StatusServiceUnavailable, "credential_store_not_available", "credential store is not configured", nil)
-		return
-	}
-	if req.TTL < 0 || req.TTL > 30*24*60*60 {
-		h.writeError(w, http.StatusBadRequest, "invalid_ttl", "ttl must be between 0 and 2592000 seconds", nil)
-		return
-	}
-	domain := req.Domain
-	if domain == "" {
-		domain = defaultCookieDomain(engineName)
-	}
-	cookies := make([]engine.CookieConfig, 0, len(req.Cookies))
-	for name, value := range req.Cookies {
-		cookies = append(cookies, engine.CookieConfig{Name: name, Value: value, Domain: domain, Path: "/", Secure: true, HTTPOnly: true})
-	}
-	ttlSeconds := req.TTL
-	if ttlSeconds == 0 {
-		ttlSeconds = 24 * 60 * 60
-	}
-	if err := h.credentials.SetCookies(r.Context(), engineName, cookies, time.Duration(ttlSeconds)*time.Second); err != nil {
-		handleCredentialError(h, w, err)
-		return
-	}
-	h.writeSuccess(w, map[string]interface{}{
-		"engine":     engineName,
-		"message":    "Cookies encrypted and adapter updated",
-		"expires_in": ttlSeconds,
-	})
-}
-
 func handleCredentialError(h *Handler, w http.ResponseWriter, err error) {
 	var badRequest interface{ BadRequest() bool }
 	if errors.As(err, &badRequest) && badRequest.BadRequest() {
@@ -993,19 +927,4 @@ func handleCredentialError(h *Handler, w http.ResponseWriter, err error) {
 		return
 	}
 	h.writeError(w, http.StatusInternalServerError, "credential_store_failed", "credential store update failed", nil)
-}
-
-func defaultCookieDomain(engineName string) string {
-	switch engineName {
-	case "fofa":
-		return ".fofa.info"
-	case "hunter":
-		return ".qianxin.com"
-	case "quake":
-		return ".360.net"
-	case "zoomeye":
-		return ".zoomeye.org"
-	default:
-		return ""
-	}
 }

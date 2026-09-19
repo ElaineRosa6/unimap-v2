@@ -114,11 +114,10 @@ type QuotaResponse struct {
 	APIKeyBalance float64 `json:"api_key_balance,omitempty"`
 	// BalanceKnown 为 false 时 api_key_balance 只是零值，不代表额度耗尽；
 	// 此时 error 说明这次为什么没查到。
-	BalanceKnown    bool   `json:"balance_known"`
-	IsBrowserLogged bool   `json:"is_browser_logged"`
-	LastCheckTime   int64  `json:"last_check_time,omitempty"`
-	ExpiresAt       int64  `json:"expires_at,omitempty"`
-	Error           string `json:"error,omitempty"`
+	BalanceKnown  bool   `json:"balance_known"`
+	LastCheckTime int64  `json:"last_check_time,omitempty"`
+	ExpiresAt     int64  `json:"expires_at,omitempty"`
+	Error         string `json:"error,omitempty"`
 }
 
 type HealthResponse struct {
@@ -213,9 +212,4 @@ type VerifyResultResponse struct {
 type AuthStatusResponse struct {
 	Engine        string `json:"engine"`
 	Authenticated bool   `json:"authenticated"`
-	// Channels 逐条列出这台引擎的认证通道（api / browser）。只有同时持有两种
-	// 通道的引擎才有内容：它要回答 IsAuthenticated 回答不了的问题——"没配这条
-	// 通道"、"配了且能用"、"配了但登录态已失效"是三种不同的处境，而失效的
-	// 浏览器登录态不会报错，只会持续返回空结果。
-	Channels []engine.ChannelStatus `json:"channels,omitempty"`
 }

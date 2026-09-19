@@ -14,8 +14,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/ElaineRosa6/unimap-v2/internal/engine"
 )
 
 const fileMagic = "UNIMAPC1"
@@ -36,26 +34,26 @@ const storeVersion = 2
 type Record struct {
 	ID     string `json:"id"`
 	Engine string `json:"engine"`
+	// Method 现在只有 "api_key" 一种取值；历史磁盘上写过的其它取值（如 "cookie"）
+	// 会在 normalizeRecords 里被丢弃，不会被当成一把空 Key 留在池里。
 	Method string `json:"method"`
 	APIKey string `json:"api_key,omitempty"`
 	Email  string `json:"email,omitempty"`
 	// Account 与 QuotaGroup 是可选的归属信息。QuotaGroup 参与判断：同组的
 	// 成员共用一份额度，一个被限流或耗尽时，池子不会靠换同组的另一把 Key
 	// 把同一笔账再花一遍。
-	Account    string                `json:"account,omitempty"`
-	QuotaGroup string                `json:"quota_group,omitempty"`
-	Cookies    []engine.CookieConfig `json:"cookies,omitempty"`
-	ExpiresAt  time.Time             `json:"expires_at,omitempty"`
-	UpdatedAt  time.Time             `json:"updated_at"`
+	Account    string    `json:"account,omitempty"`
+	QuotaGroup string    `json:"quota_group,omitempty"`
+	ExpiresAt  time.Time `json:"expires_at,omitempty"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 func (r Record) Expired(now time.Time) bool {
 	return !r.ExpiresAt.IsZero() && !now.Before(r.ExpiresAt)
 }
 
-// LegacyCredentialID 是旧接口（/api/v2/auth/{engine}/apikey 与
-// /api/v2/auth/{engine}/cookies）操作的槽位。旧接口只替换这一个槽位，不删除池
-// 里的其他成员。
+// LegacyCredentialID 是旧接口 /api/v2/auth/{engine}/apikey 操作的槽位。旧接口只
+// 替换这一个槽位，不删除池里的其他成员。
 func LegacyCredentialID(engineName string) string {
 	return normalizeEngine(engineName) + "#legacy"
 }
@@ -63,13 +61,6 @@ func LegacyCredentialID(engineName string) string {
 // SlotCredentialID 是配置里第 index 个凭据的槽位 id。
 func SlotCredentialID(engineName string, index int) string {
 	return fmt.Sprintf("%s#%d", normalizeEngine(engineName), index)
-}
-
-// SessionCredentialID 是浏览器登录态回退通道的槽位 id。它与 legacy 槽位分开
-// 命名：同一个引擎可以同时持有一把 API Key 和一份导出的会话，两者是不同的
-// 凭据来源，不该互相覆盖，也不该在状态里被当成同一条通道。
-func SessionCredentialID(engineName string) string {
-	return normalizeEngine(engineName) + "#session"
 }
 
 // storedFile 是 v2 落盘结构。version 让格式判断不依赖字段猜测。
@@ -226,6 +217,12 @@ func normalizeRecords(engines map[string][]Record) map[string][]Record {
 		engineName := normalizeEngine(name)
 		slots := make([]Record, 0, len(entries))
 		for index, entry := range entries {
+			// 历史格式里的 Cookie 槽位直接丢弃，而不是当成一把空 Key 留在池里：
+			// 空间搜索引擎已只有 API Key 一条通道，留着它只会让"没有凭据"和
+			// "有一份谁也建不出来的凭据"看起来一样。
+			if entry.Method != "" && entry.Method != "api_key" {
+				continue
+			}
 			if entry.Engine == "" {
 				entry.Engine = engineName
 			}

@@ -4,7 +4,6 @@ engines:
     api_key: "docker-bootstrap-fixture-key"
     email: "fixture@example.test"
     base_url: "https://fofa.info"
-    web_url: "https://fofa.info"
     qps: 1
     timeout: 5
 
