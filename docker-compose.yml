@@ -1,0 +1,40 @@
+services:
+  unimap:
+    build: .
+    command: ["./unimap-web", "-config", "/app/configs/config.yaml"]
+    read_only: true
+    ports:
+      - "8449:8449"
+    volumes:
+      # configs/config.yaml is gitignored (may contain secrets). Bind a committed
+      # file so `compose up` does not create a directory at the missing path.
+      # Override with UNIMAP_CONFIG_FILE=./configs/config.yaml after copying the example.
+      - ${UNIMAP_CONFIG_FILE:-./configs/config.docker.yaml}:/app/configs/config.yaml:ro
+      - unimap-data:/app/data
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    environment:
+      - TZ=Asia/Shanghai
+      - LOG_LEVEL=info
+      - UNIMAP_HMAC_SECRET_FILE=/app/data/hmac.secret
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "sh", "-c", "wget -qO- http://127.0.0.1:8449/health >/dev/null 2>&1" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # 可选：添加NGINX作为反向代理
+  # nginx:
+  #   image: nginx:alpine
+  #   ports:
+  #     - "80:80"
+  #   volumes:
+  #     - ./nginx.conf:/etc/nginx/nginx.conf:ro
+  #   depends_on:
+  #     - unimap
+  #   restart: unless-stopped
+
+volumes:
+  unimap-data:

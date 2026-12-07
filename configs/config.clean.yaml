@@ -1,0 +1,155 @@
+# UniMap 最小可用配置
+# 会被读取的配置组只有 engines / web / icp / pdtools / proxy / persistence；
+# 其余键已随对应模块移除。
+#
+# 这份文件不启用任何引擎和可选组件，用于本机空跑与验收。要接真实能力，请
+# 复制 configs/config.yaml.example 为 configs/config.yaml 后再改——不要直接
+# 改本文件，它是"什么都别动"的默认基线。
+
+engines:
+  quake:
+    enabled: false
+    api_key: ""
+    base_url: "https://quake.360.net/api"
+    qps: 5
+    timeout: 30
+  zoomeye:
+    enabled: false
+    api_key: ""
+    base_url: "https://api.zoomeye.org"
+    qps: 3
+    timeout: 30
+  hunter:
+    enabled: false
+    api_key: ""
+    base_url: "https://hunter.qianxin.com"
+    qps: 5
+    timeout: 30
+  fofa:
+    enabled: false
+    api_key: ""
+    email: "" # 官方 fofa.info 必填；兼容第三方 API 可留空
+    base_url: "https://fofa.info" # API 根地址
+    qps: 3
+    timeout: 30
+  shodan:
+    enabled: false
+    api_key: ""
+    base_url: "https://api.shodan.io"
+    qps: 1
+    timeout: 30
+
+# ==================== 可选组件：ICP 备案查询 ====================
+# 上游是独立的 ICP_Query 服务（https://github.com/HG-ha/ICP_Query），需要
+# 单独启动一个进程。关闭时 /health 里 icp 为 false、components.icp.state 为
+# disabled，query_icp 工具不会注册，/api/v2/icp/query 返回 503。
+icp:
+    enabled: false
+    base_url: "" # ICP_Query 服务根地址，如 http://127.0.0.1:16181
+    api_key: "" # 仅当上游 auth.enable=true 时填写，作为 X-ICP-API-Key 发出
+    timeout: 30
+    default_type: web # 未指定类型时查哪一种：web/app/mapp/kapp/bweb/bapp/bmapp/bkapp
+
+# ==================== 可选组件：ProjectDiscovery 工具 ====================
+# 逐个工具开关。enabled 但二进制不在 PATH 时，/health 的 components.pdtools
+# 会报 missing_dependency（部分可用时报 partial），单个工具缺失不影响其它
+# 工具，也不会改变整体存活状态。
+pdtools:
+    # max_output_bytes: 10485760 # 0 使用内置默认（10 MiB）
+    subfinder:
+        enabled: false
+        binary_path: "subfinder"
+        extra_args: []
+        timeout: 300
+    dnsx:
+        enabled: false
+        binary_path: "dnsx"
+        extra_args: []
+        timeout: 300
+    naabu:
+        enabled: false
+        binary_path: "naabu"
+        extra_args: []
+        timeout: 600
+    httpx:
+        enabled: false
+        binary_path: "httpx"
+        extra_args: []
+        timeout: 300
+    nuclei:
+        enabled: false
+        binary_path: "nuclei"
+        extra_args: []
+        timeout: 1800
+
+web:
+  port: 8449
+  bind_address: "127.0.0.1"
+  cors:
+    allowed_origins: ["http://localhost:8449", "http://127.0.0.1:8449"]
+    allowed_methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+    allowed_headers: ["Content-Type", "Authorization", "X-Requested-With", "X-WebSocket-Token"]
+    exposed_headers: []
+    allow_credentials: false
+    max_age: 600
+  rate_limit:
+    enabled: true
+    requests_per_window: 60
+    window_seconds: 60
+  request_limits:
+    max_body_bytes: 10485760
+  # 鉴权只有 API Key 一种方式，见 internal/auth。
+  auth:
+    api_key_store: "./data/api_keys.json"
+    credential_store: "./data/engine_credentials.enc"
+    credential_key_file: "./data/engine_credentials.key"
+
+# mcp:
+#   async_timeout_seconds: 600
+#   task_ttl_seconds: 1800
+#   max_tasks: 200
+
+persistence:
+  enabled: true
+  directory: "./data/results"
+  retention_days: 30
+  max_records: 1000
+# ==================== 可选组件：浏览器抓取（渲染后 DOM） ====================
+# 用于"数据在登录态之后、且由前端异步渲染"的页面（爱企查这类）。
+# 抓取交给本机浏览器，Cookie 留在浏览器里：配置只给用户数据目录，v2 既不接收
+# 也不写 Cookie 明文。profile_dir 留空或目录不存在时抓取直接拒绝——新建空
+# profile 去请求目标站点等于发无凭据请求，这被明令禁止。
+# 先用同一目录启动一次浏览器并登录目标站点，再抓取：
+#   chrome.exe --user-data-dir="C:\\unimap-chrome-profile"
+# 命令：unimap-cli browser status / unimap-cli browser capture --url <url> --out page.html
+browser:
+    enabled: false
+    chrome_path: ""             # 留空则按平台默认路径找 Chrome/Edge，再退到 PATH
+    profile_dir: ""             # 已登录的 Chrome 用户数据目录，必须已存在
+    virtual_time_budget_ms: 8000 # dump DOM 前推进的虚拟时间，等异步渲染用
+    timeout: 60                 # 单次抓取总预算（秒）
+    max_output_bytes: 33554432  # 单页 DOM 上限，超过报错而不是截断
+
+# ==================== 可选组件：企业工商与风险查询（风鸟） ====================
+# 上游是风鸟（Riskbird）的企业数据接口，凭据走 URL 参数 apikey 而不是请求头。
+# 开启并提供凭据后 /health 的 components.fengniao 才会是 verified；关闭时
+# query_company 工具不注册、/api/v2/company/query 返回 503。
+# 它只认中文企业名，且同一个简称命中多家时会把候选交回来让你确认，不替你猜主体。
+# 命令：unimap-cli company dimensions / unimap-cli company query --company <中文名> --dimension <维度>
+fengniao:
+    enabled: false
+    base_url: "https://m.riskbird.com/prod-qbb-api"
+    api_key: "${FENGNIAO_API_KEY}"  # 主槽位；也可以直接写明文 Key（该文件不入库）
+    timeout: 30
+
+# ==================== 实体扩展工作流 ====================
+# 阶段固定：input → icp → dns → engines → external_sources → correlate。上限留空
+# 即用内置的保守配置；部署方定天花板，调用方在这次运行里决定用多少。crt.sh 这类
+# 第三方来源默认关闭：打开配置只到"允许"，单次运行还要调用方再显式选择。
+recon:
+    enabled: false
+    dns_enabled: true
+    external_sources:
+        crt_sh:
+            enabled: false
+            base_url: "https://crt.sh"

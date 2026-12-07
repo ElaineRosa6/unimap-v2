@@ -1,0 +1,61 @@
+# Git
+.git
+.gitignore
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Build artifacts
+dist/
+.local/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+unimap-web
+screenshots/
+hash_store/
+
+# Test/coverage
+*.out
+coverage.*
+*.test
+.gocache/
+.mimocode/
+.audit-results/
+.audit-results-incremental/
+.docker-verification.*
+
+# Historical docs archive
+docs_archive/
+*.md
+LICENSE
+
+# CI/CD
+.github/
+
+# Memory & local secrets/state
+.clau*/
+.zcode/
+memory/
+configs/config.yaml
+configs/config.*.yaml
+!configs/config.clean.yaml
+!configs/config.docker.yaml
+data/
+results/
+.env
+.env.*
+*.log
+pyghidra_mcp_projects/
+funding_rate_history.jsonl
+fetch_funding.sh
+funding_recorder.sh
+target_config.yaml
+自动化信息收集Skills/
+自动化信息收集Skills.zip
+scripts/fengniao-search-skill-*/

@@ -1,0 +1,82 @@
+engines:
+  fofa:
+    enabled: true
+    api_key: "docker-bootstrap-fixture-key"
+    email: "fixture@example.test"
+    base_url: "https://fofa.info"
+    qps: 1
+    timeout: 5
+
+# 可选组件默认关闭。容器里要接 ICP 备案查询时，把 base_url 指向容器能访问的
+# ICP_Query 服务；要跑 ProjectDiscovery 工具时，把工具装进镜像并把 enabled
+# 打开。两者的就绪状态都会出现在 /health 的 components 字段里。
+icp:
+    enabled: false
+    base_url: ""
+    timeout: 30
+    default_type: web
+pdtools:
+    subfinder:
+        enabled: false
+        binary_path: "subfinder"
+        timeout: 300
+    dnsx:
+        enabled: false
+        binary_path: "dnsx"
+        timeout: 300
+    naabu:
+        enabled: false
+        binary_path: "naabu"
+        timeout: 600
+    httpx:
+        enabled: false
+        binary_path: "httpx"
+        timeout: 300
+    nuclei:
+        enabled: false
+        binary_path: "nuclei"
+        # 请求传入自定义 templates_path 时必须显式配置允许根目录
+        templates_dir: ""
+        timeout: 1800
+
+web:
+  port: 8449
+  bind_address: "0.0.0.0"
+  auth:
+    api_key_store: "./data/api_keys.json"
+    credential_store: "./data/engine_credentials.enc"
+    credential_key_file: "./data/engine_credentials.key"
+persistence:
+  enabled: true
+  directory: "./data/results"
+  retention_days: 1
+  max_records: 10
+# ==================== 浏览器抓取 ====================
+# 容器内没有浏览器；要用这条能力，需要镜像里自备 Chrome/Edge，并把一个
+# 已登录的用户数据目录挂进来。默认关闭。
+browser:
+    enabled: false
+    chrome_path: ""
+    profile_dir: ""
+    virtual_time_budget_ms: 8000
+    timeout: 60
+    max_output_bytes: 33554432
+# ==================== 企业工商与风险查询（风鸟） ====================
+# 上游是风鸟（Riskbird）的 HTTP 接口。开启并提供凭据后 query_company 工具才会注册、
+# POST /api/v2/company/query 才会工作；默认关闭，避免容器里出现一个必然报错的工具。
+# 凭据走 URL 参数 apikey：如果经过反向代理或访问日志，注意别把带 apikey 的 URL 记下来。
+fengniao:
+    enabled: false
+    base_url: "https://m.riskbird.com/prod-qbb-api"
+    api_key: "${FENGNIAO_API_KEY}"
+    timeout: 30
+# ==================== 实体扩展工作流 ====================
+# 容器里默认关闭：打开后要么接上 ICP 查询服务（icp.enabled），要么至少启用一台带
+# 域名查询模板的空间引擎，否则这条工作流扩不出新种子。上限留空即用内置的保守配置。
+recon:
+    enabled: false
+    dns_enabled: true
+    external_sources:
+        crt_sh:
+            enabled: false
+            base_url: "https://crt.sh"

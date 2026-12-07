@@ -1,0 +1,553 @@
+openapi: 3.1.0
+info:
+  title: UniMap v2 API
+  version: 2.0.0
+  description: |
+    Unified engine execution, Skill/MCP, verification and ProjectDiscovery API.
+    API keys carry api:read, api:execute, api:scan, api:write, or admin permissions.
+servers:
+  - url: http://localhost:8449
+security:
+  - bearerAuth: []
+  - apiKeyAuth: []
+tags:
+  - name: Query
+  - name: Engines
+  - name: Credentials
+  - name: Tools
+  - name: Skill
+  - name: MCP
+paths:
+  /health:
+    get:
+      summary: 服务存活与组件就绪状态（无需鉴权）
+      responses:
+        '200': {description: 服务存活，components 字段报告可选组件的就绪状态}
+  /api/v2/query:
+    post:
+      tags: [Query]
+      summary: Execute native engine queries through the unified pipeline
+      description: Requires api:execute.
+      requestBody: {$ref: '#/components/requestBodies/Query'}
+      responses: {'200': {$ref: '#/components/responses/QuerySuccess'}, '400': {$ref: '#/components/responses/Error'}, '401': {$ref: '#/components/responses/Error'}}
+  /api/v2/query/sync:
+    post:
+      tags: [Query]
+      summary: Synchronous compatibility alias
+      requestBody: {$ref: '#/components/requestBodies/Query'}
+      responses: {'200': {$ref: '#/components/responses/QuerySuccess'}, '400': {$ref: '#/components/responses/Error'}}
+  /api/v2/search:
+    post:
+      tags: [Query]
+      summary: Execute passive, active, aggressive, or stealth workflow
+      description: Requires api:execute (and api:scan when mode is active/aggressive or verify_alive is true).
+      requestBody: {$ref: '#/components/requestBodies/Search'}
+      responses: {'200': {$ref: '#/components/responses/QuerySuccess'}, '400': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}}
+  /api/v2/query/async:
+    post:
+      tags: [Query]
+      summary: Start an asynchronous query
+      description: Requires api:execute (and api:scan when mode is active/aggressive or verify_alive is true).
+      requestBody: {$ref: '#/components/requestBodies/Query'}
+      responses: {'202': {description: Accepted query task, content: {application/json: {schema: {$ref: '#/components/schemas/Task'}}}}, '400': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}}
+  /api/v2/query/tasks/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+    get:
+      tags: [Query]
+      summary: Read task status, result, and progress events
+      responses: {'200': {description: Task state, content: {application/json: {schema: {$ref: '#/components/schemas/Task'}}}}, '404': {$ref: '#/components/responses/Error'}}
+    delete:
+      tags: [Query]
+      summary: Cancel a queued or running task
+      responses: {'200': {description: Canceled or terminal task}, '404': {$ref: '#/components/responses/Error'}}
+  /api/v2/route/preview:
+    get:
+      tags: [Query]
+      summary: Preview engines, authentication channels, and workflow without remote calls
+      parameters:
+        - {name: query, in: query, schema: {type: string}}
+        - {name: engines, in: query, schema: {type: string}, example: fofa,hunter}
+        - {name: mode, in: query, schema: {$ref: '#/components/schemas/Mode'}}
+      responses: {'200': {description: Route plan}, '400': {$ref: '#/components/responses/Error'}}
+    post:
+      tags: [Query]
+      summary: Preview a structured query request
+      requestBody: {$ref: '#/components/requestBodies/Query'}
+      responses: {'200': {description: Route plan}, '400': {$ref: '#/components/responses/Error'}}
+  /api/v2/verify:
+    post:
+      tags: [Query]
+      summary: Verify TCP ports and service fingerprints
+      description: Requires api:scan. Rejects private, loopback, link-local, CGNAT, and metadata IPs by default (SSRF protection).
+      requestBody: {$ref: '#/components/requestBodies/Verify'}
+      responses: {'200': {description: Verification results}, '400': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}}
+  /api/v2/engines:
+    get: {$ref: '#/components/pathItems/ReadEndpoint'}
+  /api/v2/capabilities:
+    get: {$ref: '#/components/pathItems/ReadEndpoint'}
+  /api/v2/capabilities/{engine}:
+    parameters: [{$ref: '#/components/parameters/Engine'}]
+    get: {$ref: '#/components/pathItems/ReadEndpoint'}
+  /api/v2/quota:
+    get:
+      tags: [Engines]
+      summary: Report per-engine balances, distinguishing unknown from zero
+      description: Requires api:read. An engine whose lookup fails still appears, with balance_known false and the reason in error.
+      responses:
+        '200':
+          description: Quota envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: {type: boolean, enum: [true]}
+                  data:
+                    type: object
+                    required: [quotas, total]
+                    properties:
+                      quotas: {type: array, items: {$ref: '#/components/schemas/Quota'}}
+                      total: {type: integer}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /api/v2/quota/{engine}:
+    parameters: [{$ref: '#/components/parameters/Engine'}]
+    get:
+      tags: [Engines]
+      summary: Report one engine's balance
+      description: Requires api:read. A lookup failure is a 502, not a zero balance.
+      responses:
+        '200':
+          description: Quota envelope
+          content: {application/json: {schema: {$ref: '#/components/schemas/Success'}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /api/v2/health:
+    get: {$ref: '#/components/pathItems/ReadEndpoint'}
+  /api/v2/auth/status:
+    get: {$ref: '#/components/pathItems/ReadEndpoint'}
+  /api/v2/auth/{engine}/apikey:
+    parameters: [{$ref: '#/components/parameters/Engine'}]
+    post:
+      tags: [Credentials]
+      summary: Encrypt, persist, and hot-apply an engine API key
+      description: |-
+        Requires api:write. Replaces the engine's legacy credential slot (engine#legacy) only;
+        members listed under engines.<engine>.credentials are left untouched.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [api_key], properties: {api_key: {type: string, writeOnly: true}, email: {type: string}}}}}}
+      responses: {'200': {description: Credential updated}, '400': {$ref: '#/components/responses/Error'}}
+  /api/v2/icp/query:
+    post: {$ref: '#/components/pathItems/ExecuteEndpoint'}
+  /api/v2/company/query:
+    post:
+      tags: [Query]
+      summary: Query one dimension of one Chinese company (Fengniao/Riskbird)
+      description: |-
+        Requires api:execute. Resolves a Chinese company name to a subject id first (the upstream
+        indexes Chinese names only) and only proceeds when the match is unambiguous; several
+        matches come back as outcome=ambiguous with a candidate list, and the caller must confirm
+        one company and re-query with its entid. dimension also accepts due_diligence to fetch all
+        eleven dimensions of one subject in a single call. Returns 503 when fengniao.enabled is
+        false or no api key is configured.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dimension]
+              properties:
+                company: {type: string, description: 'Chinese company name (short or full); required unless entid is given'}
+                entid: {type: string, description: 'Subject id from an earlier response; a company name or credit code is not accepted'}
+                dimension: {type: string, description: 'B1..B5, C2..C4, D1/D2/D11, a tool id like biz_basic_info, a Chinese name like 企业基本信息, a keyword alias like 股东/老赖/限高, or due_diligence (尽调) for all eleven dimensions at once'}
+      responses:
+        '200': {description: 'One dimension, or one plan in due_diligence mode, wrapped in the API envelope. outcome=ambiguous and outcome=no_match are successful answers that ask the caller to pick a subject'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v2/reachability/check:
+    post:
+      tags: [Tools]
+      summary: Probe domains for DNS resolution and HTTP(S) reachability
+      description: |-
+        Requires api:scan. Mode 9.3-9.5 of the recon playbook: DNS + HTTP(S) probing with no
+        credentials and no engine query, so it consumes no quota. HTTPS first with an HTTP fallback,
+        at most 200 domains per call, 10 s per domain, 8 in parallel, one fixed User-Agent, no login.
+        Each grade, page kind and tag carries the matched evidence in its reason field; a certificate
+        that fails verification still yields the page together with tls_verified=false and tls_error.
+        independent_segment is judged against the batch baseline only, so it does not hold across batches.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [domains]
+              properties:
+                domains: {type: array, items: {type: string}, minItems: 1, maxItems: 200}
+      responses:
+        '200': {description: One result per input domain, in input order, wrapped in the API envelope}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /api/v2/pdtools/tools:
+    get: {$ref: '#/components/pathItems/ReadEndpoint'}
+  /api/v2/pdtools/subfinder:
+    post: {$ref: '#/components/pathItems/ScanEndpoint'}
+  /api/v2/pdtools/naabu:
+    post: {$ref: '#/components/pathItems/ScanEndpoint'}
+  /api/v2/pdtools/httpx:
+    post: {$ref: '#/components/pathItems/ScanEndpoint'}
+  /api/v2/pdtools/nuclei:
+    post: {$ref: '#/components/pathItems/ScanEndpoint'}
+  /api/v2/pdtools/workflow:
+    post: {$ref: '#/components/pathItems/ScanEndpoint'}
+  /skill/v1/tools:
+    get: {$ref: '#/components/pathItems/SkillToolList'}
+    post: {$ref: '#/components/pathItems/SkillToolList'}
+  /skill/v1/tools/{name}:
+    parameters: [{name: name, in: path, required: true, schema: {type: string}}]
+    get: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /skill/v1/execute:
+    post: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /skill/v1/call:
+    post: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /skill/v1/schema:
+    get: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /skill/v1/schema/{name}:
+    parameters: [{name: name, in: path, required: true, schema: {type: string}}]
+    get: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /mcp/v1/tools:
+    get: {$ref: '#/components/pathItems/SkillToolList'}
+    post: {$ref: '#/components/pathItems/SkillToolList'}
+  /mcp/v1/execute:
+    post: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /mcp/v1/call:
+    post: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /mcp/v1/schema:
+    get: {$ref: '#/components/pathItems/SkillEndpoint'}
+  /mcp:
+    post:
+      tags: [MCP]
+      summary: Standard MCP Streamable HTTP message endpoint
+      description: Requires api:execute (and api:scan for check_reachability, active query_assets including async, or expand_entity when active scan tools are enabled). The endpoint is implemented by the MCP SDK and exposes the enabled Skill tools.
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses: {'200': {description: MCP response or stream}, '400': {description: Invalid MCP request}, '401': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}}
+    get:
+      tags: [MCP]
+      summary: Open a standard MCP Streamable HTTP stream
+      description: Requires api:execute. Returns 405 Method Not Allowed when MCP runs in default stateless mode unless Stateful is enabled.
+      responses: {'200': {description: MCP event stream}, '401': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}, '405': {description: Stateless MCP mode enabled}}
+    delete:
+      tags: [MCP]
+      summary: Terminate a standard MCP session
+      description: Requires api:execute.
+      responses: {'200': {description: Session terminated}, '401': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+    apiKeyAuth: {type: apiKey, in: header, name: X-API-Key}
+  parameters:
+    Engine: {name: engine, in: path, required: true, schema: {type: string, enum: [fofa, hunter, quake, shodan, zoomeye, censys, daydaymap]}}
+  pathItems:
+    ReadEndpoint:
+      tags: [Engines]
+      summary: Read service state
+      description: Requires api:read.
+      responses: {'200': {description: Success}, '401': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}}
+    ScanEndpoint:
+      tags: [Tools]
+      summary: 主动扫描（会向目标发流量）
+      description: |
+        Requires `api:scan`（只有 api:execute 不够）。请求体必须带非空的 `scope`
+        数组，列出调用方被授权测试的目标；缺 scope 返回 400 `missing_scope`。
+        服务端不校验授权本身（它没有那份事实），只拒绝把默认值当成"随便打"。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope]
+              properties:
+                scope:
+                  type: array
+                  items: {type: string}
+                  description: 授权目标清单（域名 / IP / URL）
+      responses:
+        '200': {description: Success}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    ExecuteEndpoint:
+      tags: [Tools]
+      summary: Execute tool operation
+      description: Requires api:execute.
+      responses: {'200': {description: Success}, '400': {$ref: '#/components/responses/Error'}, '503': {$ref: '#/components/responses/Error'}}
+    SkillEndpoint:
+      tags: [Skill]
+      summary: Skill REST API operation
+      description: |
+        Requires api:execute. `/skill/v1/*` is the REST surface and `/mcp/v1/*` is its
+        legacy alias; the standard MCP surface is `POST /mcp`. Responses keep each
+        protocol's own envelope: the REST call returns the skill's documented output
+        under `data`, while MCP returns the same value as `structuredContent` plus a
+        JSON text block. A failed call is an error envelope with the skill's error code,
+        never a partial success dressed up as success.
+      responses: {'200': {description: Success}, '400': {$ref: '#/components/responses/Error'}}
+    SkillToolList:
+      tags: [Skill]
+      summary: List enabled Skill tools with their input and output contracts
+      description: |
+        Requires api:execute. Each tool carries the same descriptor the MCP transport
+        publishes: `inputSchema` for arguments and `outputSchema` for the successful
+        return value. The output schema's description states what an empty result and a
+        partial success mean for that tool, so a caller never has to infer it.
+      responses:
+        '200':
+          description: Tool envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: {type: boolean, enum: [true]}
+                  data:
+                    type: object
+                    required: [tools]
+                    properties:
+                      tools: {type: array, items: {$ref: '#/components/schemas/SkillTool'}}
+                  meta: {type: object}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  requestBodies:
+    Query:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/QueryRequest'}
+          example: {queries: {fofa: 'title="login"'}, page_size: 50, mode: passive}
+    Search:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [queries]
+            properties:
+              queries: {type: array, items: {type: object, required: [engine, query], properties: {engine: {type: string}, query: {type: string}}}}
+              mode: {$ref: '#/components/schemas/Mode'}
+              max_assets: {type: integer, minimum: 1}
+              page_size: {type: integer, default: 50, description: "Upstream page width per engine, clamped to each engine's limit"}
+              page: {type: integer, minimum: 1, default: 1}
+              verify_alive: {type: boolean}
+              min_reliability: {type: integer, minimum: 0, maximum: 3}
+  responses:
+    QuerySuccess:
+      description: |
+        Unified processed assets, per-engine statistics and completeness evidence, and the
+        run-level outcome shared with the Skill, MCP and async task surfaces.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, data]
+            properties:
+              success: {type: boolean, enum: [true]}
+              data: {$ref: '#/components/schemas/QueryData'}
+    Error:
+      description: Structured error envelope
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {success: false, error: {code: invalid_request, message: invalid JSON body}}
+  schemas:
+    SkillTool:
+      type: object
+      required: [name, description, inputSchema]
+      properties:
+        name: {type: string}
+        description: {type: string}
+        inputSchema: {type: object, description: JSON Schema for the tool arguments}
+        outputSchema: {type: object, description: "JSON Schema for the successful return value; its description records what empty results and partial success mean"}
+        annotations: {type: object, additionalProperties: {type: string}}
+    Mode: {type: string, enum: [passive, active, aggressive, stealth], default: passive}
+    Outcome:
+      type: string
+      description: |
+        How one run ended. /api/v2/query, /api/v2/search, the Skill query_assets result, the MCP
+        structured content and the async task terminal status all report this same value, so one
+        run cannot look successful on one transport and failed on another. It is not the Go error:
+        per-engine failures keep the HTTP call successful (200) and appear in errors/sources, and
+        zero matches is succeeded. Cancellation and timeout win over the per-engine tally, because
+        in an interrupted run "every engine failed" is an artefact of the interruption.
+      enum: [succeeded, partial, failed, canceled, timed_out]
+    HostEvidence:
+      type: object
+      description: |
+        One hostname observed on a shared endpoint (one IP:port serving several vhosts) with the
+        engines that reported it. Only emitted when an endpoint has more than one hostname; a
+        single hostname already lives in the asset host field.
+      required: [host, sources]
+      properties:
+        host: {type: string, description: "Lower-cased hostname"}
+        sources: {type: array, items: {type: string}, description: "Engines that reported this hostname"}
+    Pagination:
+      type: object
+      description: |
+        How much of the upstream match set one call saw. `has_more` and `truncated` are only
+        meaningful when `has_more_known` is true; a zero `upstream_total` means "no matches"
+        only when `upstream_total_known` is true. One page is fetched per call — `page_limit`
+        means more matches exist, `unknown` means the engine reported no total.
+      required: [page, page_size, returned_count, upstream_total, upstream_total_known, has_more, has_more_known, truncated, stop_reason]
+      properties:
+        page: {type: integer, description: 1-based upstream page requested}
+        page_size: {type: integer, description: Effective upstream page width requested}
+        returned_count: {type: integer}
+        upstream_total: {type: integer}
+        upstream_total_known: {type: boolean}
+        has_more: {type: boolean}
+        has_more_known: {type: boolean}
+        truncated: {type: boolean}
+        stop_reason: {type: string, enum: [complete, page_limit, unknown]}
+    EngineSource:
+      type: object
+      description: One engine's contribution, completeness and consumption evidence. Query responses report this per engine; no per-query billing amount is returned.
+      required: [engine, total_assets, duration_ms, pagination, cost]
+      properties:
+        engine: {type: string}
+        total_assets: {type: integer}
+        duration_ms: {type: integer}
+        error: {type: string, description: Why this engine contributed nothing}
+        pagination: {$ref: '#/components/schemas/Pagination'}
+        cost: {$ref: '#/components/schemas/SearchCost'}
+        credential_id: {type: string, description: "Which credential slot served this call (engine#legacy or a configured credentials[].id); omitted when the engine runs on a single adapter"}
+    SearchCost:
+      type: object
+      description: |
+        Consumption evidence for one call. `known` is false unless the upstream response
+        itself carried counters (Hunter sends consume_quota / rest_quota). Numbers are copied
+        verbatim under the upstream's field names and are not interpreted as money; configured
+        pricing (see /api/v2/capabilities cost_model) is a price table, not a receipt for this call.
+      required: [known]
+      properties:
+        known: {type: boolean, description: "False means consumption is unknown, not zero"}
+        upstream_report: {type: object, additionalProperties: {type: number}}
+        source: {type: string}
+    Quota:
+      type: object
+      required: [engine, has_api_key, api_key_balance, balance_known]
+      description: |
+        One engine's balance. api_key_balance is meaningful only when balance_known is
+        true; with balance_known false it is just the zero value and error explains why
+        the lookup failed — never read it as "exhausted".
+      properties:
+        engine: {type: string}
+        has_api_key: {type: boolean}
+        api_key_balance: {type: number}
+        balance_known: {type: boolean}
+        last_check_time: {type: integer, description: Unix seconds}
+        expires_at: {type: integer, description: Unix seconds}
+        error: {type: string, description: Present when the balance is unknown}
+    ProcessedAsset:
+      type: object
+      description: |
+        One processed asset. /api/v2/query returns the id field, /api/v2/search omits it; both
+        carry reliability, per-engine sources and the shared-endpoint hosts evidence.
+      required: [ip, port, source, reliability, source_count, verified]
+      properties:
+        id: {type: string}
+        ip: {type: string}
+        port: {type: integer}
+        protocol: {type: string}
+        url: {type: string}
+        host: {type: string, description: "The hostname this asset is stored under"}
+        title: {type: string}
+        server: {type: string}
+        banner: {type: string}
+        source: {type: string}
+        sources: {type: array, items: {type: string}}
+        hosts: {type: array, items: {$ref: '#/components/schemas/HostEvidence'}}
+        country_code: {type: string}
+        region: {type: string}
+        city: {type: string}
+        reliability: {type: string, enum: [L0, L1, L2, L3], description: "Cross-validation level, not asset-ownership confidence"}
+        source_count: {type: integer}
+        verified: {type: boolean}
+        verification: {type: object}
+        annotations: {type: object}
+        extra: {type: object}
+    QueryData:
+      type: object
+      description: |
+        Body of /api/v2/query and /api/v2/search. /api/v2/query also returns query, engines and
+        total_count; /api/v2/search returns stats instead. Both always report assets and outcome.
+        Read outcome together with total_count: an empty assets array with outcome succeeded is a
+        valid empty answer, while partial/failed means part or all of the query is not evidence.
+      required: [assets, outcome]
+      properties:
+        query: {type: string}
+        engines: {type: array, items: {type: string}}
+        assets: {type: array, items: {$ref: '#/components/schemas/ProcessedAsset'}}
+        total_count: {type: integer, description: "Assets returned by this call; 0 with outcome succeeded is a valid empty answer"}
+        engine_stats: {type: object, additionalProperties: {type: integer}, description: "Per-engine asset counts; sources carries the same data plus completeness evidence"}
+        sources: {type: object, additionalProperties: {$ref: '#/components/schemas/EngineSource'}}
+        stats: {type: object}
+        outcome: {$ref: '#/components/schemas/Outcome'}
+        errors: {type: array, items: {type: string}}
+    TaskResult:
+      type: object
+      description: |
+        What the run itself produced, kept for EVERY terminal state: failure, cancellation and
+        timeout do not leave an empty shell. Assets here are the raw unified assets (the async
+        path does not run the processed-asset projection that /api/v2/query and the Skills use),
+        so reliability and hosts live on those surfaces; per-engine evidence is under
+        detailed_engine_stats.
+      properties:
+        assets: {type: array, items: {type: object}}
+        total_count: {type: integer}
+        engine_stats: {type: object, additionalProperties: {type: integer}}
+        detailed_engine_stats: {type: object, additionalProperties: {$ref: '#/components/schemas/EngineSource'}}
+        errors: {type: array, items: {type: string}}
+        outcome: {$ref: '#/components/schemas/Outcome'}
+        cached: {type: boolean}
+    QueryRequest:
+      type: object
+      properties:
+        query: {type: string}
+        queries: {type: object, additionalProperties: {type: string}}
+        engines: {type: array, items: {type: string}}
+        page_size: {type: integer, default: 50}
+        max_assets: {type: integer}
+        page: {type: integer, minimum: 1, default: 1, description: "1-based upstream page; one page per call, no auto-pagination"}
+        mode: {$ref: '#/components/schemas/Mode'}
+        verify_alive: {type: boolean}
+        timeout_seconds: {type: integer, minimum: 1}
+    Success: {type: object, required: [success, data], properties: {success: {type: boolean, enum: [true]}, data: {type: object}}}
+    Error: {type: object, required: [success, error], properties: {success: {type: boolean, enum: [false]}, error: {type: object, required: [code, message], properties: {code: {type: string}, message: {type: string}, details: {type: object}}}}}
+    Task:
+      type: object
+      description: |
+        Async query task. queued and running are the only non-terminal statuses; every terminal
+        status is the shared Outcome vocabulary, so a task cannot read as succeeded here and
+        failed on /api/v2/query. Tasks live in process memory only: the id is gone after a
+        restart and there is no resume-from-checkpoint support.
+      properties:
+        success: {type: boolean}
+        data:
+          type: object
+          properties:
+            id: {type: string}
+            status:
+              type: string
+              description: "Terminal values are the Outcome vocabulary; partial means some engines answered and some did not"
+              enum: [queued, running, succeeded, partial, failed, canceled, timed_out]
+            progress: {type: integer, minimum: 0, maximum: 100}
+            result: {$ref: '#/components/schemas/TaskResult'}
+            error: {type: string, description: "Present when the run carried a Go error; per-engine failures are inside result instead"}
+            events: {type: array, items: {type: object}}

@@ -1,0 +1,95 @@
+# Binaries
+/dist/
+/.local/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/unimap-web
+/unimap-cli
+/unimap-gui
+
+# Test binary
+unimap.test
+
+# Dependency directories
+vendor/
+
+# Config files (contain secrets)
+# 默认拒绝 configs/ 下的配置变体：本地那份往往带真实凭据，靠记住文件名是守不住的。
+# 要新增一份入库配置，必须 git add -f 显式越过，并确认里面只有 fixture 或 ${VAR}。
+configs/config.yaml
+configs/config.*.yaml
+!configs/config.clean.yaml
+!configs/config.docker.yaml
+/data/
+
+# Screenshots
+screenshots/*.png
+screenshots/*.jpg
+
+# Results
+results/
+
+# Env files
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Temp
+tmp/
+temp/
+
+# Backups
+internal/backup/backups/*.tar.gz
+
+# Coverage
+coverage.out
+coverage/
+
+# Node modules (for future skill)
+skills/*/node_modules/
+
+# Go build cache
+.gocache/
+
+# AI tool artifacts
+.mimocode/
+.monkeycode/
+.audit-results/
+.audit-results-incremental/
+# 与本项目无关的残留目录（PyGhidra 工程数据）；不跟踪，也不改动其中的内容。
+pyghidra_mcp_projects/
+# 用户提供的参考资料（网络测绘技能包导出），只作核对依据，不入库。
+自动化信息收集Skills/
+自动化信息收集Skills.zip
+
+# Claude/Codex local state
+.claude/
+
+# Stray scripts/data (not part of project)
+target_config.yaml
+
+# 用户提供的参考资料（风鸟搜索技能包导出），只作核对依据，不入库。
+/scripts/fengniao-search-skill-latest-ac94c6f90069/
+
+# ZCode agent 工作目录（计划与草稿），不进版本库。
+/.zcode/
+
+# 内部历史归档与本地 Agent 记忆（仅本地保留，不进公开仓库）
+/docs/archive/
+/memory/

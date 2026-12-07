@@ -1,0 +1,204 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [ "main", "master" ]
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+    inputs:
+      publish_latest:
+        description: "Publish the :latest image to GHCR (explicit release gate)"
+        type: boolean
+        default: false
+
+# Cancel in-progress runs for the same branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CGO_ENABLED: 0
+
+jobs:
+  # --- Build ---
+  build:
+    name: Build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Download dependencies
+        run: go mod download
+
+      - name: Build
+        run: go build -v ./...
+
+      - name: Build cmd binaries
+        run: |
+          go build -v ./cmd/unimap-web
+          go build -v ./cmd/unimap-cli
+
+  # --- Test ---
+  test:
+    name: Test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    needs: build
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run tests (with race detector)
+        env:
+          CGO_ENABLED: 1
+        run: go test -race -v -count=1 ./...
+
+      - name: Run tests (coverage)
+        run: go test -coverprofile=coverage.out -covermode=atomic ./...
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          # upload-artifact v4 不能跨任务写同名 artifact；两个矩阵系统必须各自唯一。
+          name: coverage-${{ matrix.os }}
+          path: coverage.out
+          retention-days: 7
+
+  # --- Lint ---
+  lint:
+    name: Lint
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    needs: build
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run gofmt check
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted files:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v6
+        with:
+          # v1 线最后一个版本；固定版本是为了让下面的 install-mode 缓存键稳定。
+          version: v1.64.8
+          # 用本次 setup-go 的 Go 版本从源码构建 golangci-lint。默认的 binary 模式
+          # 下载官方预编译包（v1.64.8 由 go1.24 构建），它无法加载 go.mod 声明
+          # go1.25.13 的模块，会以 "the Go language version used to build
+          # golangci-lint is lower than the targeted Go version" 直接退出 —— 加上
+          # continue-on-error，这一步会变成"每次都失败但没人知道"的空转。
+          install-mode: goinstall
+          args: --timeout=5m
+        continue-on-error: true
+
+  # --- Security ---
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run govulncheck
+        # govulncheck v1.6.0 的 x/tools 依赖在分析 go-json-experiment/json 泛型时会 panic
+        # （已知工具 bug，v1.6.0 为当前最新版，无更新版本可 pin），暂不阻断 CI。
+        continue-on-error: true
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+
+  # --- Docker Build & Push ---
+  docker:
+    name: Docker Build & Push
+    runs-on: ubuntu-latest
+    # 发布门禁：合并到 main 只代表源码变更，不等于发布获准。镜像只在显式触发
+    # workflow_dispatch 且勾选 publish_latest 时才构建推送，:latest 标签同样受此约束。
+    needs: [build, test, lint, security]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=sha,prefix=
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable=${{ inputs.publish_latest }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            CGO_ENABLED=0
+
+      - name: Verify image
+        run: |
+          echo "Docker image built and pushed successfully"
+          echo "Image: ghcr.io/${{ github.repository }}"

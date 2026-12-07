@@ -1,0 +1,409 @@
+# UniMap v2 配置示例
+# 本文件是完整的可用键清单：internal/config 之外的任何键都会被 YAML 忽略。
+# 环境变量可用 ${VAR} 形式引用。
+
+# ==================== 搜索引擎 ====================
+engines:
+    fofa:
+        enabled: true
+        api_key: "${FOFA_API_KEY}"
+        email: "${FOFA_EMAIL}" # 官方 fofa.info 必填；兼容第三方 API 可留空
+        base_url: https://fofa.info # API 根地址
+        qps: 3
+        timeout: 30
+        # quota_group: "org-a" # 可选：api_key 所属的额度组，同组凭据共用一份额度，见下
+        # credentials 是备用凭据槽位：按书写顺序排在 api_key 之后使用，只有前面的
+        # 凭据被上游拒绝（401/授权失败）、被限流或额度耗尽时才会轮到它们。上游故障、
+        # 网络错误和请求取消都不触发轮换，因为那几类失败说明不了凭据有没有问题。
+        #
+        # 下面这条是自动化信息收集参考包里的明文日卡（2026-07-18 开通的高级会员日卡，
+        # 24 小时，2026-07-19 到期）。它作为"备用槽位"的实例留在配置里：正常永远轮不到
+        # 它，因为主凭据不会失败；真要用请把 api_key/email 换成自己账号的值，或改用
+        # ./data/engine_credentials.enc 加密存储（见 docs/API.md 的凭据小节）。
+        credentials:
+            - id: "fofa#legacy-daycard" # 稳定槽位标识，池子的冷却记忆认它
+              api_key: "58780859c1e960bfa102fffc4c2b3894"
+              email: "${FOFA_EMAIL}" # 官方 API 要求每把 Key 都带账号邮箱
+              account: "参考包日卡：2026-07-18 开通，2026-07-19 到期"
+              quota_group: "fofa-legacy-daycard" # 同组里有一个额度耗尽就整组跳过
+    hunter:
+        enabled: true
+        api_key: "${HUNTER_API_KEY}"
+        base_url: https://hunter.qianxin.com
+        qps: 5
+        timeout: 30
+        # Hunter 是五个引擎里唯一返回 ICP 备案字段（icp_name / icp_number）的。
+    zoomeye:
+        enabled: true
+        api_key: "${ZOOMEYE_API_KEY}"
+        base_url: https://api.zoomeye.org
+        qps: 3
+        timeout: 30
+    quake:
+        enabled: true
+        api_key: "${QUAKE_API_KEY}"
+        base_url: https://quake.360.net/api
+        qps: 5
+        timeout: 30
+    shodan:
+        enabled: false
+        api_key: "${SHODAN_API_KEY}"
+        base_url: https://api.shodan.io
+        qps: 1
+        timeout: 30
+
+# ==================== 扩展引擎（与基础五台空间引擎同一套槽位写法）====================
+# censys / daydaymap 与基础五台一样进引擎注册表，参与资产查询；
+# github 是搜索通道，不进引擎注册表，装的是 search_github / github_rate_limit 两个工具。
+# api_key 与 credentials 里的值都支持 $VAR 与 ${VAR}；引用的环境变量没设时，这个槽位
+# 会被当成一把无效凭据（自检里显示为不可用）——不用环境变量就删掉那一行。
+
+# Censys Platform API v3。凭据是 censys_ 前缀的 PAT，按 Bearer 发出。
+# 能力按凭据档位不同：搜索要 Starter 及以上（Free 档 403），按 IP 查资产 Free 档可用。
+# 档位结论按凭据 id 记忆，所以换一把 Starter 档的 Key 会重新探测。
+censys:
+    enabled: false
+    api_key: "${CENSYS_PAT}"
+    base_url: https://api.platform.censys.io
+    qps: 1
+    timeout: 30
+
+# DayDayMap：纯 API（不经过浏览器），关键词 base64 后提交，凭据走 api-key 请求头。
+# 上游没有独立的配额端点，所以 check_quota 会明确回"上游不提供"，不会编造数字。
+daydaymap:
+    enabled: false
+    api_key: "${DAYDAYMAP_API_KEY}"
+    base_url: https://www.daydaymap.com
+    qps: 3
+    timeout: 30
+
+# GitHub 搜索 API（不抓网页、不塞 Cookie）。配额按账号算：同一账号的多把 token 共用
+# 一份额度，所以配多把 Key 不会把限额变大——轮换的单位是换账号。
+# account 是"换下一把有没有意义"的判断依据（同账号不换），写账号名或组织名即可。
+# 代码搜索必须带凭据；提交/仓库/用户/issue 四条通道匿名也能用（只看公开资源）。
+github:
+    enabled: false
+    api_key: "${GITHUB_TOKEN}"
+    base_url: https://api.github.com
+    timeout: 30
+    # credentials:
+    #     - id: "github#account-a"
+    #       api_key: "${GITHUB_TOKEN_A}"
+    #       account: "account-a"
+
+# ==================== Web 服务 ====================
+web:
+    port: 8449
+    bind_address: "127.0.0.1"
+    cors:
+        allowed_origins: ["http://localhost:8449", "http://127.0.0.1:8449"]
+        allowed_methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        allowed_headers: ["Content-Type", "Authorization", "X-Requested-With", "X-WebSocket-Token"]
+        exposed_headers: []
+        allow_credentials: false
+        max_age: 600
+    rate_limit:
+        enabled: true
+        requests_per_window: 60
+        window_seconds: 60
+    request_limits:
+        max_body_bytes: 10485760
+    # 鉴权只有 API Key 一种方式（internal/auth.AuthMiddleware）。
+    # 用户名/密码登录与 admin_token 没有运行时消费者，已移除。
+    auth:
+        api_key_store: "./data/api_keys.json"
+        credential_store: "./data/engine_credentials.enc"
+        credential_key_file: "./data/engine_credentials.key"
+
+# mcp:
+#     async_timeout_seconds: 600
+#     task_ttl_seconds: 1800
+#     max_tasks: 200
+
+# ==================== 进程级行为 ====================
+# 这一节的每一项都有一个真实读取方；写了不生效的旋钮不会留在这里。
+system:
+    # 同一时刻发往上游的引擎查询数上限（进程内合计）。一次综合查询最多同时问
+    # 7 台引擎，所以默认值不掐单次请求的扇出，它管的是多个请求同时打上游时的
+    # 总量：调大更快，也更容易把上游的限流引到自己身上。
+    max_concurrent: 8
+    # 传输层失败（连不上、TLS 失败、超时）后的重试次数，0 表示不重试。HTTP
+    # 4xx/5xx、限流、凭据被拒都不重试。默认 0 是因为一次超时的查询上游可能已经
+    # 计过价，重试一次就是再花一次额度——要重试请显式打开。
+    retry_attempts: 0
+    # 重试之间的退避：首次等待与退避上限（毫秒），只在 retry_attempts > 0 时起作用。
+    # resty 的退避是间隔翻倍，默认 2 秒封顶意味着重试三次要耗掉约 6 秒。想"连不上就
+    # 快速失败、让 agent 换一台引擎问"就调小它；高延迟链路才需要调大。
+    retry_wait_ms: 200
+    retry_max_wait_ms: 2000
+    # 发往各引擎上游的 User-Agent，用于标明这次调用来自哪个部署。留空用内置的
+    # "unimap-v2"。它只用于如实标识自己，不用于伪装成浏览器或绕开限流。
+    user_agent: "unimap-v2"
+    # 四种工作流模式的整轮超时（秒）。留空的模式用内置默认：passive 60、
+    # active 120、aggressive 300、stealth 30。aggressive 要跑端口验证、标注与
+    # PDTools 富化，所以它的默认值最大；整轮超时是单次查询的总预算，不是单台上游
+    # 的超时（那一个在 engines.<name>.timeout）。
+    # mode_timeouts:
+    #     passive: 60
+    #     active: 120
+    #     aggressive: 300
+    #     stealth: 30
+    # 进程内查询缓存：同样的查询（同一批引擎语法、同一页、同一种模式）在 TTL 内
+    # 直接回上一次的结果，不再花上游额度。缓存键里带引擎注册表版本，换凭据即换
+    # 版本，所以新账号不会读到上一个账号的结果。
+    query_cache:
+        ttl_seconds: 300   # 一条缓存结果存活多久
+        max_entries: 200   # 容量上限；满了整表刷新（不是逐条淘汰）
+    # 异步查询任务（POST /api/v2/query/async）的容量与默认截止时间。调用方显式
+    # 传 timeout_seconds 时以调用方为准，这里只管"没给"的情况。
+    async_query:
+        max_tasks: 200         # 同时保留的任务数；满员时先赶最早的已完成任务
+        timeout_seconds: 300   # 单任务默认截止时间，与 aggressive 模式对齐
+    # 凭据池的轮换策略。一次逻辑操作最多试几把凭据（默认 3）：多试不能突破账号级
+    # 限流，所以这个数是有界的，不会把整池轮一遍。三种失败各自的冷却时长决定"刚
+    # 被上游拒绝过的 Key 要晾多久"：冷却记忆在进程内，热更新配置不重建它，重启才清空。
+    credential_pool:
+        max_attempts: 3                # 一次逻辑操作最多试多少把凭据
+        rate_limit_cooldown_seconds: 30      # 被限流（429）后晾多久
+        invalid_cooldown_seconds: 600        # 凭据被拒（401）后晾多久
+        quota_cooldown_seconds: 300          # 额度耗尽之后晾多久
+    # aggressive 模式 PDTools 富化最多处理多少个目标（按相关性排序的前 N 个）。
+    # 富化是每个目标一次外部进程调用，不封顶会把整轮预算耗在枚举上。
+    pdtools_enrich_max_targets: 3
+
+# ==================== 主动探测（端口验证） ====================
+# active / aggressive 模式会对候选资产真连一次端口。参数按网络环境调：慢网络或
+# 严格出站规则下把 connect/read 放大、把 concurrency 降下来，否则一轮探测全是
+# filtered（连不上与"端口没开"是两件事，见 failureEvidence 的判定）。
+verifier:
+    connect_timeout_seconds: 5    # 单次 TCP 连接超时
+    read_timeout_seconds: 3       # 连上之后读 banner 的超时
+    concurrency: 100              # 同时在飞的探测数
+    rate_limit_ms: 10             # 每个探测之间至少隔多久（发送 pacing）
+
+# ==================== 域名可达性验证 ====================
+# POST /api/v2/reachability/check 与技能 check_reachability 共用这份参数。每次
+# 调用都是一次真实 DNS 查询加一两次真实 HTTP 请求，所以上限要按"愿意为一次调用
+# 花多少时间"来定：域名数 × 单域名超时 ÷ 并发 ≈ 整批耗时。
+reachability:
+    timeout_seconds: 10   # 单个域名从解析到读完响应的总预算
+    concurrency: 8        # 一批里同时在飞的域名数
+    max_domains: 200      # 单次调用的域名数上限，超了直接拒绝
+
+# ==================== 日志 ====================
+# level / file / encoding / rotate / max_size_mb / max_backups / max_age_days /
+# buffer_size 每一项没写时回落同名的 LOG_* 环境变量（LOG_LEVEL、LOG_FILE、
+# LOG_ENCODING、LOG_ROTATE、LOG_MAX_SIZE_MB、LOG_MAX_BACKUPS、LOG_MAX_AGE_DAYS、
+# LOG_BUFFER_SIZE），两者都没有按 logger 的内置默认值。compress 与 async 只认
+# 这里的配置：它们在 YAML 里 false 与"没写"分不清，给一个只能打开它们的环境变量
+# 会覆盖显式写的 false。
+# file 留空时只写标准输出（容器的默认形态）；写了 file 会同时写文件与标准输出。
+logging:
+    level: "info"        # debug / info / warn / error
+    file: ""             # 日志文件路径，留空只写标准输出
+    encoding: "console"  # console 或 json
+    # rotate: true       # 是否轮转；留空表示"有 file 就轮转"
+    max_size_mb: 100     # 单个文件多大之后轮转
+    max_backups: 10      # 保留多少个历史文件
+    max_age_days: 30     # 历史文件留多少天
+    compress: false      # 历史文件是否 gzip 压缩
+    async: false         # 异步写日志：吞吐高时打开，退出时由 Sync 兜底 flush
+    buffer_size: 1024    # 异步缓冲区大小（条）
+
+# ==================== ICP 备案查询 ====================
+# 查询走独立的 ICP_Query 服务（https://github.com/HG-ha/ICP_Query），它要
+# 逆向工信部政务服务平台并解滑块验证码，所以作为单独进程运行。
+# 上游地址填本地实例（如 http://127.0.0.1:16181）或自建实例均可。
+icp:
+    enabled: false
+    base_url: "" # ICP_Query 服务根地址，如 http://127.0.0.1:16181
+    api_key: "" # 仅当上游 auth.enable=true 时填写，此时作为 X-ICP-API-Key 发出
+    timeout: 30 # 秒
+    default_type: web # 未指定类型时查询哪一种：web/app/mapp/kapp/bweb/bapp/bmapp/bkapp
+    # 上游限流时表现为 200 空列表，与"确实没有备案"无法区分，所以默认串行 + 固定间隔。
+    # 调小 min_interval_ms 会更快，也更容易拿到无法解释的空结果，风险自担。
+    max_concurrent: 1
+    min_interval_ms: 1000
+    # 一分钟内允许发往上游的请求数上限（滑动窗口，不是按整分钟清零）。最小间隔管
+    # "两次之间隔多久"，它管"一分钟一共打几次"：枚举一个主体的备案列表可能上百次
+    # 请求，只靠间隔挡不住。
+    max_per_minute: 20
+    # 被限流后退避的天花板（毫秒）。退避从 min_interval_ms 起逐次翻倍，最多到这里，
+    # 所以它决定"被限流一次之后要慢多久"：按 1 秒起翻，三次就到 8 秒。比
+    # min_interval_ms 小的值会被抬到后者。
+    max_backoff_ms: 30000
+    # 注意：这一节管的是 query_icp 这条直连通道的节奏。实体扩展工作流（recon）有
+    # 自己的一套 icp_* 旋钮，两者互不影响，改一边不会改另一边，见下文 recon 段。
+
+# ==================== ProjectDiscovery 工具 ====================
+# 每把工具有自己的 timeout（一次扫描跑多久）；detect_timeout_ms 是进程级一项，
+# 只管安装检测时等 `-version` 回显多久。Windows 上首次冷启动可能被杀软实时扫描
+# 拦住，起得来但慢，检测就会误报"没装"——自检结果是判断装没装的依据，所以这个
+# 值得能调。
+pdtools:
+    detect_timeout_ms: 5000
+    # max_output_bytes: 10485760 # 单次子进程输出上限，0 使用内置默认（10 MiB）
+    subfinder:
+        enabled: true
+        binary_path: "/usr/local/bin/subfinder"
+        extra_args: ["-all"]
+        timeout: 300
+    dnsx:
+        enabled: true
+        binary_path: "/usr/local/bin/dnsx"
+        extra_args: []
+        timeout: 300
+    naabu:
+        enabled: true
+        binary_path: "/usr/local/bin/naabu"
+        extra_args: ["-silent"]
+        timeout: 600
+    httpx:
+        enabled: true
+        binary_path: "/usr/local/bin/httpx"
+        extra_args: ["-silent", "-status-code", "-title"]
+        timeout: 300
+    nuclei:
+        enabled: false # nuclei 为可选开启
+        binary_path: "/usr/local/bin/nuclei"
+        # 请求传入自定义 templates_path 时必须显式配置允许根目录（否则拒绝自定义路径）
+        templates_dir: ""
+        extra_args: ["-silent"]
+        timeout: 1800
+
+# ==================== 浏览器抓取（渲染后 DOM） ====================
+# 数据在登录态之后、由前端异步渲染的页面（爱企查这类）交给本机浏览器去取：
+# 配置只给用户数据目录，Cookie 留在浏览器手里，v2 不接收也不写 Cookie 明文。
+# profile_dir 为空或目录不存在时抓取直接拒绝（空 profile 等于无凭据请求）。
+# 先用同一目录启动一次浏览器登录目标站点，再抓：
+#   unimap-cli browser status
+#   unimap-cli browser capture --url "https://example.com/company/xxx" --out page.html
+browser:
+    enabled: true
+    chrome_path: "/usr/bin/google-chrome" # 留空则按平台默认路径找，再退到 PATH
+    profile_dir: "./data/chrome-profile"   # 已登录的 Chrome 用户数据目录，必须已存在
+    virtual_time_budget_ms: 8000           # dump DOM 前推进的虚拟时间，等异步渲染用
+    timeout: 60                            # 单次抓取总预算（秒）
+    max_output_bytes: 33554432             # 单页 DOM 上限，超过报错而不是截断
+
+# ==================== 可选组件：企业工商与风险查询（风鸟） ====================
+# 上游是风鸟（Riskbird）的企业数据接口，凭据走 URL 参数 apikey 而不是请求头。
+# 它只认中文企业名：先模糊搜索定主体，再按维度查；同一个简称命中多家时不会替你
+# 猜是哪一家，而是把候选交回来让你确认。
+# 命令：unimap-cli company dimensions
+#       unimap-cli company query --company 腾讯云计算（北京）有限责任公司 --dimension B2
+#       unimap-cli company query --dimension 尽调        # 一次查完 11 个维度
+# 接口：POST /api/v2/company/query；技能：query_company（配好凭据才会注册）。
+# 多把 Key 共用同一账号的每日额度，多配不会让额度变多：备用槽位只在主槽位被上游
+# 拒绝或额度耗尽时才被动用，其余失败换 Key 只是把同一笔账再花一遍。
+fengniao:
+    enabled: true
+    base_url: "https://m.riskbird.com/prod-qbb-api"
+    api_key: "${FENGNIAO_API_KEY}"         # 主槽位；完整 Key 只在风鸟 Web 端创建时展示一次
+    timeout: 30
+    credentials:                           # 备用槽位：id 固定，池子的冷却记忆跨重启认得出它
+        - id: "fengniao#backup"
+          api_key: "${FENGNIAO_BACKUP_API_KEY}"
+          account: "风鸟备用账号"
+
+# ==================== 出站代理 ====================
+proxy:
+    enabled: false
+    http: ""
+    socks5: ""
+
+# ==================== 结果持久化 ====================
+# directory 同时承载两类本地数据：查询结果快照（*.json），以及 dork 线索回填
+# （evidence/leads.jsonl，record_search_evidence 的落点）。没有配置 directory
+# 时不注册 record_search_evidence 工具。
+persistence:
+    enabled: true
+    directory: "./data/results"
+    retention_days: 30
+    max_records: 1000
+
+# ==================== 搜索线索回填 ====================
+# record_search_evidence 这条通道：搜索由调用方自己的 websearch 完成，服务端只收起
+# 结果。max_entries_per_call 是单次回填的条数上限，它是对外契约的一部分——工具的
+# schema 会按生效值写出这个数，所以调用方在调用前就知道该分几批交。
+evidence:
+    max_entries_per_call: 1000
+
+# ==================== 实体扩展工作流 ====================
+# 从种子主体扩出关联域名与资产，阶段固定：input → icp → dns → engines →
+# external_sources → correlate。每个阶段都带来源（哪个来源、哪条查询、什么时候），
+# 关联推断只给置信度，不是事实。命令：unimap-cli recon --unit-name <完整单位名>
+# （也可以 --domain、--list 或 --keyword）。
+# 上限留空即用内置的保守首版配置（1 个主体、每轮 5×40 条备案、20 个根域名、20 次引擎
+# 查询、100 次 HTTP、1000 次 DNS、2000 条资产、600 秒、0 轮回灌）；调用方可以把它们
+# 调小，也可以在配置值之内调大。例外是翻页深度与扫描轮数：它们可以在单次运行里往上调，
+# 但最多到下面的硬上限。
+recon:
+    enabled: false
+    dns_enabled: true
+    # max_subjects: 1
+    # icp_pages_per_subject: 5
+    # icp_page_size: 40
+    # max_root_domains: 20
+    # max_engine_searches: 20
+    # max_assets: 2000
+    # max_http_requests: 100
+    # max_dns_lookups: 1000
+    # deadline_seconds: 600
+    # max_recursion_rounds: 0
+    # 单次运行的上限既可以调小也可以调大，但都夹在下面这些配置值上：配置里没写的项
+    # 用内置默认值，而那个默认值同时就是天花板。所以想让某次运行跑得更大，先把对应
+    # 的配置值抬起来——单次请求越不过配置。这一版的内置默认值是保守起步的一套。
+    #
+    # 翻页深度、扫描轮数与股权层数另有独立的部署硬上限，可以在配置值与硬上限之间
+    # 从调用方往上调（--max-icp-pages / --icp-rounds / --equity-rounds、
+    # 技能 max_icp_pages / icp_rounds / equity_rounds），能调到多深由这里定。
+    # 默认深度只覆盖上游列表的一小段（实测一个单位名报 1691 条 / 85 页），调深不等于
+    # 调快：最小间隔、退避、HTTP 预算与运行期限都不变。
+    # icp_pages_hard_max: 200
+    # icp_scan_rounds: 1
+    # icp_scan_rounds_max: 3
+    # 实体扩展这条链路上 ICP 阶段的节奏。与上面 icp 段的 min_interval_ms 是两套
+    # 独立的值：那一节管 query_icp 直连通道，这一节管实体扩展里的备案枚举，改一边
+    # 不会影响另一边。icp_min_interval_ms 是同一运行里两次 ICP 请求的最小间隔，
+    # icp_sleep_ceiling_ms 是这期间单次睡眠的上限。
+    # icp_min_interval_ms: 3000
+    # icp_sleep_ceiling_ms: 15000
+    # 备案号服务序号探测：上游按字符精确匹配，同一家单位的其它网站只能靠逐个试
+    # 服务序号捞出来。默认每个基号试 5 个序号、一次运行总共试 20 次（与翻页共用
+    # HTTP 预算，所以总次数必须单独封顶）。单次请求夹在这两个配置值上。
+    # icp_licence_variants: 5
+    # icp_licence_probes: 20
+    # 引擎阶段每台引擎每次取多少条。调大一次问得更多，也更容易把上游限流引过来。
+    # engine_page_size: 20
+    # 回灌轮数（max_recursion_rounds）：把每一轮资产里新出现的根域名当成新种子再查
+    # 一轮。默认 0 = 关闭，这是"保守起步"的一部分。每轮只查新域名，不重查已经查过的；
+    # 各轮共用同一份引擎查询、HTTP 与资产预算，所以多轮是扩面而不是抬上限。产出有限：
+    # 引擎报的主机名大多归回已经查过的根域，真正的新域名主要来自跨根的证书/org 命中。
+    # IP 不参与回灌：203.0.113.10 归一之后是 113.10，那是个查不出东西却占配额的假根域。
+    # 取消、运行期限到了或引擎搜索配额用完，回灌就地停下并在 uncertain[] 里说明停在哪。
+    # 单次请求在配置值之内选（CLI --recursion-rounds、技能 recursion_rounds）。
+    # 股权穿透（集团视图）：拿品牌简称去企业数据通道做模糊搜索定主体，再顺着对外投资
+    # 与股东两个方向把母公司与子公司加成新的种子。它花的是风鸟的额度，所以默认关闭；
+    # 打开也要 fengniao.enabled 为 true 才真的发查询。层数可以往上调（最多到
+    # equity_rounds_max），公司数上限由单次请求在配置值之内选——种子本身也算在这个数里。
+    # equity_enabled: false
+    # equity_rounds: 1
+    # equity_rounds_max: 3
+    # max_equity_companies: 5
+    # 引擎阶段除了按根域名查，也按单位名查（fofa org= / hunter ip.org= / quake org: /
+    # zoomeye organization= / shodan org:）。股权阶段发现的子公司常常只有单位名没有域名，
+    # 只查域名的话它们一条引擎查询都发不出去。DayDayMap 没有 org 类字段、Censys 只有
+    # AS 名（那是网络运营商而不是资产归属方），这两台自动跳过。只对已确认的主体查 org：
+    # 品牌简称不上引擎。
+    # 可关闭的第三方来源。crt.sh 会把种子域名披露给第三方，所以默认关闭；即使
+    # 这里打开，单次运行还要调用方再显式选择（CLI --include-external-sources、
+    # 技能 include_external_sources=true）才会被调用。
+    external_sources:
+        crt_sh:
+            enabled: false
+            base_url: "https://crt.sh"
+            # 单次 crt.sh 查询的超时（秒）。它是公开接口，高峰期一次查询可能拖很久，
+            # 而它只是实体扩展里的一条可选来源：卡在这里会连累整轮运行。
+            timeout_seconds: 30
+            # max_names: 0 # 0 使用内置默认（最多接收条数上限）
